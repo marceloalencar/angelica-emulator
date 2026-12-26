@@ -23,7 +23,8 @@ characters, and starts entering the world.
 | Other players: appearing, walking, sitting, emotes, leaving | Not confirmed |
 | NPCs and monsters: appearing, selecting, greeting | Not confirmed |
 | Attacking monsters, experience and spirit | Not confirmed |
-| Levels, monsters fighting back, skills, items, NPC services, quests | Not started |
+| Levels, attribute points, and health and mana by class | Not confirmed |
+| Monsters fighting back, skills, items, NPC services, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
 and selects characters, and enters the world. The character has no items,
@@ -84,8 +85,9 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 | `ExpMultiplier` | `1.5` | Shown to the client only, from 0 to 25.5 |
 
 Setting `ClientPath` is recommended. The server reads from there the signature,
-which must match the data files of the client that connects, and the health
-and experience of the monsters.
+which must match the data files of the client that connects, and the numbers of
+the classes, levels and monsters. Without it, every class has the same health and
+nobody levels up.
 
 In `angelemu.json`, write Windows paths with `/` or
 `\\`.

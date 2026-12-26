@@ -95,41 +95,66 @@ public sealed record OwnStatusData(ushort Level, long Health, int Mana, int Expe
 /// Attributes, speeds and combat values of the player's own character. The layout
 /// comes from recorded packets, where many of the fields are still unknown.
 /// </summary>
-public sealed record OwnPropertiesData(long Health, int Mana) : GameData(0x32)
+public sealed record OwnPropertiesData(CharacterStats Stats) : GameData(0x32)
 {
     protected override void WriteBody(PacketWriter writer)
     {
-        writer.WriteBytes(new byte[48]);        // Free points, criticals and others
+        writer.WriteInt32LittleEndian(Stats.FreePoints);
+        writer.WriteBytes(new byte[44]);        // Criticals and others
         WriteProperties(writer);                // With equipment and effects
         WriteProperties(writer);                // Without them
         writer.WriteBytes(new byte[40]);        // Unknown
-        writer.WriteInt64LittleEndian(Health);  // Current. It replaces the one in OwnStatusData
-        writer.WriteInt64LittleEndian(Health);  // Maximum
-        writer.WriteInt32LittleEndian(Mana);    // Maximum
+        writer.WriteInt64LittleEndian(Stats.Health); // Current. It replaces the one in OwnStatusData
+        writer.WriteInt64LittleEndian(Stats.Health); // Maximum
+        writer.WriteInt32LittleEndian(Stats.Mana);   // Maximum
         writer.WriteBytes(new byte[40]);        // Unknown
     }
 
-    // TODO: these depend on the class and the level.
     private void WriteProperties(PacketWriter writer)
     {
-        writer.WriteInt32LittleEndian(5);       // Vitality
-        writer.WriteInt32LittleEndian(5);       // Magic
-        writer.WriteInt32LittleEndian(5);       // Strength
-        writer.WriteInt32LittleEndian(5);       // Dexterity
-        writer.WriteInt64LittleEndian(Health);
-        writer.WriteInt32LittleEndian(Mana);
-        writer.WriteInt32LittleEndian(1);       // Health recovery
-        writer.WriteInt32LittleEndian(1);       // Mana recovery
-        writer.WriteSingleLittleEndian(2);      // Walking speed
-        writer.WriteSingleLittleEndian(5);      // Running
-        writer.WriteSingleLittleEndian(3);      // Swimming
-        writer.WriteSingleLittleEndian(5);      // Flying
-        writer.WriteInt32LittleEndian(1);       // Accuracy
-        writer.WriteInt32LittleEndian(1);       // Minimum damage
-        writer.WriteInt32LittleEndian(1);       // Maximum damage
-        writer.WriteInt32LittleEndian(16);      // Attack interval, in 1/20 s
-        writer.WriteSingleLittleEndian(2.5f);   // Attack range
-        writer.WriteBytes(new byte[84]);        // Magic damage, defenses and others
+        writer.WriteInt32LittleEndian(Stats.Vitality);
+        writer.WriteInt32LittleEndian(Stats.Magic);
+        writer.WriteInt32LittleEndian(Stats.Strength);
+        writer.WriteInt32LittleEndian(Stats.Dexterity);
+        writer.WriteInt64LittleEndian(Stats.Health);
+        writer.WriteInt32LittleEndian(Stats.Mana);
+        writer.WriteInt32LittleEndian(Stats.HealthRecovery);
+        writer.WriteInt32LittleEndian(Stats.ManaRecovery);
+        writer.WriteSingleLittleEndian(Stats.WalkSpeed);
+        writer.WriteSingleLittleEndian(Stats.RunSpeed);
+        writer.WriteSingleLittleEndian(Stats.SwimSpeed);
+        writer.WriteSingleLittleEndian(Stats.FlySpeed);
+        writer.WriteInt32LittleEndian(Stats.Accuracy);
+        writer.WriteInt32LittleEndian(Stats.Damage);    // Minimum
+        writer.WriteInt32LittleEndian(Stats.Damage);    // Maximum
+        writer.WriteInt32LittleEndian(Stats.AttackInterval);
+        writer.WriteSingleLittleEndian(Stats.AttackRange);
+        writer.WriteBytes(new byte[40]);        // Damage of the elements
+        writer.WriteInt32LittleEndian(1);       // Minimum magic damage
+        writer.WriteInt32LittleEndian(1);       // Maximum
+        writer.WriteBytes(new byte[20]);        // Defense from the elements
+        writer.WriteInt32LittleEndian(1);       // Physical defense
+        writer.WriteInt32LittleEndian(Stats.Evasion);
+        writer.WriteInt64LittleEndian(0);       // Maximum chi and unknown
+    }
+}
+
+/// <summary>A character reached another level. Those who see it also receive it.</summary>
+public sealed record LevelUpData(int CharacterId) : GameData(0x25)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+/// <summary>Answers <see cref="GameDataRequest.AddAttributes"/> with what was added.</summary>
+public sealed record AttributesAddedData(AddAttributesRequest Added, int FreePoints) : GameData(0x33)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Added.Vitality);
+        writer.WriteInt32LittleEndian(Added.Magic);
+        writer.WriteInt32LittleEndian(Added.Strength);
+        writer.WriteInt32LittleEndian(Added.Dexterity);
+        writer.WriteInt32LittleEndian(FreePoints);
     }
 }
 

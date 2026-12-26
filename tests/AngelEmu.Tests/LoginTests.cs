@@ -50,8 +50,9 @@ public sealed class LoginTests : IAsyncLifetime
     {
         _accounts = new AccountStore(_folder.File("test.db"));
         _characters = new CharacterStore(_folder.File("test.db"));
-        _listener = new ClientListener(0, Server, _accounts, _characters, [], NullLoggerFactory.Instance);
-        _listenerWithNpcs = new ClientListener(0, Server, _accounts, _characters, Npcs, NullLoggerFactory.Instance);
+        _listener = new ClientListener(0, Server, _accounts, _characters, [], CharacterRules.Default, NullLoggerFactory.Instance);
+        _listenerWithNpcs = new ClientListener(0, Server, _accounts, _characters, Npcs,
+            new CharacterRules(new Dictionary<byte, CharacterClass>(), [8, 1000]), NullLoggerFactory.Instance);
     }
 
     public Task InitializeAsync()
@@ -431,7 +432,18 @@ public sealed class LoginTests : IAsyncLifetime
         }
         Assert.Equal("1400" + monster + character, await ReceiveGameMessageAsync(client));
         Assert.Equal("2400" + "0A000000" + "02000000", await ReceiveGameMessageAsync(client));
-        Assert.Equal(["1700" + "02000000", Status(10, 2, false)], await ReceiveGameMessagesAsync(client));
+        // The first level needs 8.
+        Assert.Equal("2500" + character, await ReceiveGameMessageAsync(client));
+        Assert.StartsWith("3200" + "05000000", await ReceiveGameMessageAsync(client));
+        Assert.Equal(["1700" + "02000000", Status(2, 2, false, level: 2)], await ReceiveGameMessagesAsync(client));
+
+        // It gives 5 points. Asking for more does nothing.
+        await client.SendAsync(client.Encrypt(GameMessage("4D02" + Hex(6) + Hex(0) + Hex(0) + Hex(0))));
+        await client.SendAsync(client.Encrypt(GameMessage("4D02" + Hex(1) + Hex(2) + Hex(0) + Hex(0))));
+        string[] added = await ReceiveGameMessagesAsync(client);
+        Assert.Equal("3300" + Hex(1) + Hex(2) + Hex(0) + Hex(0) + Hex(2), added[0]);
+        Assert.StartsWith("3200" + Hex(2), added[1]);
+        Assert.Equal(Status(2, 2, false, level: 2, health: 120, mana: 140), added[2]);
 
         // A second later, complete again.
         Assert.StartsWith("0B00" + monster, await ReceiveGameMessageAsync(client));
@@ -444,27 +456,28 @@ public sealed class LoginTests : IAsyncLifetime
             await ReceiveGameMessagesAsync(client);
         const string near = "0080A0449C9B5B4300408D44";
         await client.SendAsync(client.Encrypt(GameMessage("5B02" + near + near + "0002" + "FF04" + "21" + "0000")));
-        Assert.Equal(["1700" + "00000000", Status(10, 2, false)], await ReceiveGameMessagesAsync(client));
+        Assert.Equal(["1700" + "00000000", Status(2, 2, false, level: 2, health: 120, mana: 140)], await ReceiveGameMessagesAsync(client));
 
         // Everything is kept.
         await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
         await client.ReceiveAsync();
         await client.ReceiveAsync();
         Character stored = _characters.Find(1)!;
-        Assert.Equal((10, 2), (stored.Experience, stored.Spirit));
+        Assert.Equal((2, 2, 2, 1, 2), (stored.Level, stored.Experience, stored.Spirit, stored.AddedVitality, stored.AddedMagic));
 
         static string Hex(int value) => Convert.ToHexString(BitConverter.GetBytes(value));
         static string Health(int value) => "2100" + monster + Hex(value) + "00000000" + "0F00000000000000" + "FFFFFFFF";
-        static string Status(int experience, int spirit, bool fighting) =>
-            "2600" + "01" + "00" + (fighting ? "01" : "00") + "00" +
-            Hex(100) + "00000000" + Hex(100) + "00000000" + Hex(100) + Hex(100) +
+        static string Status(int experience, int spirit, bool fighting, byte level = 1, int health = 100, int mana = 100) =>
+            "2600" + level.ToString("X2") + "00" + (fighting ? "01" : "00") + "00" +
+            Hex(health) + "00000000" + Hex(health) + "00000000" + Hex(mana) + Hex(mana) +
             Hex(experience) + Hex(spirit) + "00000000" + "00000000";
     }
 
     [Fact]
     public void OwnPropertiesHaveTheCurrentHealth()
     {
-        byte[] packet = new GameDataPacket(new OwnPropertiesData(100, 50)).ToBytes();
+        CharacterStats stats = new(5, 5, 5, 5, 0, 100, 50, 1, 1, 2, 5, 3, 5, 1, 1, 1, 16, 2.5f);
+        byte[] packet = new GameDataPacket(new OwnPropertiesData(stats)).ToBytes();
         ReadOnlySpan<byte> data = packet.AsSpan(packet.Length - 460);
         Assert.Equal(100, BitConverter.ToInt64(data[400..])); // Where the client reads it from
         Assert.Equal(100, BitConverter.ToInt64(data[408..]));
@@ -477,6 +490,17 @@ public sealed class LoginTests : IAsyncLifetime
         _accounts.RecordLogin(_accounts.Authenticate("test", Hash("secret"))!);
         DateTimeOffset stored = _accounts.Authenticate("test", Hash("secret"))!.LastLoginAt!.Value;
         Assert.Equal(DateTimeOffset.UtcNow, stored, TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public void CharactersFromOlderDatabasesStartAtTheFirstLevel()
+    {
+        int id = _characters.TryCreate(1, "Old", [1])!.Id;
+        using SQLite.SQLiteConnection connection = new(_folder.File("test.db"));
+        connection.Execute("update Character set Experience = null, Spirit = null, Level = null, AddedMagic = null");
+
+        Character character = _characters.Find(id)!;
+        Assert.Equal((1, 0, 0, 0), (character.Level, character.Experience, character.Spirit, character.AddedMagic));
     }
 
     [Fact]

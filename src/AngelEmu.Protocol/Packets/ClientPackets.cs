@@ -122,6 +122,9 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Asks for <see cref="OwnPropertiesData"/> again. The client does it after an attack starts.</summary>
     public const ushort OwnProperties = 0x24E;
 
+    /// <summary>Spends the points that come with the levels.</summary>
+    public const ushort AddAttributes = 0x24D;
+
     /// <summary>The client measures the time until the same number comes back.</summary>
     public const ushort Ping = 0x2DB;
 
@@ -130,6 +133,20 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
         PacketReader content = new(new PacketReader(body).ReadOctets());
         ushort id = content.ReadUInt16LittleEndian();
         return new GameDataRequest(id, content.ReadBytes((uint)content.Remaining).ToArray());
+    }
+}
+
+/// <summary>How many points to add to each attribute.</summary>
+public sealed record AddAttributesRequest(int Vitality, int Magic, int Strength, int Dexterity)
+{
+    public static AddAttributesRequest Parse(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        return new AddAttributesRequest(
+            reader.ReadInt32LittleEndian(),
+            reader.ReadInt32LittleEndian(),
+            reader.ReadInt32LittleEndian(),
+            reader.ReadInt32LittleEndian());
     }
 }
 

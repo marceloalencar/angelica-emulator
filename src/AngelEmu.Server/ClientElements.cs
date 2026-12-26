@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System.Buffers.Binary;
+using AngelEmu.Network;
 using AngelEmu.Protocol;
 
 namespace AngelEmu.Server;
@@ -31,18 +32,25 @@ public sealed class ClientElements
 
     // The tables have no names. These are the sizes of their records, once decompressed.
     private const int MonsterSize = 1852;
+    private const int ClassSize = 208;
+    private const int CurveSize = 668;
+
+    private const int PlayerCurveId = 202;
+    private const int MaxClasses = 64;
 
     private readonly byte[] _file;
     private readonly Table _monsters;
+    private readonly Table _classes;
+    private readonly Table _curves;
 
     /// <exception cref="InvalidDataException">The file has another format.</exception>
     private ClientElements(byte[] file)
     {
         _file = file;
-        Table? monsters = null;
+        Table? monsters = null, classes = null, curves = null;
 
         // The start of the file is not understood yet, so this looks for the tables.
-        for (int position = 0; position < file.Length - 14 && monsters is null;)
+        for (int position = 0; position < file.Length - 14 && (monsters is null || classes is null || curves is null);)
         {
             if (ReadTable(file, position) is not Table table)
             {
@@ -50,11 +58,19 @@ public sealed class ClientElements
                 continue;
             }
             position = table.End;
-            if (TryReadFirst(table)?.Length == MonsterSize)
-                monsters = table;
+            if (TryReadFirst(table) is not byte[] first)
+                continue;
+            if (first.Length == MonsterSize)
+                monsters ??= table;
+            else if (first.Length == ClassSize && table.Count <= MaxClasses && HasEveryClass(table))
+                classes ??= table;
+            else if (first.Length == CurveSize && ReadInt32(first, 0) == PlayerCurveId)
+                curves ??= table;
         }
 
         _monsters = monsters ?? throw new InvalidDataException("elements.data has no monsters that this version understands.");
+        _classes = classes ?? throw new InvalidDataException("elements.data has no classes that this version understands.");
+        _curves = curves ?? throw new InvalidDataException("elements.data has no levels that this version understands.");
     }
 
     /// <param name="clientPath">The same as for <see cref="ClientSignatureReader"/>.</param>
@@ -72,6 +88,31 @@ public sealed class ClientElements
             Health: ReadInt32(r, 556),
             Experience: ReadInt32(r, 592),
             Spirit: ReadInt32(r, 596)));
+    }
+
+    /// <summary>Checked with a recorded level 101 character, whose health and mana come out exact.</summary>
+    public CharacterRules ReadRules()
+    {
+        Dictionary<byte, CharacterClass> classes = ReadRecords(_classes, ClassSize).ToDictionary(r => (byte)ReadInt32(r, 68), r => new CharacterClass(
+            HealthRecovery: ReadInt32(r, 88),
+            ManaRecovery: ReadInt32(r, 92),
+            WalkSpeed: ReadSingle(r, 96),
+            RunSpeed: ReadSingle(r, 100),
+            SwimSpeed: ReadSingle(r, 104),
+            FlySpeed: ReadSingle(r, 108),
+            HealthPerVitality: ReadInt32(r, 116),
+            ManaPerMagic: ReadInt32(r, 120),
+            AccuracyPerDexterity: ReadInt32(r, 124),
+            EvasionPerDexterity: ReadInt32(r, 128),
+            HealthPerLevel: ReadInt32(r, 132),
+            ManaPerLevel: ReadInt32(r, 136),
+            DamagePerLevel: ReadSingle(r, 140),
+            AttackInterval: ReadSingle(r, 80),
+            AttackRange: ReadSingle(r, 84)));
+
+        byte[] curve = ReadRecords(_curves, CurveSize, id => id == PlayerCurveId).Single();
+        int[] experience = [.. Enumerable.Range(0, (CurveSize - 68) / 4).Select(i => ReadInt32(curve, 68 + 4 * i)).TakeWhile(e => e > 0)];
+        return new CharacterRules(classes, experience);
     }
 
     /// <summary>Accepts only a table whose sizes add up.</summary>
@@ -110,6 +151,12 @@ public sealed class ClientElements
         }
     }
 
+    /// <summary>Another table has records of the same size, but not numbered as the classes are.</summary>
+    private bool HasEveryClass(Table table)
+    {
+        return ReadRecords(table, ClassSize).Select(r => ReadInt32(r, 68)).Order().SequenceEqual(Enumerable.Range(0, table.Count));
+    }
+
     private IEnumerable<byte[]> ReadRecords(Table table, int recordSize, Func<int, bool>? filter = null)
     {
         int position = table.Records;
@@ -141,6 +188,8 @@ public sealed class ClientElements
     }
 
     private static int ReadInt32(byte[] data, int position) => BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position));
+
+    private static float ReadSingle(byte[] data, int position) => BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(position));
 
     private sealed record Table(int Start, int Count, int Records, int End);
 }

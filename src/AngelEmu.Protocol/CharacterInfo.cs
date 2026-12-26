@@ -63,13 +63,14 @@ public sealed class CharacterInfo
     public ReadOnlySpan<byte> Data => _data;
 
     /// <summary>A copy with the fields that the server decides for a new character.</summary>
+    /// <param name="level">The one that it has now.</param>
     /// <param name="deletedAt">When the player asked to delete it, if they did.</param>
-    public CharacterInfo AsCreated(int id, DateTimeOffset createdAt, Position position, DateTimeOffset? deletedAt = null)
+    public CharacterInfo AsCreated(int id, DateTimeOffset createdAt, Position position, int level = 1, DateTimeOffset? deletedAt = null)
     {
         CharacterInfo result = new(_data);
         Span<byte> data = result._data;
         BinaryPrimitives.WriteInt32BigEndian(data, id);
-        BinaryPrimitives.WriteInt32BigEndian(data[LevelOffset..], 1);
+        BinaryPrimitives.WriteInt32BigEndian(data[LevelOffset..], level);
         BinaryPrimitives.WriteInt32BigEndian(data[(LevelOffset + 4)..], 0);
 
         Span<byte> status = data[_statusOffset..];

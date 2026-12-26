@@ -22,7 +22,7 @@ namespace AngelEmu.Network;
 
 /// <summary>One client connection, from the challenge to entering the world.</summary>
 internal sealed partial class ClientSession(
-    Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, World world, ILogger logger)
+    Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, World world, CharacterRules rules, ILogger logger)
 {
     private const int MaxCharacters = 16;
     private const int MaxNameLength = 16;
@@ -262,7 +262,7 @@ internal sealed partial class ClientSession(
     private static CharacterInfo Describe(Character character)
     {
         return new CharacterInfo(character.Info).AsCreated(
-            character.Id, character.CreatedAt, PositionOf(character), character.DeletedAt);
+            character.Id, character.CreatedAt, PositionOf(character), character.Level, character.DeletedAt);
     }
 
     private async Task SendAsync(ServerPacket packet, CancellationToken cancellation)

@@ -14,7 +14,9 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System.Text;
 using AngelEmu.Network;
+using AngelEmu.Persistence;
 using AngelEmu.Protocol;
+using AngelEmu.Protocol.Packets;
 using AngelEmu.Server;
 
 namespace AngelEmu.Tests;
@@ -66,6 +68,33 @@ public sealed class ClientDataTests : IDisposable
     }
 
     [Fact]
+    public void CharactersGrowAsTheClientSays()
+    {
+        WriteClient();
+        CharacterRules rules = ClientElements.Load(_folder.File("")).ReadRules();
+        Character character = CreateCharacter(1);
+        CharacterStats start = rules.GetStats(character);
+        Assert.Equal((75, 45, 0, 10, 16), (start.Health, start.Mana, start.FreePoints, start.Damage, start.AttackInterval));
+        Assert.Equal((3, 2, 2f, 5f, 3f, 5f, 2.5f),
+            (start.HealthRecovery, start.ManaRecovery, start.WalkSpeed, start.RunSpeed, start.SwimSpeed, start.FlySpeed, start.AttackRange));
+
+        // 220 and 495 for the first two levels, the only ones in the file.
+        Assert.Equal(0, rules.AddExperience(character, 219));
+        Assert.Equal(2, rules.AddExperience(character, 500));
+        Assert.Equal((3, 4), (character.Level, character.Experience));
+        Assert.Equal(0, rules.AddExperience(character, int.MaxValue));
+        Assert.Equal((3, int.MaxValue), (character.Level, character.Experience));
+
+        Assert.False(CharacterRules.TryAddAttributes(character, new AddAttributesRequest(0, 11, 0, 0)));
+        Assert.False(CharacterRules.TryAddAttributes(character, new AddAttributesRequest(20, -15, 0, 0)));
+        Assert.False(CharacterRules.TryAddAttributes(character, new AddAttributesRequest(int.MaxValue, int.MaxValue, 0, 0)));
+        Assert.True(CharacterRules.TryAddAttributes(character, new AddAttributesRequest(4, 3, 2, 1)));
+        CharacterStats grown = rules.GetStats(character);
+        Assert.Equal((9 * 15 + 2 * 30, 8 * 9 + 2 * 18, 0, 12), (grown.Health, grown.Mana, grown.FreePoints, grown.Damage));
+        Assert.Equal((9, 8, 7, 6), (grown.Vitality, grown.Magic, grown.Strength, grown.Dexterity));
+    }
+
+    [Fact]
     public void OtherFilesAreRejected()
     {
         File.WriteAllBytes(_folder.File("elements.data"), new byte[5000]);
@@ -83,6 +112,26 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal(new Monster(150, 1, 10, 2), monsters[13641]);
         Assert.Equal(new Monster(20, 2014, 102, 23), monsters[9189]);
         Assert.Equal(2, monsters.Count);
+
+        // A recorded character of the first class: 62 of vitality and 3 of magic.
+        CharacterRules rules = elements.ReadRules();
+        Character character = CreateCharacter(101);
+        character.AddedVitality = 57;
+        character.AddedMagic = -2;
+        CharacterStats stats = rules.GetStats(character);
+        Assert.Equal((3930, 1827, 3, 2), (stats.Health, stats.Mana, stats.HealthRecovery, stats.ManaRecovery));
+
+        Character beginner = CreateCharacter(1);
+        Assert.Equal(1, rules.AddExperience(beginner, 55));
+        Assert.Equal(1, rules.AddExperience(beginner, 220));
+        Assert.Equal(1, rules.AddExperience(beginner, 495));
+    }
+
+    /// <summary>Of the class 0.</summary>
+    private static Character CreateCharacter(int level)
+    {
+        // Everything is empty: the name, the appearance and the equipment too.
+        return new Character { Level = level, Info = new byte[50] };
     }
 
     private string Write(string content)
@@ -92,20 +141,27 @@ public sealed class ClientDataTests : IDisposable
         return path;
     }
 
-    // A header, a table of something else and the monsters.
+    // A header, a table of something else, the monsters, the classes and the levels.
     private void WriteClient()
     {
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
         byte[] first = Record(1852, (0, 10));
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
-        File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster)]);
+        File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
+            .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495)))]);
     }
 
-    private static byte[] Record(int size, params (int Offset, int Value)[] fields)
+    private static byte[] Class(int number)
+    {
+        return Record(208, (0, number + 2), (68, number), (80, 0.8f), (84, 2.5f), (88, 3), (92, 2), (96, 2f), (100, 5f), (104, 3f), (108, 5f),
+            (116, 15), (120, 9), (124, 10), (128, 10), (132, 30), (136, 18), (140, 1f));
+    }
+
+    private static byte[] Record(int size, params (int Offset, object Value)[] fields)
     {
         byte[] record = new byte[size];
-        foreach ((int offset, int value) in fields)
-            BitConverter.GetBytes(value).CopyTo(record, offset);
+        foreach ((int offset, object value) in fields)
+            (value is float number ? BitConverter.GetBytes(number) : BitConverter.GetBytes((int)value)).CopyTo(record, offset);
         return record;
     }
 

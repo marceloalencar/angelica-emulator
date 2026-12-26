@@ -73,21 +73,24 @@ catch (Exception e) when (e is IOException or InvalidDataException or Unauthoriz
 Console.WriteLine($"Client signature: {Encoding.ASCII.GetString(serverInfo.ClientSignature)}" +
     (options.ClientPath == "" ? " (from the settings, ClientPath is not set)" : ""));
 
+CharacterRules rules = CharacterRules.Default;
 if (options.ClientPath == "")
 {
-    Console.WriteLine("Monsters: not available, ClientPath is not set");
+    Console.WriteLine("Levels, classes and monsters: not available, ClientPath is not set");
 }
 else
 {
     try
     {
-        npcs = NpcFile.Complete(npcs, ClientElements.Load(options.ClientPath));
-        Console.WriteLine("Monsters: from the client");
+        ClientElements elements = ClientElements.Load(options.ClientPath);
+        npcs = NpcFile.Complete(npcs, elements);
+        rules = elements.ReadRules();
+        Console.WriteLine("Levels, classes and monsters: from the client");
     }
     catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
     {
         // Another version of the client. The rest still works.
-        Console.Error.WriteLine($"Monsters: not available. {e.Message}");
+        Console.Error.WriteLine($"Levels, classes and monsters: not available. {e.Message}");
     }
 }
 Console.WriteLine($"NPCs and monsters in the world: {npcs.Count}");
@@ -99,7 +102,7 @@ if (options.LogPackets)
 builder.Services.AddSingleton(_ => new AccountStore(options.DatabasePath));
 builder.Services.AddSingleton(_ => new CharacterStore(options.DatabasePath));
 builder.Services.AddSingleton(services => new ClientListener(options.Port, serverInfo,
-    services.GetRequiredService<AccountStore>(), services.GetRequiredService<CharacterStore>(), npcs, services.GetRequiredService<ILoggerFactory>()));
+    services.GetRequiredService<AccountStore>(), services.GetRequiredService<CharacterStore>(), npcs, rules, services.GetRequiredService<ILoggerFactory>()));
 builder.Services.AddHostedService<ServerService>();
 builder.Build().Run();
 return Environment.ExitCode;

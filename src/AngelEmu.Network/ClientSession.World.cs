@@ -26,11 +26,6 @@ internal sealed partial class ClientSession
     // West Archosaur, 528 663 in the client. The height is the one of the client's terrain.
     private static readonly Position StartPosition = new(1284, 219.6f, 1130);
 
-    // TODO: these depend on the class and the level.
-    private const int StartHealth = 100;
-    private const int StartMana = 100;
-    private const int StartLevel = 1;
-
     private const int MaxCharactersPerRequest = 100;
 
     private readonly HashSet<ushort> _unsupported = [];
@@ -189,7 +184,7 @@ internal sealed partial class ClientSession
             case GameDataRequest.AllData:
                 // TODO: store the items, money, skills and quests.
                 await SendAsync(new GameDataPacket(
-                    new OwnPropertiesData(StartHealth, StartMana),
+                    new OwnPropertiesData(rules.GetStats(_character!)),
                     new EmptyBagData(Bag.Inventory, 32),
                     new EmptyBagData(Bag.Equipment, 39),
                     new EmptyBagData(Bag.Quest, 64),
@@ -198,7 +193,7 @@ internal sealed partial class ClientSession
                     new ServerTimeData(DateTimeOffset.Now),
                     new NoQuestsData(),
                     new AllDataSent()), cancellation);
-                logger.LogInformation("Sent the data of character {Name}", _character!.Name);
+                logger.LogInformation("Sent the data of character {Name}, level {Level}", _character!.Name, _character.Level);
                 break;
 
             case GameDataRequest.AllDataReceived:
@@ -255,7 +250,11 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.OwnProperties:
-                await SendAsync(new GameDataPacket(new OwnPropertiesData(StartHealth, StartMana)), cancellation);
+                await SendAsync(new GameDataPacket(new OwnPropertiesData(rules.GetStats(_character!))), cancellation);
+                break;
+
+            case GameDataRequest.AddAttributes:
+                await AddAttributesAsync(AddAttributesRequest.Parse(request.Data), cancellation);
                 break;
 
             case GameDataRequest.Equipment:
@@ -309,7 +308,7 @@ internal sealed partial class ClientSession
         {
             case PublicChatRequest.Local:
                 // TODO: only to who is near.
-                world.Broadcast(new ChatMessage(_character!.Id, StartLevel, message));
+                world.Broadcast(new ChatMessage(_character!.Id, _character.Level, message));
                 break;
 
             case PublicChatRequest.World:

@@ -1,0 +1,97 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using AngelEmu.Persistence;
+using AngelEmu.Protocol;
+using AngelEmu.Protocol.Packets;
+
+namespace AngelEmu.Network;
+
+/// <param name="HealthPerLevel">For each level after the first, like the mana and the damage.</param>
+/// <param name="AttackInterval">In seconds.</param>
+public sealed record CharacterClass(
+    int HealthRecovery, int ManaRecovery,
+    float WalkSpeed, float RunSpeed, float SwimSpeed, float FlySpeed,
+    int HealthPerVitality, int ManaPerMagic, int AccuracyPerDexterity, int EvasionPerDexterity,
+    int HealthPerLevel, int ManaPerLevel, float DamagePerLevel,
+    float AttackInterval, float AttackRange);
+
+/// <summary>How the characters grow.</summary>
+/// <param name="classes">By the number that the client uses.</param>
+/// <param name="experience">What each level needs to reach the next one, from the first level.</param>
+public sealed class CharacterRules(IReadOnlyDictionary<byte, CharacterClass> classes, IReadOnlyList<int> experience)
+{
+    private const int MaxLevel = 105;
+    private const int StartAttribute = 5;
+    private const int PointsPerLevel = 5;
+
+    // TODO: stands for the weapon while there are no items. The bare hands do 1.
+    private const int StartDamage = 10;
+
+    private static readonly CharacterClass Unknown = new(1, 1, 2, 5, 3, 5, 20, 20, 1, 1, 0, 0, 0, 0.8f, 2.5f);
+
+    /// <summary>For when the client's data is not available. Every class is the same and nobody levels up.</summary>
+    public static CharacterRules Default { get; } = new(new Dictionary<byte, CharacterClass>(), []);
+
+    public CharacterStats GetStats(Character character)
+    {
+        CharacterClass type = classes.GetValueOrDefault(new CharacterInfo(character.Info).Class, Unknown);
+        int levels = character.Level - 1;
+        int vitality = StartAttribute + character.AddedVitality;
+        int magic = StartAttribute + character.AddedMagic;
+        int dexterity = StartAttribute + character.AddedDexterity;
+        return new CharacterStats(
+            vitality, magic, StartAttribute + character.AddedStrength, dexterity, GetFreePoints(character),
+            vitality * type.HealthPerVitality + levels * type.HealthPerLevel,
+            magic * type.ManaPerMagic + levels * type.ManaPerLevel,
+            type.HealthRecovery, type.ManaRecovery,
+            type.WalkSpeed, type.RunSpeed, type.SwimSpeed, type.FlySpeed,
+            dexterity * type.AccuracyPerDexterity, dexterity * type.EvasionPerDexterity,
+            StartDamage + (int)(levels * type.DamagePerLevel),
+            (byte)Math.Clamp(MathF.Round(type.AttackInterval * 20), 1, byte.MaxValue), type.AttackRange);
+    }
+
+    /// <returns>How many levels it went up.</returns>
+    public int AddExperience(Character character, int amount)
+    {
+        int before = character.Level;
+        long total = (long)character.Experience + amount;
+        while (character.Level < MaxLevel && character.Level <= experience.Count && total >= experience[character.Level - 1])
+        {
+            total -= experience[character.Level - 1];
+            character.Level++;
+        }
+        character.Experience = (int)Math.Min(total, int.MaxValue);
+        return character.Level - before;
+    }
+
+    /// <returns>False when it does not have that many points.</returns>
+    public static bool TryAddAttributes(Character character, AddAttributesRequest request)
+    {
+        if (request is not { Vitality: >= 0, Magic: >= 0, Strength: >= 0, Dexterity: >= 0 }
+            || (long)request.Vitality + request.Magic + request.Strength + request.Dexterity > GetFreePoints(character))
+            return false;
+        character.AddedVitality += request.Vitality;
+        character.AddedMagic += request.Magic;
+        character.AddedStrength += request.Strength;
+        character.AddedDexterity += request.Dexterity;
+        return true;
+    }
+
+    private static int GetFreePoints(Character character)
+    {
+        return (character.Level - 1) * PointsPerLevel
+            - character.AddedVitality - character.AddedMagic - character.AddedStrength - character.AddedDexterity;
+    }
+}

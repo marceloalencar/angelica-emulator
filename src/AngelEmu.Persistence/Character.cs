@@ -44,8 +44,17 @@ public sealed class Character
     public float? Z { get; set; }
     public byte? Direction { get; set; }
 
+    public int Level { get => Math.Max(field, 1); set; } // 0 in older databases
+
+    /// <summary>Since the current level.</summary>
     public int Experience { get; set; }
     public int Spirit { get; set; }
+
+    // Points that the player added to the attributes.
+    public int AddedVitality { get; set; }
+    public int AddedMagic { get; set; }
+    public int AddedStrength { get; set; }
+    public int AddedDexterity { get; set; }
 
     // Kept for the client, which is the one that understands them.
     public byte[]? UIConfig { get; set; }

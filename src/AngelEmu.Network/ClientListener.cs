@@ -22,7 +22,7 @@ namespace AngelEmu.Network;
 
 /// <summary>Accepts game clients and runs a session for each one.</summary>
 public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters,
-    IReadOnlyList<NpcSpawn> npcs, ILoggerFactory loggerFactory)
+    IReadOnlyList<NpcSpawn> npcs, CharacterRules rules, ILoggerFactory loggerFactory)
 {
     private readonly TcpListener _listener = new(IPAddress.Any, port);
     private readonly World _world = new(npcs);
@@ -70,7 +70,7 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
             try
             {
                 client.NoDelay = true;
-                ClientSession session = new(client.GetStream(), serverInfo, accounts, characters, _world, loggerFactory.CreateLogger<ClientSession>());
+                ClientSession session = new(client.GetStream(), serverInfo, accounts, characters, _world, rules, loggerFactory.CreateLogger<ClientSession>());
                 await session.RunAsync(cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
