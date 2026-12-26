@@ -35,6 +35,9 @@ and selects characters, and enters the world. A new character starts
 without items, skills or quests. "Not confirmed" means that it follows the client's
 code or a recorded session, but was not tried with the real client.
 
+[docs/PACKETS.md](docs/PACKETS.md) lists every packet type of the client and which
+ones are implemented.
+
 ## Running
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
