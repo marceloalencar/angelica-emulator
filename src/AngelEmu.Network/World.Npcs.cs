@@ -37,24 +37,21 @@ internal sealed partial class World
     private static readonly TimeSpan DeathDelay = TimeSpan.FromMilliseconds(800);
 
     /// <summary>Selects a character or NPC that the player sees, or its own character.</summary>
-    /// <param name="describe">Tells the state of a character, from its id and its own target.</param>
-    public void Select(int characterId, ClientSession session, int targetId, Func<int, int, GameData?> describe)
+    public void Select(int characterId, ClientSession session, int targetId)
     {
         lock (_lock)
         {
             if (Find(characterId, session) is not Presence player)
                 return;
 
-            GameData? status;
+            GameData status;
             if (player.VisibleNpcs.FirstOrDefault(n => n.Id == targetId) is Npc npc)
                 status = npc.DescribeStatus();
             else if (targetId == characterId)
-                status = describe(targetId, targetId);
+                status = DescribeStatus(player, targetId);
             else if (player.Visible.FirstOrDefault(c => c.Id == targetId) is Presence other)
-                status = describe(targetId, other.TargetId ?? -1);
+                status = DescribeStatus(other, other.TargetId ?? -1);
             else
-                return;
-            if (status == null)
                 return;
 
             player.TargetId = targetId;
@@ -79,30 +76,48 @@ internal sealed partial class World
         {
             if (Find(characterId, session) is Presence player
                 && player.VisibleNpcs.FirstOrDefault(n => n.Id == npcId) is Npc npc
-                && player.Position.DistanceTo(npc.Spawn.Position) <= TalkDistance)
+                && player.Position.DistanceTo(npc.Position) <= TalkDistance)
                 session.Post(new GameDataPacket(new NpcGreetingData(npcId)));
         }
     }
 
+    private static CharacterStatusData DescribeStatus(Presence player, int targetId)
+    {
+        Fighter fighter = player.Fighter;
+        return new CharacterStatusData(
+            player.Id, (ushort)fighter.Level, fighter.Health, fighter.Stats.Health, fighter.Mana, fighter.Stats.Mana, targetId);
+    }
+
     /// <returns>The id of the player's target, or null when it can't be attacked from there.</returns>
-    public int? FindAttackTarget(int characterId, ClientSession session)
+    /// <param name="start">Tells the player that it starts, which must never come after its own death.</param>
+    public int? StartAttack(int characterId, ClientSession session, Action<int> start)
     {
         lock (_lock)
         {
-            return FindAttackTarget(Find(characterId, session))?.Id;
+            if (FindAttackTarget(Find(characterId, session)) is not Npc npc)
+                return null;
+            start(npc.Id);
+            return npc.Id;
         }
     }
 
     /// <summary>Hits the player's target once.</summary>
     /// <param name="targetId">Nothing happens when the player selected something else since.</param>
     /// <returns>Null when it can't be attacked anymore.</returns>
-    public Strike? Attack(int characterId, ClientSession session, int targetId, int damage, byte speed)
+    public Strike? Attack(int characterId, ClientSession session, int targetId)
     {
         lock (_lock)
         {
-            if (FindAttackTarget(Find(characterId, session)) is not Npc npc || npc.Id != targetId)
+            Presence? attacker = Find(characterId, session);
+            if (attacker == null || FindAttackTarget(attacker) is not Npc npc || npc.Id != targetId)
                 return null;
 
+            Fighter fighter = attacker.Fighter;
+            fighter.LastFight = Environment.TickCount64;
+            if (npc.Info is { MaxDamage: > 0 })
+                npc.TargetId ??= characterId;
+            int damage = Reduce(fighter.Stats.Damage, npc.Info?.Defense ?? 0, fighter.Level);
+            byte speed = fighter.Stats.AttackInterval;
             npc.Health = Math.Max(0, npc.Health - damage);
             session.Post(new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, damage, speed)));
             foreach (Presence player in _characters.Values)
@@ -118,8 +133,9 @@ internal sealed partial class World
 
     private static Npc? FindAttackTarget(Presence? player)
     {
-        return player?.VisibleNpcs.FirstOrDefault(n => n.Id == player.TargetId) is Npc { MaxHealth: > 0, Health: > 0 } npc
-            && player.Position.DistanceTo(npc.Spawn.Position) <= AttackDistance ? npc : null;
+        return player is { Fighter.IsDead: false }
+            && player.VisibleNpcs.FirstOrDefault(n => n.Id == player.TargetId) is Npc { MaxHealth: > 0, Health: > 0 } npc
+            && player.Position.DistanceTo(npc.Position) <= Math.Max(AttackDistance, player.Fighter.Stats.AttackRange + 4) ? npc : null;
     }
 
     /// <summary>Completes when the players know about the death. It appears again later.</summary>
@@ -147,6 +163,8 @@ internal sealed partial class World
         lock (_lock)
         {
             npc.Health = npc.MaxHealth;
+            npc.Position = npc.Spawn.Position;
+            npc.TargetId = null;
             npc.IsPresent = true;
             foreach (Presence player in _characters.Values)
                 UpdateVisibleNpcs(player);
@@ -160,7 +178,7 @@ internal sealed partial class World
         List<int> disappeared = [];
         foreach (Npc npc in _npcs)
         {
-            float distance = player.Position.DistanceTo(npc.Spawn.Position);
+            float distance = player.Position.DistanceTo(npc.Position);
             if (player.VisibleNpcs.Contains(npc))
             {
                 if (distance <= DisappearDistance)
@@ -198,8 +216,18 @@ internal sealed partial class World
     /// <param name="Death">Completes when the players know about it.</param>
     public sealed record Kill(int Experience, int Spirit, Task Death);
 
-    private sealed class Npc(int id, NpcSpawn spawn)
+    private sealed class Npc(int id, NpcSpawn spawn, MonsterInfo? info)
     {
+        /// <summary>Null when the client's data does not have it as a monster.</summary>
+        public MonsterInfo? Info => info;
+        public Position Position { get; set; } = spawn.Position;
+
+        /// <summary>The character that it fights with, or null.</summary>
+        public int? TargetId { get; set; }
+
+        /// <summary>As in <see cref="Environment.TickCount64"/>.</summary>
+        public long NextAttack { get; set; }
+
         public int Id => id;
         public NpcSpawn Spawn => spawn;
         public long MaxHealth => spawn.Health ?? 0;
@@ -208,12 +236,12 @@ internal sealed partial class World
         /// <summary>False from the death until it appears again.</summary>
         public bool IsPresent { get; set; } = true;
 
-        public NearbyNpc Describe() => new(Id, Spawn.Template, Spawn.Position, Spawn.Direction);
+        public NearbyNpc Describe() => new(Id, Spawn.Template, Position, Spawn.Direction);
 
         public GameData DescribeStatus()
         {
             return MaxHealth > 0
-                ? new NpcStatusData(Id, Health, MaxHealth)
+                ? new NpcStatusData(Id, Health, MaxHealth, TargetId ?? -1)
                 : new NpcStatusData(Id, InvulnerableHealth, InvulnerableHealth);
         }
     }

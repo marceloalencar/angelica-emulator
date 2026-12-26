@@ -73,7 +73,8 @@ public sealed record OwnCharacterData(int CharacterId, Position Position, byte D
 /// Level, health and mana of the player's own character, as recorded from a 1.8.7
 /// server. Health has 8 bytes there, instead of the 4 of older versions.
 /// </summary>
-public sealed record OwnStatusData(ushort Level, long Health, int Mana, int Experience = 0, int Spirit = 0, bool InCombat = false) : GameData(0x26)
+public sealed record OwnStatusData(
+    ushort Level, long Health, long MaxHealth, int Mana, int MaxMana, int Experience, int Spirit, bool InCombat = false) : GameData(0x26)
 {
     protected override void WriteBody(PacketWriter writer)
     {
@@ -81,9 +82,9 @@ public sealed record OwnStatusData(ushort Level, long Health, int Mana, int Expe
         writer.WriteByte(InCombat ? (byte)1 : (byte)0);
         writer.WriteByte(0);                    // Second level
         writer.WriteInt64LittleEndian(Health);
-        writer.WriteInt64LittleEndian(Health);  // Maximum
+        writer.WriteInt64LittleEndian(MaxHealth);
         writer.WriteInt32LittleEndian(Mana);
-        writer.WriteInt32LittleEndian(Mana);    // Maximum
+        writer.WriteInt32LittleEndian(MaxMana);
         writer.WriteInt32LittleEndian(Experience);
         writer.WriteInt32LittleEndian(Spirit);
         writer.WriteInt32LittleEndian(0);       // Chi
@@ -95,7 +96,8 @@ public sealed record OwnStatusData(ushort Level, long Health, int Mana, int Expe
 /// Attributes, speeds and combat values of the player's own character. The layout
 /// comes from recorded packets, where many of the fields are still unknown.
 /// </summary>
-public sealed record OwnPropertiesData(CharacterStats Stats) : GameData(0x32)
+/// <param name="Health">The current one, or null when complete.</param>
+public sealed record OwnPropertiesData(CharacterStats Stats, long? Health = null) : GameData(0x32)
 {
     protected override void WriteBody(PacketWriter writer)
     {
@@ -104,7 +106,7 @@ public sealed record OwnPropertiesData(CharacterStats Stats) : GameData(0x32)
         WriteProperties(writer);                // With equipment and effects
         WriteProperties(writer);                // Without them
         writer.WriteBytes(new byte[40]);        // Unknown
-        writer.WriteInt64LittleEndian(Stats.Health); // Current. It replaces the one in OwnStatusData
+        writer.WriteInt64LittleEndian(Health ?? Stats.Health); // Current. It replaces the one in OwnStatusData
         writer.WriteInt64LittleEndian(Stats.Health); // Maximum
         writer.WriteInt32LittleEndian(Stats.Mana);   // Maximum
         writer.WriteBytes(new byte[40]);        // Unknown
@@ -126,7 +128,7 @@ public sealed record OwnPropertiesData(CharacterStats Stats) : GameData(0x32)
         writer.WriteSingleLittleEndian(Stats.FlySpeed);
         writer.WriteInt32LittleEndian(Stats.Accuracy);
         writer.WriteInt32LittleEndian(Stats.Damage);    // Minimum
-        writer.WriteInt32LittleEndian(Stats.Damage);    // Maximum
+        writer.WriteInt32LittleEndian(Stats.Damage);
         writer.WriteInt32LittleEndian(Stats.AttackInterval);
         writer.WriteSingleLittleEndian(Stats.AttackRange);
         writer.WriteBytes(new byte[40]);        // Damage of the elements

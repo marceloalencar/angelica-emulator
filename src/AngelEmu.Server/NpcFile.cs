@@ -53,10 +53,9 @@ public static class NpcFile
     }
 
     /// <summary>Fills what the file does not say about the monsters.</summary>
-    public static IReadOnlyList<NpcSpawn> Complete(IReadOnlyList<NpcSpawn> npcs, ClientElements elements)
+    public static IReadOnlyList<NpcSpawn> Complete(IReadOnlyList<NpcSpawn> npcs, GameCatalog catalog)
     {
-        Dictionary<int, Monster> monsters = elements.ReadMonsters(npcs.Select(n => n.Template).ToHashSet());
-        return [.. npcs.Select(npc => monsters.TryGetValue(npc.Template, out Monster? monster) ? npc with
+        return [.. npcs.Select(npc => catalog.FindMonster(npc.Template) is MonsterInfo monster ? npc with
         {
             Health = npc.Health ?? monster.Health,
             Experience = npc.Experience ?? monster.Experience,

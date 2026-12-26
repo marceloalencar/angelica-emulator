@@ -125,6 +125,10 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Spends the points that come with the levels.</summary>
     public const ushort AddAttributes = 0x24D;
 
+    // The numbers are the ones of older versions, hidden with 0x25B.
+
+    /// <summary>After dying.</summary>
+    public const ushort ReviveInTown = 0x25F;
     /// <summary>The client measures the time until the same number comes back.</summary>
     public const ushort Ping = 0x2DB;
 

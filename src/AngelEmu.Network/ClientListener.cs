@@ -22,10 +22,10 @@ namespace AngelEmu.Network;
 
 /// <summary>Accepts game clients and runs a session for each one.</summary>
 public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters,
-    IReadOnlyList<NpcSpawn> npcs, CharacterRules rules, ILoggerFactory loggerFactory)
+    IReadOnlyList<NpcSpawn> npcs, GameCatalog catalog, ILoggerFactory loggerFactory)
 {
     private readonly TcpListener _listener = new(IPAddress.Any, port);
-    private readonly World _world = new(npcs);
+    private readonly World _world = new(npcs, catalog, loggerFactory.CreateLogger<World>());
     private readonly ILogger _logger = loggerFactory.CreateLogger<ClientListener>();
 
     /// <summary>The port in use, once started. Differs from the one asked for when that is 0.</summary>
@@ -40,6 +40,7 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
     /// <summary>Runs until cancelled, then closes every connection.</summary>
     public async Task RunAsync(CancellationToken cancellation)
     {
+        Task world = _world.RunAsync(cancellation);
         List<Task> sessions = [];
         try
         {
@@ -59,6 +60,7 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
         }
         // They still have to store where their characters are.
         await Task.WhenAll(sessions);
+        await world;
     }
 
     private async Task RunSessionAsync(TcpClient client, CancellationToken cancellation)
@@ -70,7 +72,7 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
             try
             {
                 client.NoDelay = true;
-                ClientSession session = new(client.GetStream(), serverInfo, accounts, characters, _world, rules, loggerFactory.CreateLogger<ClientSession>());
+                ClientSession session = new(client.GetStream(), serverInfo, accounts, characters, _world, catalog, loggerFactory.CreateLogger<ClientSession>());
                 await session.RunAsync(cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

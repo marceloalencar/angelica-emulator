@@ -36,7 +36,6 @@ public sealed class ClientDataTests : IDisposable
     [Fact]
     public void MonstersAreCompletedFromTheClient()
     {
-        WriteClient();
         string path = Write("""
             [
               // Comments are allowed.
@@ -51,7 +50,8 @@ public sealed class ClientDataTests : IDisposable
             new(20, 1, 2, 3, 0, 7, 300, 40, 5),
             new(99, 1, 2, 3)
         ];
-        Assert.Equal(expected, NpcFile.Complete(NpcFile.Read(path), ClientElements.Load(_folder.File(""))));
+        GameCatalog catalog = LoadClient().ReadCatalog(_folder.File(""), new HashSet<int> { 20, 99 });
+        Assert.Equal(expected, NpcFile.Complete(NpcFile.Read(path), catalog));
         Assert.Null(NpcFile.Read(path)[0].Health);
     }
 
@@ -70,8 +70,7 @@ public sealed class ClientDataTests : IDisposable
     [Fact]
     public void CharactersGrowAsTheClientSays()
     {
-        WriteClient();
-        CharacterRules rules = ClientElements.Load(_folder.File("")).ReadRules();
+        CharacterRules rules = LoadClient().ReadRules();
         Character character = CreateCharacter(1);
         CharacterStats start = rules.GetStats(character);
         Assert.Equal((75, 45, 0, 10, 16), (start.Health, start.Mana, start.FreePoints, start.Damage, start.AttackInterval));
@@ -108,9 +107,11 @@ public sealed class ClientDataTests : IDisposable
         if (Environment.GetEnvironmentVariable("ANGELEMU_TEST_CLIENT") is not string client)
             return;
         ClientElements elements = ClientElements.Load(client);
-        Dictionary<int, Monster> monsters = elements.ReadMonsters(new HashSet<int> { 13641, 9189, 35659 });
-        Assert.Equal(new Monster(150, 1, 10, 2), monsters[13641]);
-        Assert.Equal(new Monster(20, 2014, 102, 23), monsters[9189]);
+        Dictionary<int, MonsterInfo> monsters = elements.ReadMonsters(new HashSet<int> { 13641, 9189, 35659 });
+        MonsterInfo snowman = monsters[13641], bear = monsters[9189];
+        Assert.Equal((150, 1, 10, 2), (snowman.Level, snowman.Health, snowman.Experience, snowman.Spirit));
+        Assert.Equal((20, 2014, 102, 23), (bear.Level, bear.Health, bear.Experience, bear.Spirit));
+        Assert.Equal((417, 111, 135, 4.6f, 2.5f, 4f, true), (bear.Defense, bear.Damage, bear.MaxDamage, bear.AttackRange, bear.AttackInterval, bear.RunSpeed, bear.IsAggressive));
         Assert.Equal(2, monsters.Count);
 
         // A recorded character of the first class: 62 of vitality and 3 of magic.
@@ -141,14 +142,15 @@ public sealed class ClientDataTests : IDisposable
         return path;
     }
 
-    // A header, a table of something else, the monsters, the classes and the levels.
-    private void WriteClient()
+    // A header, a table of something else and the ones that the server uses.
+    private ClientElements LoadClient()
     {
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
-        byte[] first = Record(1852, (0, 10));
+        byte[] first = Record(1852, (0, 13641));
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495)))]);
+        return ClientElements.Load(_folder.File(""));
     }
 
     private static byte[] Class(int number)

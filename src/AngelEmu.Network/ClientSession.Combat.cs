@@ -19,11 +19,12 @@ using Microsoft.Extensions.Logging;
 
 namespace AngelEmu.Network;
 
-/// <summary>Attacking monsters. They don't fight back yet.</summary>
+/// <summary>Attacking monsters, and what the player gains.</summary>
 internal sealed partial class ClientSession
 {
     private CancellationTokenSource? _attack;
     private long _lastAttack;
+    private Fighter? _fighter;
 
     /// <summary>Attacks the selected target in the background, until something stops it.</summary>
     private void StartAttack()
@@ -44,7 +45,7 @@ internal sealed partial class ClientSession
         int reason = AttackStoppedData.Cancelled;
         try
         {
-            CharacterStats stats = rules.GetStats(character);
+            CharacterStats stats = _fighter!.Stats;
             TimeSpan timeBetweenAttacks = TimeSpan.FromSeconds(stats.AttackInterval / 20.0);
 
             // Asking again and again does not make it faster.
@@ -52,24 +53,25 @@ internal sealed partial class ClientSession
             if (wait > TimeSpan.Zero && _lastAttack != 0)
                 await Task.Delay(wait, cancellation);
 
-            if (world.FindAttackTarget(character.Id, this) is int target)
+            Fighter attacker = _fighter;
+            if (world.StartAttack(character.Id, this, id => PostInWorld(character, new GameDataPacket(
+                new AttackStartedData(id, stats.AttackInterval), StatusOf(character, attacker, true)))) is int target)
             {
-                PostInWorld(character, new GameDataPacket(new AttackStartedData(target, stats.AttackInterval), StatusOf(character, true)));
                 while (true)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (world.Attack(character.Id, this, target, stats.Damage, stats.AttackInterval) is not World.Strike strike)
+                    if (world.Attack(character.Id, this, target) is not World.Strike strike)
                         break;
                     _lastAttack = Environment.TickCount64;
                     if (strike.Kill is World.Kill kill)
                     {
                         // Counts even if the player leaves before the monster falls.
-                        int levels = rules.AddExperience(character, kill.Experience);
+                        int levels = catalog.Rules.AddExperience(character, kill.Experience);
                         character.Spirit += kill.Spirit;
                         characters.Update(character);
                         await kill.Death;
                         PostInWorld(character, new GameDataPacket(new ExperienceGainedData(kill.Experience, kill.Spirit)));
-                        if (levels > 0)
+                        if (levels > 0 && _inWorld && _character == character)
                             ShowLevelUp(character);
                         reason = AttackStoppedData.TargetDied;
                         break;
@@ -85,14 +87,34 @@ internal sealed partial class ClientSession
         {
             logger.LogError(e, "The attack of {Name} failed", character.Name);
         }
-        PostInWorld(character, new GameDataPacket(new AttackStoppedData(reason), StatusOf(character, false)));
+        if (_fighter is Fighter fighter)
+            PostInWorld(character, new GameDataPacket(new AttackStoppedData(reason), StatusOf(character, fighter)));
     }
 
     private void ShowLevelUp(Character character)
     {
         logger.LogInformation("Character {Name} reached level {Level}", character.Name, character.Level);
         world.Show(character.Id, this, new LevelUpData(character.Id));
-        PostInWorld(character, new GameDataPacket(new OwnPropertiesData(rules.GetStats(character))));
+        UpdateStats();
+    }
+
+    private void UpdateStats()
+    {
+        Character character = _character!;
+        CharacterStats stats = catalog.Rules.GetStats(character);
+        world.Change(character.Id, this, fighter => fighter.Update(stats, character.Level));
+        PostInWorld(character, new GameDataPacket(new OwnPropertiesData(stats, _fighter!.Health)));
+    }
+
+    private void ReviveInTown()
+    {
+        Position town = catalog.FindTown(PositionOf(_character!)) ?? StartPosition;
+        if (!world.Revive(_character!.Id, this, town))
+            return;
+        MoveTo(town);
+        Post(new GameDataPacket(new OwnPlaceData(town)));
+        PostStatus();
+        world.Teleport(_character.Id, this, town);
     }
 
     /// <summary>The attack may end after the player went back to the character list.</summary>
@@ -111,25 +133,24 @@ internal sealed partial class ClientSession
             return;
         }
         characters.Update(character);
-        CharacterStats stats = rules.GetStats(character);
+        CharacterStats stats = catalog.Rules.GetStats(character);
+        world.Change(character.Id, this, fighter => fighter.Update(stats, character.Level));
         await SendAsync(new GameDataPacket(
             new AttributesAddedData(request, stats.FreePoints),
-            new OwnPropertiesData(stats),
-            StatusOf(character)), cancellation);
+            new OwnPropertiesData(stats, _fighter!.Health),
+            StatusOf(character, _fighter)), cancellation);
     }
 
-    private OwnStatusData StatusOf(Character character, bool inCombat = false)
+    /// <summary>Tells the player its health, experience and others.</summary>
+    public void PostStatus()
     {
-        CharacterStats stats = rules.GetStats(character);
-        return new OwnStatusData((ushort)character.Level, stats.Health, stats.Mana, character.Experience, character.Spirit, inCombat);
+        if (_character is Character character && _fighter is Fighter fighter)
+            PostInWorld(character, new GameDataPacket(StatusOf(character, fighter, fighter.IsFighting)));
     }
 
-    /// <param name="targetId">Who that character selected.</param>
-    private GameData? DescribeStatus(int id, int targetId)
+    private static OwnStatusData StatusOf(Character character, Fighter fighter, bool inCombat = false)
     {
-        if ((id == _character!.Id ? _character : characters.Find(id)) is not Character character)
-            return null;
-        CharacterStats stats = rules.GetStats(character);
-        return new CharacterStatusData(id, (ushort)character.Level, stats.Health, stats.Mana, targetId);
+        return new OwnStatusData((ushort)character.Level, fighter.Health, fighter.Stats.Health, fighter.Mana, fighter.Stats.Mana,
+            character.Experience, character.Spirit, inCombat);
     }
 }

@@ -73,7 +73,7 @@ catch (Exception e) when (e is IOException or InvalidDataException or Unauthoriz
 Console.WriteLine($"Client signature: {Encoding.ASCII.GetString(serverInfo.ClientSignature)}" +
     (options.ClientPath == "" ? " (from the settings, ClientPath is not set)" : ""));
 
-CharacterRules rules = CharacterRules.Default;
+GameCatalog catalog = GameCatalog.Empty;
 if (options.ClientPath == "")
 {
     Console.WriteLine("Levels, classes and monsters: not available, ClientPath is not set");
@@ -83,8 +83,8 @@ else
     try
     {
         ClientElements elements = ClientElements.Load(options.ClientPath);
-        npcs = NpcFile.Complete(npcs, elements);
-        rules = elements.ReadRules();
+        catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet());
+        npcs = NpcFile.Complete(npcs, catalog);
         Console.WriteLine("Levels, classes and monsters: from the client");
     }
     catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -102,7 +102,7 @@ if (options.LogPackets)
 builder.Services.AddSingleton(_ => new AccountStore(options.DatabasePath));
 builder.Services.AddSingleton(_ => new CharacterStore(options.DatabasePath));
 builder.Services.AddSingleton(services => new ClientListener(options.Port, serverInfo,
-    services.GetRequiredService<AccountStore>(), services.GetRequiredService<CharacterStore>(), npcs, rules, services.GetRequiredService<ILoggerFactory>()));
+    services.GetRequiredService<AccountStore>(), services.GetRequiredService<CharacterStore>(), npcs, catalog, services.GetRequiredService<ILoggerFactory>()));
 builder.Services.AddHostedService<ServerService>();
 builder.Build().Run();
 return Environment.ExitCode;

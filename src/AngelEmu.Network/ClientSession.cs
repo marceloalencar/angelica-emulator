@@ -22,7 +22,7 @@ namespace AngelEmu.Network;
 
 /// <summary>One client connection, from the challenge to entering the world.</summary>
 internal sealed partial class ClientSession(
-    Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, World world, CharacterRules rules, ILogger logger)
+    Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, World world, GameCatalog catalog, ILogger logger)
 {
     private const int MaxCharacters = 16;
     private const int MaxNameLength = 16;

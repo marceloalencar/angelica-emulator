@@ -50,9 +50,9 @@ public sealed class LoginTests : IAsyncLifetime
     {
         _accounts = new AccountStore(_folder.File("test.db"));
         _characters = new CharacterStore(_folder.File("test.db"));
-        _listener = new ClientListener(0, Server, _accounts, _characters, [], CharacterRules.Default, NullLoggerFactory.Instance);
+        _listener = new ClientListener(0, Server, _accounts, _characters, [], GameCatalog.Empty, NullLoggerFactory.Instance);
         _listenerWithNpcs = new ClientListener(0, Server, _accounts, _characters, Npcs,
-            new CharacterRules(new Dictionary<byte, CharacterClass>(), [8, 1000]), NullLoggerFactory.Instance);
+            GameCatalog.Create(new CharacterRules(new Dictionary<byte, CharacterClass>(), [8, 1000])), NullLoggerFactory.Instance);
     }
 
     public Task InitializeAsync()
@@ -474,6 +474,77 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MonstersFightBackAndCharactersRevive()
+    {
+        NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 25, RespawnSeconds: 60)];
+        GameCatalog catalog = new(CharacterRules.Default,
+            new Dictionary<int, MonsterInfo>
+            {
+                [10] = new(10, 25, 1, 1) { Damage = 60, MaxDamage = 60, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 4 }
+            },
+            [new Position(1300, 219.6f, 1130)]);
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        using TestClient client = await EnterWorldAsync("test", "Fighter", 1, port: server.Port);
+        const string monster = "01001084", character = "01000000";
+
+        // It hits back until the character dies: 60 of damage each time, of 100.
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
+        await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+        Assert.StartsWith("1A00" + monster + "3B00000000000000", await WaitForAsync(client, "1A00")); // The defense takes a little
+        string death = await WaitForAsync(client, "1C00");
+        Assert.Equal("1C00" + monster + "0080A044" + "9A995B43" + "00408D44", death);
+
+        // Back in the nearest town.
+        await client.SendAsync(client.Encrypt(GameMessage("5F02" + "00000000")));
+        Assert.Equal("1C00" + "00000000" + "0080A044" + "9A995B43" + "00408D44", await WaitForAsync(client, "1C00", "1D00"));
+        Assert.Equal("1D00" + character + "0000" + "0080A244" + "9A995B43" + "00408D44", await WaitForAsync(client, "1D00"));
+        Assert.StartsWith("0E00" + "0080A244", await WaitForAsync(client, "0E00"));
+
+        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
+        await WaitForAsync(client, "A500");
+        Character stored = _characters.Find(1)!;
+        Assert.Equal(1300f, stored.X);
+    }
+
+    /// <summary>Skips the messages until one that starts with any of these.</summary>
+    private static async Task<string> WaitForAsync(TestClient client, params string[] starts)
+    {
+        while (true)
+        {
+            while (client.Pending.TryDequeue(out string? message))
+            {
+                if (starts.Any(s => message.StartsWith(s, StringComparison.Ordinal)))
+                    return message;
+            }
+            foreach (string message in await ReceiveGameMessagesAsync(client))
+                client.Pending.Enqueue(message);
+        }
+    }
+
+    private sealed class RunningListener : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private readonly ClientListener _listener;
+        private readonly Task _running;
+
+        public RunningListener(ClientListener listener)
+        {
+            _listener = listener;
+            listener.Start();
+            _running = listener.RunAsync(_stop.Token);
+        }
+
+        public int Port => _listener.Port;
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            await _running;
+            _stop.Dispose();
+        }
+    }
+
+    [Fact]
     public void OwnPropertiesHaveTheCurrentHealth()
     {
         CharacterStats stats = new(5, 5, 5, 5, 0, 100, 50, 1, 1, 2, 5, 3, 5, 1, 1, 1, 16, 2.5f);
@@ -526,9 +597,9 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     /// <summary>Logs in, creates the character and enters the world.</summary>
-    private async Task<TestClient> EnterWorldAsync(string user, string character, int id, bool withNpcs = false)
+    private async Task<TestClient> EnterWorldAsync(string user, string character, int id, bool withNpcs = false, int? port = null)
     {
-        TestClient client = await ConnectAsync(withNpcs: withNpcs);
+        TestClient client = await ConnectAsync(withNpcs: withNpcs, port: port);
         await client.SendAsync(await client.LoginAsync(user, "secret"));
         await client.ReceiveAsync();
         await client.SendAsync(client.Encrypt(CreateRole(character)));
@@ -648,10 +719,10 @@ public sealed class LoginTests : IAsyncLifetime
 
     private static byte[] Hash(string password) => SHA256.HashData(Encoding.ASCII.GetBytes(password));
 
-    private async Task<TestClient> ConnectAsync(bool showLastLogin = false, bool withNpcs = false)
+    private async Task<TestClient> ConnectAsync(bool showLastLogin = false, bool withNpcs = false, int? port = null)
     {
         TestClient client = new() { ShowLastLogin = showLastLogin };
-        await client.ConnectAsync((withNpcs ? _listenerWithNpcs : _listener).Port);
+        await client.ConnectAsync(port ?? (withNpcs ? _listenerWithNpcs : _listener).Port);
         byte[] challenge = await client.ReceiveAsync();
         Assert.Equal((byte)PacketId.Challenge, challenge[0]);
         return client;
@@ -663,6 +734,10 @@ public sealed class LoginTests : IAsyncLifetime
 
         private readonly TcpClient _tcp = new() { NoDelay = true };
         private readonly MppcDecompressor _decompressor = new();
+
+        /// <summary>Messages that were received and not looked at yet.</summary>
+        public Queue<string> Pending { get; } = [];
+
         private readonly PacketFramer _framer = new();
         private Rc4? _output;
         private Rc4? _input;

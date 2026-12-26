@@ -73,20 +73,22 @@ public sealed record TargetClearedData() : GameData(0x27)
 }
 
 /// <summary>For the player who selected the NPC.</summary>
-public sealed record NpcStatusData(int NpcId, long Health, long MaxHealth) : GameData(0x21)
+/// <param name="TargetId">Who it fights with, or -1.</param>
+public sealed record NpcStatusData(int NpcId, long Health, long MaxHealth, int TargetId = -1) : GameData(0x21)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(NpcId);
         writer.WriteInt64LittleEndian(Health);
         writer.WriteInt64LittleEndian(MaxHealth);
-        writer.WriteInt32LittleEndian(-1);          // Its own target: none
+        writer.WriteInt32LittleEndian(TargetId);
     }
 }
 
 /// <summary>For the player who selected the character.</summary>
 /// <param name="TargetId">Who the character selected.</param>
-public sealed record CharacterStatusData(int CharacterId, ushort Level, long Health, int Mana, int TargetId) : GameData(0x20)
+public sealed record CharacterStatusData(
+    int CharacterId, ushort Level, long Health, long MaxHealth, int Mana, int MaxMana, int TargetId) : GameData(0x20)
 {
     protected override void WriteBody(PacketWriter writer)
     {
@@ -95,9 +97,9 @@ public sealed record CharacterStatusData(int CharacterId, ushort Level, long Hea
         writer.WriteByte(0);                        // In combat
         writer.WriteByte(0);                        // Second level
         writer.WriteInt64LittleEndian(Health);
-        writer.WriteInt64LittleEndian(Health);      // Maximum
+        writer.WriteInt64LittleEndian(MaxHealth);
         writer.WriteInt32LittleEndian(Mana);
-        writer.WriteInt32LittleEndian(Mana);        // Maximum
+        writer.WriteInt32LittleEndian(MaxMana);
         writer.WriteInt32LittleEndian(TargetId);
         writer.WriteInt32LittleEndian(0);           // Unknown
     }
@@ -163,5 +165,48 @@ public sealed record ExperienceGainedData(int Experience, int Spirit) : GameData
     {
         writer.WriteInt32LittleEndian(Experience);
         writer.WriteInt32LittleEndian(Spirit);
+    }
+}
+
+/// <summary>Something hit the player.</summary>
+public sealed record OwnDamageData(int AttackerId, long Damage, byte Speed) : GameData(0x1A)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(AttackerId);
+        writer.WriteInt64LittleEndian(Damage);
+        writer.WriteByte(0xFF);                     // Equipment that lost durability: none
+        writer.WriteInt32LittleEndian(1);           // As in AttackResultData
+        writer.WriteByte(Speed);
+    }
+}
+
+/// <summary>For the player who died.</summary>
+public sealed record OwnDeathData(int KillerId, Position Position) : GameData(0x1C)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(KillerId);
+        writer.WritePosition(Position);
+    }
+}
+
+/// <summary>For those who see the character that died.</summary>
+public sealed record CharacterDiedData(int KillerId, int CharacterId) : GameData(0x1B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(KillerId);
+        writer.WriteInt32LittleEndian(CharacterId);
+    }
+}
+
+public sealed record CharacterRevivedData(int CharacterId, Position Position) : GameData(0x1D)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteUInt16LittleEndian(0);          // How. 0 is in a town
+        writer.WritePosition(Position);
     }
 }

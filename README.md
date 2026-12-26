@@ -24,7 +24,8 @@ characters, and starts entering the world.
 | NPCs and monsters: appearing, selecting, greeting | Not confirmed |
 | Attacking monsters, experience and spirit | Not confirmed |
 | Levels, attribute points, and health and mana by class | Not confirmed |
-| Monsters fighting back, skills, items, NPC services, quests | Not started |
+| Monsters fighting back, dying, reviving in a town | Not confirmed |
+| Skills, items, NPC services, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
 and selects characters, and enters the world. The character has no items,

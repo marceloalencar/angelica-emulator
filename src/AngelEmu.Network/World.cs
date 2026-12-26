@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using AngelEmu.Protocol;
 using AngelEmu.Protocol.Packets;
+using Microsoft.Extensions.Logging;
 
 namespace AngelEmu.Network;
 
@@ -27,34 +28,87 @@ internal sealed partial class World
     private readonly Lock _lock = new();
     private readonly Dictionary<int, Presence> _characters = [];
     private readonly Npc[] _npcs;
+    private readonly GameCatalog _catalog;
+    private readonly ILogger _logger;
 
-    public World(IReadOnlyList<NpcSpawn> npcs)
+    public World(IReadOnlyList<NpcSpawn> npcs, GameCatalog catalog, ILogger logger)
     {
-        _npcs = [.. npcs.Select((spawn, i) => new Npc(FirstNpcId + i, spawn))];
+        _npcs = [.. npcs.Select((spawn, i) => new Npc(FirstNpcId + i, spawn, catalog.FindMonster(spawn.Template)))];
+        _catalog = catalog;
+        _logger = logger;
     }
 
-    public void Enter(int characterId, ClientSession session, Position position, byte direction)
+    /// <summary>Moves the monsters and recovers the characters, until cancelled.</summary>
+    public async Task RunAsync(CancellationToken cancellation)
+    {
+        using PeriodicTimer timer = new(TickTime);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellation))
+            {
+                try
+                {
+                    lock (_lock)
+                        Tick(Environment.TickCount64);
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError(e, "The world failed to advance");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Enter(int characterId, ClientSession session, Position position, byte direction, Fighter fighter)
     {
         lock (_lock)
         {
             if (_characters.TryGetValue(characterId, out Presence? old))
                 Remove(old);
 
-            Presence entering = new(characterId, session) { Position = position, Direction = direction };
-            List<NearbyCharacter> nearby = [];
-            foreach (Presence other in _characters.Values)
-            {
-                if (position.DistanceTo(other.Position) > AppearDistance)
-                    continue;
-                See(entering, other);
-                nearby.Add(other.Describe());
-                other.Session.Post(new GameDataPacket(new CharacterAppearedData(entering.Describe())));
-            }
+            Presence entering = new(characterId, session, fighter) { Position = position, Direction = direction };
             _characters.Add(characterId, entering);
-            if (nearby.Count > 0)
-                session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
-            UpdateVisibleNpcs(entering);
+            Appear(entering);
         }
+    }
+
+    /// <summary>Takes the character somewhere else at once. Its player must already know.</summary>
+    public void Teleport(int characterId, ClientSession session, Position position)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not Presence moving)
+                return;
+            foreach (Presence other in moving.Visible)
+            {
+                other.Visible.Remove(moving);
+                other.Session.Post(new GameDataPacket(new CharacterDisappearedData(moving.Id)));
+                session.Post(new GameDataPacket(new CharacterDisappearedData(other.Id)));
+            }
+            moving.Visible.Clear();
+            moving.Position = position;
+            Appear(moving);
+        }
+    }
+
+    /// <summary>Shows the character to those near it, and everything there to it.</summary>
+    private void Appear(Presence entering)
+    {
+        List<NearbyCharacter> nearby = [];
+        foreach (Presence other in _characters.Values)
+        {
+            if (other == entering || entering.Position.DistanceTo(other.Position) > AppearDistance)
+                continue;
+            See(entering, other);
+            nearby.Add(other.Describe());
+            other.Session.Post(new GameDataPacket(new CharacterAppearedData(entering.Describe())));
+        }
+        if (nearby.Count > 0)
+            entering.Session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
+        UpdateVisibleNpcs(entering);
     }
 
     /// <summary>Does nothing when another session has the character by now.</summary>
@@ -113,7 +167,7 @@ internal sealed partial class World
     {
         lock (_lock)
         {
-            if (Find(characterId, session) is not Presence character)
+            if (Find(characterId, session) is not { Fighter.IsDead: false } character)
                 return;
             GameDataPacket packet = new(action);
             session.Post(packet);
@@ -165,8 +219,9 @@ internal sealed partial class World
         }
     }
 
-    private sealed class Presence(int id, ClientSession session)
+    private sealed class Presence(int id, ClientSession session, Fighter fighter)
     {
+        public Fighter Fighter => fighter;
         public int Id => id;
         public ClientSession Session => session;
         public Position Position { get; set; }

@@ -57,14 +57,16 @@ internal sealed partial class ClientSession
         logger.LogInformation("Character {Name} is entering the world", _character.Name);
         _inWorld = true;
         Position position = PositionOf(_character);
+        _fighter = new Fighter(catalog.Rules.GetStats(_character), _character.Level, _character.Health, _character.Mana);
         await SendAsync(new PlayerFactionInfo(_character.Id, _character.Name), cancellation);
         await SendAsync(new GameDataPacket(
             new OwnPlaceData(position),
-            StatusOf(_character),
-            new OwnCharacterData(_character.Id, position, _character.Direction ?? 0, _character.Experience, _character.Spirit)), cancellation);
+            StatusOf(_character, _fighter),
+            new OwnCharacterData(_character.Id, position, _character.Direction ?? 0,
+                _character.Experience, _character.Spirit)), cancellation);
 
         // After the client knows its own character.
-        world.Enter(_character.Id, this, position, _character.Direction ?? 0);
+        world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter);
     }
 
     private async Task LeaveWorldAsync(int reason, CancellationToken cancellation)
@@ -83,6 +85,8 @@ internal sealed partial class ClientSession
         _inWorld = false;
         StopAttack();
         world.Leave(_character!.Id, this);
+        _character.Health = _fighter!.Health;
+        _character.Mana = _fighter.Mana;
         characters.Update(_character);
         logger.LogInformation("Character {Name} left the world", _character.Name);
         _character = null;
@@ -184,7 +188,7 @@ internal sealed partial class ClientSession
             case GameDataRequest.AllData:
                 // TODO: store the items, money, skills and quests.
                 await SendAsync(new GameDataPacket(
-                    new OwnPropertiesData(rules.GetStats(_character!)),
+                    new OwnPropertiesData(_fighter!.Stats, _fighter.Health),
                     new EmptyBagData(Bag.Inventory, 32),
                     new EmptyBagData(Bag.Equipment, 39),
                     new EmptyBagData(Bag.Quest, 64),
@@ -228,8 +232,7 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.SelectTarget:
-                world.Select(_character!.Id, this, new PacketReader(request.Data).ReadInt32LittleEndian(),
-                    DescribeStatus);
+                world.Select(_character!.Id, this, new PacketReader(request.Data).ReadInt32LittleEndian());
                 break;
 
             case GameDataRequest.ClearTarget:
@@ -250,11 +253,15 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.OwnProperties:
-                await SendAsync(new GameDataPacket(new OwnPropertiesData(rules.GetStats(_character!))), cancellation);
+                await SendAsync(new GameDataPacket(new OwnPropertiesData(_fighter!.Stats, _fighter.Health)), cancellation);
                 break;
 
             case GameDataRequest.AddAttributes:
                 await AddAttributesAsync(AddAttributesRequest.Parse(request.Data), cancellation);
+                break;
+
+            case GameDataRequest.ReviveInTown:
+                ReviveInTown();
                 break;
 
             case GameDataRequest.Equipment:

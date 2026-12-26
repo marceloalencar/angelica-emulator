@@ -13,13 +13,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System.Buffers.Binary;
+using System.Globalization;
+using System.Text;
 using AngelEmu.Network;
 using AngelEmu.Protocol;
 
 namespace AngelEmu.Server;
-
-/// <param name="Experience">Before any bonus, like the spirit.</param>
-public sealed record Monster(int Level, int Health, int Experience, int Spirit);
 
 /// <summary>
 /// The client's elements.data, where most of the game's numbers are. Since 1.8.7
@@ -29,48 +28,37 @@ public sealed record Monster(int Level, int Health, int Experience, int Spirit);
 public sealed class ClientElements
 {
     private const int MaxRecords = 60_000;
-
-    // The tables have no names. These are the sizes of their records, once decompressed.
-    private const int MonsterSize = 1852;
-    private const int ClassSize = 208;
-    private const int CurveSize = 668;
-
     private const int PlayerCurveId = 202;
-    private const int MaxClasses = 64;
+
+    // The tables have no names, and their order may change. They are found by the size of
+    // their records, once decompressed, and one of the ids, which is the same in every version.
+    private static readonly TableType Monsters = new(1852, 13641);
+    private static readonly TableType Classes = new(208, 2);
+    private static readonly TableType Curves = new(668, PlayerCurveId);
 
     private readonly byte[] _file;
-    private readonly Table _monsters;
-    private readonly Table _classes;
-    private readonly Table _curves;
+    private readonly List<Table> _tables = [];
 
     /// <exception cref="InvalidDataException">The file has another format.</exception>
     private ClientElements(byte[] file)
     {
         _file = file;
-        Table? monsters = null, classes = null, curves = null;
 
         // The start of the file is not understood yet, so this looks for the tables.
-        for (int position = 0; position < file.Length - 14 && (monsters is null || classes is null || curves is null);)
+        for (int position = 0; position < file.Length - 14;)
         {
-            if (ReadTable(file, position) is not Table table)
+            if (ReadTable(file, position) is Table table)
+            {
+                _tables.Add(table);
+                position = table.End;
+            }
+            else
             {
                 position++;
-                continue;
             }
-            position = table.End;
-            if (TryReadFirst(table) is not byte[] first)
-                continue;
-            if (first.Length == MonsterSize)
-                monsters ??= table;
-            else if (first.Length == ClassSize && table.Count <= MaxClasses && HasEveryClass(table))
-                classes ??= table;
-            else if (first.Length == CurveSize && ReadInt32(first, 0) == PlayerCurveId)
-                curves ??= table;
         }
-
-        _monsters = monsters ?? throw new InvalidDataException("elements.data has no monsters that this version understands.");
-        _classes = classes ?? throw new InvalidDataException("elements.data has no classes that this version understands.");
-        _curves = curves ?? throw new InvalidDataException("elements.data has no levels that this version understands.");
+        if (_tables.Count == 0)
+            throw new InvalidDataException("elements.data has no tables that this version understands.");
     }
 
     /// <param name="clientPath">The same as for <see cref="ClientSignatureReader"/>.</param>
@@ -80,20 +68,59 @@ public sealed class ClientElements
         return new ClientElements(File.ReadAllBytes(ClientSignatureReader.FindEntry(folder, "elements.data")!));
     }
 
-    /// <param name="ids">The monsters to look for. The ones that don't exist are left out.</param>
-    public Dictionary<int, Monster> ReadMonsters(IReadOnlySet<int> ids)
+    /// <summary>Everything that the server uses, for the NPCs that it has.</summary>
+    /// <param name="clientPath">Also has the places of the towns.</param>
+    /// <param name="templates">The NPCs and monsters to look for. The ones that don't exist are left out.</param>
+    public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates)
     {
-        return ReadRecords(_monsters, MonsterSize, ids.Contains).ToDictionary(r => ReadInt32(r, 0), r => new Monster(
+        Dictionary<int, Place> places = ReadPlaces(clientPath);
+        return new GameCatalog(
+            ReadRules(), ReadMonsters(templates),
+            [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)]);
+    }
+
+    public Dictionary<int, MonsterInfo> ReadMonsters(IReadOnlySet<int> ids)
+    {
+        return ReadRecords(Monsters, ids.Contains).ToDictionary(r => ReadInt32(r, 0), r => new MonsterInfo(
             Level: ReadInt32(r, 544),
             Health: ReadInt32(r, 556),
             Experience: ReadInt32(r, 592),
-            Spirit: ReadInt32(r, 596)));
+            Spirit: ReadInt32(r, 596))
+        {
+            Defense = ReadInt32(r, 564),
+            SightRange = ReadInt32(r, 612),
+            Damage = ReadInt32(r, 624),
+            MaxDamage = ReadInt32(r, 628),
+            AttackRange = ReadSingle(r, 672),
+            AttackInterval = ReadSingle(r, 676),
+            RunSpeed = ReadSingle(r, 736),
+            IsAggressive = ReadInt32(r, 772) == 1
+        });
+    }
+
+    /// <summary>One in each line: id, "name", map, "position" and others, separated by tabs.</summary>
+    private static Dictionary<int, Place> ReadPlaces(string clientPath)
+    {
+        string path = Path.Combine(ClientSignatureReader.FindDataFolder(clientPath), "..", "maps", "world", "world_targets.txt");
+        Dictionary<int, Place> places = [];
+        if (!File.Exists(path))
+            return places;
+        foreach (string line in File.ReadLines(path, Encoding.Unicode))
+        {
+            string[] fields = [.. line.Split('\t').Select(f => f.Trim(' ', '"', '\r'))];
+            if (fields.Length < 4 || !int.TryParse(fields[0], out int id) || !int.TryParse(fields[2], out int map))
+                continue;
+            float[] position = [.. fields[3].Split(',').Select(p => float.TryParse(p, CultureInfo.InvariantCulture, out float n) ? n : float.NaN)];
+            if (position.Length == 3 && position.All(float.IsFinite))
+                places[id] = new Place(map, new Position(position[0], position[1], position[2]));
+        }
+        return places;
     }
 
     /// <summary>Checked with a recorded level 101 character, whose health and mana come out exact.</summary>
     public CharacterRules ReadRules()
     {
-        Dictionary<byte, CharacterClass> classes = ReadRecords(_classes, ClassSize).ToDictionary(r => (byte)ReadInt32(r, 68), r => new CharacterClass(
+        Dictionary<byte, CharacterClass> classes = ReadRecords(Classes).ToDictionary(r => (byte)ReadInt32(r, 68), r => new CharacterClass(
             HealthRecovery: ReadInt32(r, 88),
             ManaRecovery: ReadInt32(r, 92),
             WalkSpeed: ReadSingle(r, 96),
@@ -110,8 +137,8 @@ public sealed class ClientElements
             AttackInterval: ReadSingle(r, 80),
             AttackRange: ReadSingle(r, 84)));
 
-        byte[] curve = ReadRecords(_curves, CurveSize, id => id == PlayerCurveId).Single();
-        int[] experience = [.. Enumerable.Range(0, (CurveSize - 68) / 4).Select(i => ReadInt32(curve, 68 + 4 * i)).TakeWhile(e => e > 0)];
+        byte[] curve = ReadRecords(Curves, id => id == PlayerCurveId).Single();
+        int[] experience = [.. Enumerable.Range(0, (curve.Length - 68) / 4).Select(i => ReadInt32(curve, 68 + 4 * i)).TakeWhile(e => e > 0)];
         return new CharacterRules(classes, experience);
     }
 
@@ -137,28 +164,11 @@ public sealed class ClientElements
         return sum == total ? new Table(position, count, records, records + total) : null;
     }
 
-    /// <returns>Null when it is not a real table.</returns>
-    private byte[]? TryReadFirst(Table table)
+    /// <exception cref="InvalidDataException">It is not in the file.</exception>
+    private IEnumerable<byte[]> ReadRecords(TableType type, Func<int, bool>? filter = null)
     {
-        try
-        {
-            byte[] first = Decompress(_file, table.Records, ReadSize(_file, table.Start, 0));
-            return first.Length >= 4 && ReadInt32(first, 0) == ReadId(_file, table.Start, 0) ? first : null;
-        }
-        catch (InvalidDataException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Another table has records of the same size, but not numbered as the classes are.</summary>
-    private bool HasEveryClass(Table table)
-    {
-        return ReadRecords(table, ClassSize).Select(r => ReadInt32(r, 68)).Order().SequenceEqual(Enumerable.Range(0, table.Count));
-    }
-
-    private IEnumerable<byte[]> ReadRecords(Table table, int recordSize, Func<int, bool>? filter = null)
-    {
+        Table table = _tables.Find(t => IsOfType(t, type))
+            ?? throw new InvalidDataException($"elements.data has no table with {type.KnownId} and records of {type.RecordSize} bytes.");
         int position = table.Records;
         for (int i = 0; i < table.Count; i++)
         {
@@ -167,12 +177,34 @@ public sealed class ClientElements
             if (filter == null || filter(id))
             {
                 byte[] record = Decompress(_file, position, size);
-                if (record.Length != recordSize || ReadInt32(record, 0) != id)
+                if (record.Length != type.RecordSize || ReadInt32(record, 0) != id)
                     throw new InvalidDataException($"Record {id} in elements.data is damaged.");
                 yield return record;
             }
             position += size;
         }
+    }
+
+    private bool IsOfType(Table table, TableType type)
+    {
+        int position = table.Records;
+        for (int i = 0; i < table.Count; i++)
+        {
+            int size = ReadSize(_file, table.Start, i);
+            if (ReadId(_file, table.Start, i) == type.KnownId)
+            {
+                try
+                {
+                    return Decompress(_file, position, size).Length == type.RecordSize;
+                }
+                catch (InvalidDataException)
+                {
+                    return false;
+                }
+            }
+            position += size;
+        }
+        return false;
     }
 
     private static byte[] Decompress(byte[] file, int position, int size)
@@ -190,6 +222,10 @@ public sealed class ClientElements
     private static int ReadInt32(byte[] data, int position) => BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position));
 
     private static float ReadSingle(byte[] data, int position) => BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(position));
+
+    private readonly record struct TableType(int RecordSize, int KnownId);
+
+    private sealed record Place(int Map, Position Position);
 
     private sealed record Table(int Start, int Count, int Records, int End);
 }
