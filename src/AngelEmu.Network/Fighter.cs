@@ -29,13 +29,14 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     public int Health { get; set; } = health is int h ? Math.Clamp(h, Math.Min(stats.Health, Math.Max(1, stats.Health / 10)), stats.Health) : stats.Health;
     public int Mana { get; set; } = mana is int m ? Math.Clamp(m, 0, stats.Mana) : stats.Mana;
     public bool IsDead => Health <= 0;
+    public ushort EquipmentChecksum { get; set; }
 
     /// <summary>When it last hit or was hit, as in <see cref="Environment.TickCount64"/>.</summary>
     public long LastFight { get; set; } = long.MinValue / 2;
 
     public bool IsFighting => Environment.TickCount64 - LastFight < RecoveryDelay;
 
-    /// <summary>After changing the level or the attributes. Who was complete remains so.</summary>
+    /// <summary>After changing the level, the attributes or the equipment. Who was complete remains so.</summary>
     public void Update(CharacterStats stats, int level)
     {
         if (!IsDead)

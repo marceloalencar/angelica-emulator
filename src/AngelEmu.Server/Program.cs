@@ -76,7 +76,7 @@ Console.WriteLine($"Client signature: {Encoding.ASCII.GetString(serverInfo.Clien
 GameCatalog catalog = GameCatalog.Empty;
 if (options.ClientPath == "")
 {
-    Console.WriteLine("Levels, classes and monsters: not available, ClientPath is not set");
+    Console.WriteLine("Classes, items and monsters: not available, ClientPath is not set");
 }
 else
 {
@@ -85,12 +85,12 @@ else
         ClientElements elements = ClientElements.Load(options.ClientPath);
         catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet());
         npcs = NpcFile.Complete(npcs, catalog);
-        Console.WriteLine("Levels, classes and monsters: from the client");
+        Console.WriteLine("Classes, items and monsters: from the client");
     }
     catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
     {
         // Another version of the client. The rest still works.
-        Console.Error.WriteLine($"Levels, classes and monsters: not available. {e.Message}");
+        Console.Error.WriteLine($"Classes, items and monsters: not available. {e.Message}");
     }
 }
 Console.WriteLine($"NPCs and monsters in the world: {npcs.Count}");

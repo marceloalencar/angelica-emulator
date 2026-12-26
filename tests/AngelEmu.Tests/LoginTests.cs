@@ -474,18 +474,25 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MonstersFightBackAndCharactersRevive()
+    public async Task MonstersFightBackAndDropItems()
     {
-        NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 25, RespawnSeconds: 60)];
+        NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 25, RespawnSeconds: 60),
+            new(11, 1299, 219.6f, 1130, Health: 25, RespawnSeconds: 60)];
         GameCatalog catalog = new(CharacterRules.Default,
+            new Dictionary<int, ItemInfo>
+            {
+                [1] = new(1, ItemKind.Potion, 10, 4, 30) { Health = 500, Cooldown = TimeSpan.FromSeconds(10), CooldownId = 11 },
+                [2] = new(2, ItemKind.Weapon, 1, 10, 50, 1) { Damage = 100, MaxDamage = 100, AttackInterval = 1, AttackRange = 3 }
+            },
             new Dictionary<int, MonsterInfo>
             {
-                [10] = new(10, 25, 1, 1) { Damage = 60, MaxDamage = 60, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 4 }
+                [10] = new(10, 25, 1, 1) { Damage = 60, MaxDamage = 60, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 4 },
+                [11] = new(10, 25, 1, 1) { Money = 100, DropRolls = 1, DropCounts = [0, 1], Drops = [new Drop(1, 1)] }
             },
             [new Position(1300, 219.6f, 1130)]);
         await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
         using TestClient client = await EnterWorldAsync("test", "Fighter", 1, port: server.Port);
-        const string monster = "01001084", character = "01000000";
+        const string monster = "01001084", weak = "02001084", character = "01000000";
 
         // It hits back until the character dies: 60 of damage each time, of 100.
         await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
@@ -500,10 +507,30 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("1D00" + character + "0000" + "0080A244" + "9A995B43" + "00408D44", await WaitForAsync(client, "1D00"));
         Assert.StartsWith("0E00" + "0080A244", await WaitForAsync(client, "0E00"));
 
+        // The weak one falls and leaves a potion and money.
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + weak)));
+        await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+        string item = await WaitForAsync(client, "1200");
+        Assert.Equal("01000000", item[12..20]);
+        Assert.StartsWith("5200" + "64000000", await WaitForAsync(client, "5200"));
+        await client.SendAsync(client.Encrypt(GameMessage("5D02" + item[4..12] + "01000000")));
+        Assert.Equal("9800" + item[4..12] + character, await WaitForAsync(client, "9800"));
+        Assert.Equal("1F00" + "01000000" + "0000000000000000" + "01000000" + "01000000" + "00" + "00", await WaitForAsync(client, "1F00"));
+
+        // Uses the potion.
+        await client.SendAsync(client.Encrypt(GameMessage("7302" + "00" + "0000" + "01000000" + "01000000")));
+        Assert.Equal("2E00" + "00" + "00" + "01000000" + "01000000" + "0C", await WaitForAsync(client, "2E00"));
+        Assert.Equal("C600" + "0B000000" + "10270000", await WaitForAsync(client, "C600"));
+        Assert.Equal("B500" + "00" + "0000", await WaitForAsync(client, "B500"));
+
+        // The client locks the slots until the answer, even when there is nothing to do.
+        await client.SendAsync(client.Encrypt(GameMessage("5702" + "03" + "03")));
+        Assert.Equal("B500" + "00" + "0300", await WaitForAsync(client, "B500"));
         await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
         await WaitForAsync(client, "A500");
         Character stored = _characters.Find(1)!;
-        Assert.Equal(1300f, stored.X);
+        Assert.Equal((100, 1300f), (stored.Money, stored.X));
+        Assert.Empty(new Inventory(stored, catalog)[Bag.Inventory]);
     }
 
     /// <summary>Skips the messages until one that starts with any of these.</summary>

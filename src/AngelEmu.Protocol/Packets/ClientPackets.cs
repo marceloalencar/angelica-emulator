@@ -129,6 +129,30 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
 
     /// <summary>After dying.</summary>
     public const ushort ReviveInTown = 0x25F;
+    public const ushort PickUp = 0x25D;
+
+    /// <summary>Of one slot, after receiving an equipment.</summary>
+    public const ushort ItemDetails = 0x252;
+
+    /// <summary>Asks for <see cref="BagData"/> again.</summary>
+    public const ushort BagDetails = 0x250;
+
+    /// <summary>Of the inventory. The slots change places.</summary>
+    public const ushort ExchangeItems = 0x257;
+
+    /// <summary>Moves part of the items to another slot.</summary>
+    public const ushort MoveItem = 0x256;
+    public const ushort DropItem = 0x255;
+    public const ushort DropEquipment = 0x254;
+
+    /// <summary>Two rings, for example.</summary>
+    public const ushort ExchangeEquipment = 0x24B;
+
+    /// <summary>Exchanges a slot of the inventory with one of the equipment.</summary>
+    public const ushort Equip = 0x24A;
+
+    public const ushort UseItem = 0x273;
+
     /// <summary>The client measures the time until the same number comes back.</summary>
     public const ushort Ping = 0x2DB;
 

@@ -16,11 +16,111 @@ using AngelEmu.Protocol;
 
 namespace AngelEmu.Network;
 
+public enum ItemKind
+{
+    Other,
+    Weapon,
+    Armor,
+    Ornament,
+    Potion
+}
+
+/// <summary>What the client's data says about an item.</summary>
+/// <param name="StackLimit">How many fit in a slot.</param>
+/// <param name="Price">What the NPCs pay for it.</param>
+/// <param name="ShopPrice">What they ask for it.</param>
+/// <param name="Slots">One bit for each equipment slot where it can be.</param>
+/// <param name="Classes">One bit for each class that can use it.</param>
+public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, int ShopPrice, long Slots = 0, int Classes = -1)
+{
+    // Requirements.
+    public int Level { get; init; }
+    public int Strength { get; init; }
+    public int Dexterity { get; init; }
+    public int Magic { get; init; }
+    public int Vitality { get; init; }
+
+    // What it gives.
+    public int Damage { get; init; }
+    public int MaxDamage { get; init; }
+    public int MagicDamage { get; init; }
+    public int MaxMagicDamage { get; init; }
+    public int Defense { get; init; }
+    public int MagicDefense { get; init; }
+    public int Evasion { get; init; }
+
+    /// <summary>For the potions, what they recover.</summary>
+    public int Health { get; init; }
+    public int Mana { get; init; }
+
+    public int Durability { get; init; }
+
+    // Of the weapons.
+    public int WeaponType { get; init; }
+    public int WeaponLevel { get; init; }
+    public int Ammunition { get; init; }
+    public float AttackInterval { get; init; }
+    public float AttackRange { get; init; }
+
+    /// <summary>Of the potions.</summary>
+    public TimeSpan Cooldown { get; init; }
+
+    /// <summary>The potions with the same number wait together. 0 when it is not known.</summary>
+    public int CooldownId { get; init; }
+
+    /// <summary>The attributes of a new one, as the client expects them. Checked with recorded items.</summary>
+    public byte[] CreateData()
+    {
+        if (Kind is not (ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament))
+            return [];
+
+        PacketWriter writer = new();
+        foreach (int value in new[] { Level, Classes, Strength, Vitality, Dexterity, Magic })
+            writer.WriteUInt16LittleEndian((ushort)value);
+        writer.WriteInt32LittleEndian(Durability * 100);
+        writer.WriteInt32LittleEndian(Durability * 100);    // Maximum
+        writer.WriteUInt16LittleEndian((ushort)(Kind == ItemKind.Weapon ? 44 : 36)); // Size of the values
+        writer.WriteUInt16LittleEndian(0);                  // Who made it
+        switch (Kind)
+        {
+            case ItemKind.Weapon:
+                foreach (int value in new[] { 0, WeaponType, WeaponLevel, Ammunition, Damage, MaxDamage, MagicDamage, MaxMagicDamage })
+                    writer.WriteInt32LittleEndian(value);
+                writer.WriteInt32LittleEndian((int)MathF.Round(AttackInterval * 20));
+                writer.WriteSingleLittleEndian(AttackRange);
+                writer.WriteInt32LittleEndian(0);           // Minimum range
+                break;
+
+            case ItemKind.Armor:
+                foreach (int value in new[] { Defense, Evasion, Mana, Health })
+                    writer.WriteInt32LittleEndian(value);
+                break;
+
+            case ItemKind.Ornament:
+                foreach (int value in new[] { Damage, MagicDamage, Defense, Evasion })
+                    writer.WriteInt32LittleEndian(value);
+                break;
+        }
+        for (int i = 0; i < 5 && Kind != ItemKind.Weapon; i++)
+            writer.WriteInt32LittleEndian(MagicDefense);    // One for each element
+        writer.WriteInt32LittleEndian(0);                   // Sockets
+        writer.WriteInt32LittleEndian(0);                   // Extra attributes
+        return writer.Written.ToArray();
+    }
+}
+
+/// <param name="Chance">From 0 to 1.</param>
+public readonly record struct Drop(int Template, float Chance);
+
 /// <summary>What the client's data says about a monster.</summary>
 /// <param name="Experience">Before any bonus, like the spirit.</param>
 /// <param name="AttackInterval">In seconds.</param>
+/// <param name="DropRolls">How many times it drops something.</param>
+/// <param name="DropCounts">The chance of dropping 0, 1, 2 and 3 items each time.</param>
 public sealed record MonsterInfo(int Level, int Health, int Experience, int Spirit)
 {
+    public int Money { get; init; }
+    public int MoneyVariation { get; init; }
     public int Defense { get; init; }
     public int Damage { get; init; }
     public int MaxDamage { get; init; }
@@ -31,12 +131,47 @@ public sealed record MonsterInfo(int Level, int Health, int Experience, int Spir
 
     /// <summary>Attacks the players without being attacked first.</summary>
     public bool IsAggressive { get; init; }
+
+    public int DropRolls { get; init; }
+    public IReadOnlyList<float> DropCounts { get; init; } = [];
+    public IReadOnlyList<Drop> Drops { get; init; } = [];
+
+    /// <returns>The templates of what the monster leaves.</returns>
+    public List<int> RollDrops(Random random)
+    {
+        List<int> result = [];
+        for (int roll = 0; roll < DropRolls; roll++)
+        {
+            int count = Pick(DropCounts, random);
+            for (int i = 0; i < count; i++)
+            {
+                int drop = Pick([.. Drops.Select(d => d.Chance)], random);
+                if (drop >= 0)
+                    result.Add(Drops[drop].Template);
+            }
+        }
+        return result;
+    }
+
+    /// <returns>The position of one of them, or -1 when the chances don't add up to 1 and none came out.</returns>
+    private static int Pick(IReadOnlyList<float> chances, Random random)
+    {
+        double value = random.NextDouble();
+        for (int i = 0; i < chances.Count; i++)
+        {
+            value -= chances[i];
+            if (value < 0)
+                return i;
+        }
+        return -1;
+    }
 }
 
 /// <summary>The numbers of the game, which come from the client's data.</summary>
 /// <param name="towns">Where the characters appear after dying.</param>
 public sealed class GameCatalog(
     CharacterRules rules,
+    IReadOnlyDictionary<int, ItemInfo> items,
     IReadOnlyDictionary<int, MonsterInfo> monsters,
     IReadOnlyList<Position> towns)
 {
@@ -47,8 +182,10 @@ public sealed class GameCatalog(
 
     public static GameCatalog Create(CharacterRules rules)
     {
-        return new GameCatalog(rules, new Dictionary<int, MonsterInfo>(), []);
+        return new GameCatalog(rules, new Dictionary<int, ItemInfo>(), new Dictionary<int, MonsterInfo>(), []);
     }
+
+    public ItemInfo? FindItem(int template) => items.GetValueOrDefault(template);
 
     public MonsterInfo? FindMonster(int template) => monsters.GetValueOrDefault(template);
 

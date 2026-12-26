@@ -51,7 +51,8 @@ public sealed record GameDataPacket(params GameData[] Items) : ServerPacket(Pack
 /// seconds after asking to enter the world. The state flags announce optional
 /// fields at the end, so other values change the size.
 /// </summary>
-public sealed record OwnCharacterData(int CharacterId, Position Position, byte Direction = 0, int Experience = 0, int Spirit = 0) : GameData(0x08)
+public sealed record OwnCharacterData(int CharacterId, Position Position, byte Direction = 0, int Experience = 0, int Spirit = 0,
+    ushort EquipmentChecksum = 0) : GameData(0x08)
 {
     protected override void WriteBody(PacketWriter writer)
     {
@@ -59,7 +60,7 @@ public sealed record OwnCharacterData(int CharacterId, Position Position, byte D
         writer.WriteInt32LittleEndian(Spirit);
         writer.WriteInt32LittleEndian(CharacterId);
         writer.WritePosition(Position);
-        writer.WriteUInt16LittleEndian(0);      // Checksum of the equipment
+        writer.WriteUInt16LittleEndian(EquipmentChecksum);
         writer.WriteUInt16LittleEndian(0);      // Checksum of the appearance
         writer.WriteByte(Direction);
         writer.WriteByte(0);                    // Second level
@@ -128,14 +129,15 @@ public sealed record OwnPropertiesData(CharacterStats Stats, long? Health = null
         writer.WriteSingleLittleEndian(Stats.FlySpeed);
         writer.WriteInt32LittleEndian(Stats.Accuracy);
         writer.WriteInt32LittleEndian(Stats.Damage);    // Minimum
-        writer.WriteInt32LittleEndian(Stats.Damage);
+        writer.WriteInt32LittleEndian(Stats.MaxDamage);
         writer.WriteInt32LittleEndian(Stats.AttackInterval);
         writer.WriteSingleLittleEndian(Stats.AttackRange);
         writer.WriteBytes(new byte[40]);        // Damage of the elements
-        writer.WriteInt32LittleEndian(1);       // Minimum magic damage
-        writer.WriteInt32LittleEndian(1);       // Maximum
-        writer.WriteBytes(new byte[20]);        // Defense from the elements
-        writer.WriteInt32LittleEndian(1);       // Physical defense
+        writer.WriteInt32LittleEndian(Stats.MagicDamage);
+        writer.WriteInt32LittleEndian(Stats.MaxMagicDamage);
+        for (int i = 0; i < 5; i++)
+            writer.WriteInt32LittleEndian(Stats.MagicDefense);  // One for each element
+        writer.WriteInt32LittleEndian(Stats.Defense);
         writer.WriteInt32LittleEndian(Stats.Evasion);
         writer.WriteInt64LittleEndian(0);       // Maximum chi and unknown
     }
@@ -160,18 +162,6 @@ public sealed record AttributesAddedData(AddAttributesRequest Added, int FreePoi
     }
 }
 
-/// <summary>A bag with nothing inside.</summary>
-public sealed record EmptyBagData(Bag Bag, byte Slots) : GameData(0x2B)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteByte((byte)Bag);
-        writer.WriteByte(Slots);
-        writer.WriteInt32LittleEndian(4);       // Size of the rest
-        writer.WriteInt32LittleEndian(0);       // Number of items
-    }
-}
-
 public enum Bag : byte
 {
     Inventory = 0,
@@ -181,10 +171,12 @@ public enum Bag : byte
 
 public sealed record MoneyData(int Amount) : GameData(0x52)
 {
+    public const int Limit = 1_000_000_000;
+
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Amount);
-        writer.WriteInt32LittleEndian(1_000_000_000); // Limit?
+        writer.WriteInt32LittleEndian(Limit);
         writer.WriteInt64LittleEndian(0);       // Unknown
     }
 }
@@ -263,13 +255,13 @@ public sealed record AllDataConfirmed() : GameData(0x282)
 }
 
 /// <summary>A character of another player, as the client needs it to show it.</summary>
-public readonly record struct NearbyCharacter(int CharacterId, Position Position, byte Direction)
+public readonly record struct NearbyCharacter(int CharacterId, Position Position, byte Direction, ushort EquipmentChecksum = 0)
 {
     internal void WriteTo(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(CharacterId);
         writer.WritePosition(Position);
-        writer.WriteUInt16LittleEndian(0);  // Checksum of the equipment
+        writer.WriteUInt16LittleEndian(EquipmentChecksum);
         writer.WriteUInt16LittleEndian(0);  // Version of the appearance
         writer.WriteByte(Direction);
         writer.WriteByte(0);                // Second level
@@ -340,16 +332,5 @@ public sealed record EmoteData(int CharacterId, ushort Emote) : GameData(0x71)
     {
         writer.WriteInt32LittleEndian(CharacterId);
         writer.WriteUInt16LittleEndian(Emote);
-    }
-}
-
-public sealed record NoEquipmentData(int CharacterId) : GameData(0x42)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteUInt16LittleEndian(0);      // Checksum, the same as in NearbyCharacter
-        writer.WriteInt32LittleEndian(CharacterId);
-        writer.WriteInt64LittleEndian(0);       // One bit for each piece
-        writer.WriteBytes(new byte[40]);        // Unknown
     }
 }

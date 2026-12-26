@@ -36,7 +36,7 @@ public sealed class CharacterRules(IReadOnlyDictionary<byte, CharacterClass> cla
     private const int StartAttribute = 5;
     private const int PointsPerLevel = 5;
 
-    // TODO: stands for the weapon while there are no items. The bare hands do 1.
+    // TODO: the bare hands should do 1, but new characters have no weapon yet. A weapon never does less.
     private const int StartDamage = 10;
 
     private static readonly CharacterClass Unknown = new(1, 1, 2, 5, 3, 5, 20, 20, 1, 1, 0, 0, 0, 0.8f, 2.5f);
@@ -44,22 +44,41 @@ public sealed class CharacterRules(IReadOnlyDictionary<byte, CharacterClass> cla
     /// <summary>For when the client's data is not available. Every class is the same and nobody levels up.</summary>
     public static CharacterRules Default { get; } = new(new Dictionary<byte, CharacterClass>(), []);
 
-    public CharacterStats GetStats(Character character)
+    // Two-handed bows and guns, whose damage depends on the dexterity.
+    private static readonly int[] RangedWeapons = [13, 59831];
+
+    /// <param name="equipment">What the character wears.</param>
+    public CharacterStats GetStats(Character character, IEnumerable<ItemInfo>? equipment = null)
     {
+        ItemInfo[] items = [.. equipment ?? []];
+        ItemInfo? weapon = Array.Find(items, i => i.Kind == ItemKind.Weapon);
         CharacterClass type = classes.GetValueOrDefault(new CharacterInfo(character.Info).Class, Unknown);
         int levels = character.Level - 1;
         int vitality = StartAttribute + character.AddedVitality;
         int magic = StartAttribute + character.AddedMagic;
         int dexterity = StartAttribute + character.AddedDexterity;
+        int strength = StartAttribute + character.AddedStrength;
+
+        // TODO: find the exact formula. This is an approximation of older versions.
+        float bonus = 1 + (weapon != null && RangedWeapons.Contains(weapon.WeaponType) ? dexterity : strength) / 150f;
+        float magicBonus = 1 + magic / 150f;
+        int damage = (int)(levels * type.DamagePerLevel);
         return new CharacterStats(
-            vitality, magic, StartAttribute + character.AddedStrength, dexterity, GetFreePoints(character),
-            vitality * type.HealthPerVitality + levels * type.HealthPerLevel,
-            magic * type.ManaPerMagic + levels * type.ManaPerLevel,
+            vitality, magic, strength, dexterity, GetFreePoints(character),
+            vitality * type.HealthPerVitality + levels * type.HealthPerLevel + items.Sum(i => i.Health),
+            magic * type.ManaPerMagic + levels * type.ManaPerLevel + items.Sum(i => i.Mana),
             type.HealthRecovery, type.ManaRecovery,
             type.WalkSpeed, type.RunSpeed, type.SwimSpeed, type.FlySpeed,
-            dexterity * type.AccuracyPerDexterity, dexterity * type.EvasionPerDexterity,
-            StartDamage + (int)(levels * type.DamagePerLevel),
-            (byte)Math.Clamp(MathF.Round(type.AttackInterval * 20), 1, byte.MaxValue), type.AttackRange);
+            dexterity * type.AccuracyPerDexterity, dexterity * type.EvasionPerDexterity + items.Sum(i => i.Evasion),
+            damage + Math.Max(StartDamage, (int)(items.Sum(i => i.Damage) * bonus)),
+            (byte)Math.Clamp(MathF.Round((weapon?.AttackInterval ?? type.AttackInterval) * 20), 1, byte.MaxValue), weapon?.AttackRange ?? type.AttackRange)
+        {
+            MaxDamage = damage + Math.Max(StartDamage, (int)(items.Sum(i => i.MaxDamage) * bonus)),
+            MagicDamage = 1 + (int)(items.Sum(i => i.MagicDamage) * magicBonus),
+            MaxMagicDamage = 1 + (int)(items.Sum(i => i.MaxMagicDamage) * magicBonus),
+            Defense = 1 + items.Sum(i => i.Defense),
+            MagicDefense = items.Sum(i => i.MagicDefense)
+        };
     }
 
     /// <returns>How many levels it went up.</returns>

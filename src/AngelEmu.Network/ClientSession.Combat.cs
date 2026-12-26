@@ -71,6 +71,7 @@ internal sealed partial class ClientSession
                         characters.Update(character);
                         await kill.Death;
                         PostInWorld(character, new GameDataPacket(new ExperienceGainedData(kill.Experience, kill.Spirit)));
+                        AddMoney(character, kill.Money);
                         if (levels > 0 && _inWorld && _character == character)
                             ShowLevelUp(character);
                         reason = AttackStoppedData.TargetDied;
@@ -98,25 +99,6 @@ internal sealed partial class ClientSession
         UpdateStats();
     }
 
-    private void UpdateStats()
-    {
-        Character character = _character!;
-        CharacterStats stats = catalog.Rules.GetStats(character);
-        world.Change(character.Id, this, fighter => fighter.Update(stats, character.Level));
-        PostInWorld(character, new GameDataPacket(new OwnPropertiesData(stats, _fighter!.Health)));
-    }
-
-    private void ReviveInTown()
-    {
-        Position town = catalog.FindTown(PositionOf(_character!)) ?? StartPosition;
-        if (!world.Revive(_character!.Id, this, town))
-            return;
-        MoveTo(town);
-        Post(new GameDataPacket(new OwnPlaceData(town)));
-        PostStatus();
-        world.Teleport(_character.Id, this, town);
-    }
-
     /// <summary>The attack may end after the player went back to the character list.</summary>
     private void PostInWorld(Character character, ServerPacket packet)
     {
@@ -133,7 +115,7 @@ internal sealed partial class ClientSession
             return;
         }
         characters.Update(character);
-        CharacterStats stats = catalog.Rules.GetStats(character);
+        CharacterStats stats = catalog.Rules.GetStats(character, _inventory!.Equipment);
         world.Change(character.Id, this, fighter => fighter.Update(stats, character.Level));
         await SendAsync(new GameDataPacket(
             new AttributesAddedData(request, stats.FreePoints),

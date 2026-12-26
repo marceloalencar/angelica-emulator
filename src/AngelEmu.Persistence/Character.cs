@@ -50,9 +50,15 @@ public sealed class Character
     public int Experience { get; set; }
     public int Spirit { get; set; }
 
+    public int Money { get; set; }
+
     /// <summary>Null when complete, as for new characters.</summary>
     public int? Health { get; set; }
     public int? Mana { get; set; }
+
+    /// <summary>The bags and the learned skills, in JSON.</summary>
+    public string? Items { get; set; }
+    public string? Skills { get; set; }
 
     // Points that the player added to the attributes.
     public int AddedVitality { get; set; }

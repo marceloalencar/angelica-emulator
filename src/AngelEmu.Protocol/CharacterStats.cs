@@ -21,4 +21,11 @@ public sealed record CharacterStats(
     int Vitality, int Magic, int Strength, int Dexterity, int FreePoints,
     int Health, int Mana, int HealthRecovery, int ManaRecovery,
     float WalkSpeed, float RunSpeed, float SwimSpeed, float FlySpeed,
-    int Accuracy, int Evasion, int Damage, byte AttackInterval, float AttackRange);
+    int Accuracy, int Evasion, int Damage, byte AttackInterval, float AttackRange)
+{
+    public int MaxDamage { get; init; } = Damage;
+    public int MagicDamage { get; init; } = 1;
+    public int MaxMagicDamage { get; init; } = 1;
+    public int Defense { get; init; } = 1;
+    public int MagicDefense { get; init; }
+}

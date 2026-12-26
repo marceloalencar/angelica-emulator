@@ -116,7 +116,9 @@ internal sealed partial class World
             fighter.LastFight = Environment.TickCount64;
             if (npc.Info is { MaxDamage: > 0 })
                 npc.TargetId ??= characterId;
-            int damage = Reduce(fighter.Stats.Damage, npc.Info?.Defense ?? 0, fighter.Level);
+            int damage = Reduce(
+                Random.Shared.Next(fighter.Stats.Damage, Math.Max(fighter.Stats.Damage, fighter.Stats.MaxDamage) + 1),
+                npc.Info?.Defense ?? 0, fighter.Level);
             byte speed = fighter.Stats.AttackInterval;
             npc.Health = Math.Max(0, npc.Health - damage);
             session.Post(new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, damage, speed)));
@@ -127,7 +129,7 @@ internal sealed partial class World
             }
             if (npc.Health > 0)
                 return new Strike(null);
-            return new Strike(new Kill(npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, DieAsync(npc, characterId)));
+            return new Strike(new Kill(npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, characterId)));
         }
     }
 
@@ -153,6 +155,7 @@ internal sealed partial class World
                     player.TargetId = null;
             }
             npc.IsPresent = false;
+            DropItems(npc);
         }
         _ = RespawnAsync(npc);
     }
@@ -214,7 +217,7 @@ internal sealed partial class World
     public sealed record Strike(Kill? Kill);
 
     /// <param name="Death">Completes when the players know about it.</param>
-    public sealed record Kill(int Experience, int Spirit, Task Death);
+    public sealed record Kill(int Experience, int Spirit, int Money, Task Death);
 
     private sealed class Npc(int id, NpcSpawn spawn, MonsterInfo? info)
     {

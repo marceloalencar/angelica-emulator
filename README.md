@@ -24,12 +24,13 @@ characters, and starts entering the world.
 | NPCs and monsters: appearing, selecting, greeting | Not confirmed |
 | Attacking monsters, experience and spirit | Not confirmed |
 | Levels, attribute points, and health and mana by class | Not confirmed |
+| Loot, bag, equipment, potions | Not confirmed |
 | Monsters fighting back, dying, reviving in a town | Not confirmed |
-| Skills, items, NPC services, quests | Not started |
+| Skills, other items, refining, NPC services, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
-and selects characters, and enters the world. The character has no items,
-skills or quests there yet. "Not confirmed" means that it follows the client's
+and selects characters, and enters the world. A new character starts
+without items, skills or quests. "Not confirmed" means that it follows the client's
 code or a recorded session, but was not tried with the real client.
 
 ## Running
@@ -87,8 +88,8 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 
 Setting `ClientPath` is recommended. The server reads from there the signature,
 which must match the data files of the client that connects, and the numbers of
-the classes, levels and monsters. Without it, every class has the same health and
-nobody levels up.
+the classes, levels, items and monsters. Without it, every class has the
+same health, nobody levels up, and there are no items.
 
 In `angelemu.json`, write Windows paths with `/` or
 `\\`.

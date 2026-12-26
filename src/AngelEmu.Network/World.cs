@@ -109,6 +109,7 @@ internal sealed partial class World
         if (nearby.Count > 0)
             entering.Session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
         UpdateVisibleNpcs(entering);
+        UpdateVisibleItems(entering);
     }
 
     /// <summary>Does nothing when another session has the character by now.</summary>
@@ -159,6 +160,7 @@ internal sealed partial class World
                 }
             }
             UpdateVisibleNpcs(moving);
+            UpdateVisibleItems(moving);
         }
     }
 
@@ -171,6 +173,18 @@ internal sealed partial class World
                 return;
             GameDataPacket packet = new(action);
             session.Post(packet);
+            foreach (Presence other in character.Visible)
+                other.Session.Post(packet);
+        }
+    }
+
+    public void ShowToOthers(int characterId, ClientSession session, GameData action)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not Presence character)
+                return;
+            GameDataPacket packet = new(action);
             foreach (Presence other in character.Visible)
                 other.Session.Post(packet);
         }
@@ -231,10 +245,11 @@ internal sealed partial class World
         public HashSet<Presence> Visible { get; } = [];
 
         public HashSet<Npc> VisibleNpcs { get; } = [];
+        public HashSet<Ground> VisibleItems { get; } = [];
 
         /// <summary>The character or NPC that the player selected, or null.</summary>
         public int? TargetId { get; set; }
 
-        public NearbyCharacter Describe() => new(Id, Position, Direction);
+        public NearbyCharacter Describe() => new(Id, Position, Direction, Fighter.EquipmentChecksum);
     }
 }

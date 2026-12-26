@@ -32,6 +32,16 @@ public sealed class ClientElements
 
     // The tables have no names, and their order may change. They are found by the size of
     // their records, once decompressed, and one of the ids, which is the same in every version.
+    private static readonly TableType Weapons = new(1560, 6);
+    private static readonly TableType WeaponTypes = new(356, 2);
+    private static readonly TableType Armors = new(1164, 128);
+    private static readonly TableType ArmorTypes = new(72, 127);
+    private static readonly TableType Ornaments = new(1172, 174);
+    private static readonly TableType OrnamentTypes = new(72, 172);
+    private static readonly TableType Potions = new(376, 1796);
+    private static readonly TableType Materials = new(368, 399);
+    private static readonly TableType Stones = new(352, 5634);
+    private static readonly TableType Ammunition = new(892, 410);
     private static readonly TableType Monsters = new(1852, 13641);
     private static readonly TableType Classes = new(208, 2);
     private static readonly TableType Curves = new(668, PlayerCurveId);
@@ -75,7 +85,7 @@ public sealed class ClientElements
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
-            ReadRules(), ReadMonsters(templates),
+            ReadRules(), ReadItems(), ReadMonsters(templates),
             [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)]);
     }
 
@@ -88,14 +98,103 @@ public sealed class ClientElements
             Spirit: ReadInt32(r, 596))
         {
             Defense = ReadInt32(r, 564),
+            Money = ReadInt32(r, 600),
+            MoneyVariation = ReadInt32(r, 604),
             SightRange = ReadInt32(r, 612),
             Damage = ReadInt32(r, 624),
             MaxDamage = ReadInt32(r, 628),
             AttackRange = ReadSingle(r, 672),
             AttackInterval = ReadSingle(r, 676),
             RunSpeed = ReadSingle(r, 736),
-            IsAggressive = ReadInt32(r, 772) == 1
+            IsAggressive = ReadInt32(r, 772) == 1,
+            DropCounts = [.. Enumerable.Range(0, 4).Select(i => ReadSingle(r, 1284 + 4 * i))],
+            DropRolls = Math.Clamp(ReadInt32(r, 1300), 0, 100),
+            Drops = [.. Enumerable.Range(0, 32).Select(i => new Drop(ReadInt32(r, 1308 + 8 * i), ReadSingle(r, 1312 + 8 * i)))
+                .Where(d => d.Template > 0 && d.Chance > 0)]
         });
+    }
+
+    /// <summary>The kinds of items that the server understands. The fields were checked with recorded items.</summary>
+    public Dictionary<int, ItemInfo> ReadItems()
+    {
+        Dictionary<int, float> intervals = ReadRecords(WeaponTypes).ToDictionary(r => ReadInt32(r, 0), r => ReadSingle(r, 344));
+        Dictionary<int, long> slots = ReadRecords(ArmorTypes).Concat(ReadRecords(OrnamentTypes))
+            .ToDictionary(r => ReadInt32(r, 0), r => (long)ReadInt32(r, 68));
+
+        IEnumerable<ItemInfo> weapons = ReadRecords(Weapons).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Weapon, 1, ReadInt32(r, 680), ReadInt32(r, 684), 1 << Inventory.WeaponSlot, ReadInt32(r, 608))
+        {
+            Strength = ReadInt32(r, 592),
+            Dexterity = ReadInt32(r, 596),
+            Magic = ReadInt32(r, 600),
+            Vitality = ReadInt32(r, 604),
+            Level = ReadInt32(r, 612),
+            WeaponType = ReadInt32(r, 4),
+            WeaponLevel = ReadInt32(r, 620),
+            Ammunition = ReadInt32(r, 628),
+            Damage = ReadInt32(r, 632),
+            MaxDamage = ReadInt32(r, 640),
+            MagicDamage = ReadInt32(r, 644),
+            MaxMagicDamage = ReadInt32(r, 652),
+            AttackRange = ReadSingle(r, 656),
+            AttackInterval = intervals.GetValueOrDefault(ReadInt32(r, 8), 1),
+            Durability = ReadInt32(r, 664)
+        });
+        IEnumerable<ItemInfo> armors = ReadRecords(Armors).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Armor, 1, ReadInt32(r, 492), ReadInt32(r, 496), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 388))
+        {
+            Strength = ReadInt32(r, 372),
+            Dexterity = ReadInt32(r, 376),
+            Magic = ReadInt32(r, 380),
+            Vitality = ReadInt32(r, 384),
+            Level = ReadInt32(r, 392),
+            Defense = ReadInt32(r, 404),
+            MagicDefense = ReadInt32(r, 412),
+            Mana = ReadInt32(r, 452),
+            Health = ReadInt32(r, 460),
+            Evasion = ReadInt32(r, 468),
+            Durability = ReadInt32(r, 476)
+        });
+        IEnumerable<ItemInfo> ornaments = ReadRecords(Ornaments).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Ornament, 1, ReadInt32(r, 592), ReadInt32(r, 588), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 480))
+        {
+            Level = ReadInt32(r, 484),
+            Damage = ReadInt32(r, 496),
+            MaxDamage = ReadInt32(r, 496),
+            MagicDamage = ReadInt32(r, 504),
+            MaxMagicDamage = ReadInt32(r, 504),
+            Defense = ReadInt32(r, 512),
+            Durability = ReadInt32(r, 568)
+        });
+        IEnumerable<ItemInfo> potions = ReadRecords(Potions).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Potion, Stack(r, 364), ReadInt32(r, 356), ReadInt32(r, 360))
+        {
+            Level = ReadInt32(r, 332),
+            Cooldown = TimeSpan.FromMilliseconds(ReadInt32(r, 336)),
+            CooldownId = ReadInt32(r, 4) switch // From the client's code
+            {
+                1794 => 11,         // Health
+                1802 => 12,         // Mana
+                1810 => 3,          // Both
+                1815 or 2038 => 13, // Antidotes
+                _ => 0
+            },
+            Health = ReadInt32(r, 340),
+            Mana = ReadInt32(r, 348)
+        });
+        IEnumerable<ItemInfo> materials = ReadRecords(Materials).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 356), ReadInt32(r, 332), ReadInt32(r, 336)));
+        IEnumerable<ItemInfo> stones = ReadRecords(Stones).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332)));
+        IEnumerable<ItemInfo> ammunition = ReadRecords(Ammunition).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 880), 0, 0, 1 << 11));
+
+        Dictionary<int, ItemInfo> items = [];
+        foreach (ItemInfo item in weapons.Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition))
+            items[item.Id] = item;
+        return items;
+
+        static int Stack(byte[] record, int position) => Math.Clamp(ReadInt32(record, position), 1, 99_999);
     }
 
     /// <summary>One in each line: id, "name", map, "position" and others, separated by tabs.</summary>

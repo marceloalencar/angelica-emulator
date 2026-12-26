@@ -94,6 +94,84 @@ public sealed class ClientDataTests : IDisposable
     }
 
     [Fact]
+    public void ItemsStackMoveAndAreStored()
+    {
+        Character character = CreateCharacter(5);
+        Inventory inventory = new(character, Items);
+        Assert.Equal([(0, 10), (1, 2)], inventory.TryAdd(1, 12)!.Select(r => ((int)r.Slot, r.SlotCount)));
+        Assert.Equal([(1, 10), (2, 1)], inventory.TryAdd(1, 9)!.Select(r => ((int)r.Slot, r.SlotCount)));
+        Assert.Null(inventory.TryAdd(99, 1));
+        Assert.Null(inventory.TryAdd(1, 0));
+        Assert.Null(inventory.TryAdd(1, 10 * Inventory.InventorySlots)); // Doesn't fit, so nothing changes
+        Assert.Equal(21, inventory[Bag.Inventory].Sum(i => i.Count));
+
+        Assert.False(inventory.TryMove(0, 1, 1));
+        Assert.False(inventory.TryMove(0, 5, 11));
+        Assert.False(inventory.TryMove(0, Inventory.InventorySlots, 1));
+        Assert.True(inventory.TryMove(0, 5, 4));
+        Assert.True(inventory.TryMove(2, 5, 1));
+        Assert.True(inventory.TryExchange(5, 31));
+        Assert.Null(inventory.TryRemove(Bag.Inventory, 31, 6));
+        Assert.Equal(5, inventory.TryRemove(Bag.Inventory, 31, 5)!.Count);
+
+        Inventory stored = new(character, Items);
+        Assert.Equal([(0, 6), (1, 10)], stored[Bag.Inventory].Select(i => (i.Slot, i.Count)));
+    }
+
+    [Fact]
+    public void EquipmentNeedsTheRightSlotAndAttributes()
+    {
+        Character character = CreateCharacter(5);
+        Inventory inventory = new(character, Items);
+        CharacterStats stats = CharacterRules.Default.GetStats(character);
+        inventory.TryAdd(2, 1);
+        inventory.TryAdd(3, 1);
+        inventory.TryAdd(4, 1);
+        Assert.False(inventory.TryEquip(0, 1, 0, stats));   // A weapon on the head
+        Assert.False(inventory.TryEquip(0, 0, 1, stats));   // Another class
+        Assert.False(inventory.TryEquip(2, 0, 0, stats));   // Too strong
+        Assert.False(inventory.TryEquip(9, 0, 0, stats));   // Nothing there
+        Assert.Equal(0, inventory.EquipmentChecksum);
+        Assert.True(inventory.TryEquip(0, 0, 0, stats));
+        Assert.True(inventory.TryEquip(1, 9, 0, stats));
+        Assert.NotEqual(0, inventory.EquipmentChecksum);
+        Assert.True(inventory.TryExchangeEquipment(9, 10));
+        Assert.False(inventory.TryExchangeEquipment(0, 10));
+
+        // 5 of strength give 1/30 more.
+        CharacterStats equipped = CharacterRules.Default.GetStats(character, inventory.Equipment);
+        Assert.Equal((103, 206, 24, 107), (equipped.Damage, equipped.MaxDamage, equipped.AttackInterval, equipped.Health));
+
+        // The weakest weapons are not worse than none.
+        CharacterStats weak = CharacterRules.Default.GetStats(character, [new ItemInfo(5, ItemKind.Weapon, 1, 1, 2, 1) { Damage = 5, MaxDamage = 6 }]);
+        Assert.Equal((10, 10), (weak.Damage, weak.MaxDamage));
+
+        Assert.True(inventory.TryEquip(0, 0, 0, stats));    // Takes it off
+        Assert.Equal(2, inventory.Find(Bag.Inventory, 0)!.Template);
+        Assert.Null(inventory.Find(Bag.Equipment, 0));
+    }
+
+    [Fact]
+    public void MonstersDropWithTheChancesOfTheClient()
+    {
+        MonsterInfo monster = new(1, 1, 1, 1) { DropRolls = 2, DropCounts = [0.5f, 0.5f], Drops = [new Drop(1, 0.25f), new Drop(2, 0.75f)] };
+        Random random = new(1);
+        List<int> drops = [.. Enumerable.Range(0, 10_000).SelectMany(_ => monster.RollDrops(random))];
+        Assert.InRange(drops.Count, 9_700, 10_300);
+        Assert.InRange(drops.Count(d => d == 1), 2_300, 2_700);
+        Assert.Empty(new MonsterInfo(1, 1, 1, 1).RollDrops(random));
+    }
+
+    /// <summary>A potion, a weapon, a ring and a weapon for the strong.</summary>
+    private static GameCatalog Items { get; } = new(CharacterRules.Default, new ItemInfo[]
+    {
+        new(1, ItemKind.Potion, 10, 1, 2),
+        new(2, ItemKind.Weapon, 1, 1, 2, 1, 1) { Damage = 100, MaxDamage = 200, AttackInterval = 1.2f, AttackRange = 3 },
+        new(3, ItemKind.Ornament, 1, 1, 2, 1 << 9 | 1 << 10) { Health = 7 },
+        new(4, ItemKind.Weapon, 1, 1, 2, 1, 1) { Strength = 6 }
+    }.ToDictionary(i => i.Id), new Dictionary<int, MonsterInfo>(), []);
+
+    [Fact]
     public void OtherFilesAreRejected()
     {
         File.WriteAllBytes(_folder.File("elements.data"), new byte[5000]);
@@ -112,7 +190,23 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((150, 1, 10, 2), (snowman.Level, snowman.Health, snowman.Experience, snowman.Spirit));
         Assert.Equal((20, 2014, 102, 23), (bear.Level, bear.Health, bear.Experience, bear.Spirit));
         Assert.Equal((417, 111, 135, 4.6f, 2.5f, 4f, true), (bear.Defense, bear.Damage, bear.MaxDamage, bear.AttackRange, bear.AttackInterval, bear.RunSpeed, bear.IsAggressive));
+        Assert.Equal((63, 47, 1), (bear.Money, bear.MoneyVariation, bear.DropRolls));
+        Assert.Equal(1, bear.DropCounts.Sum(), 3);
+        Assert.Contains(snowman.Drops, d => d.Template == 5634); // Taken in a recorded session
         Assert.Equal(2, monsters.Count);
+
+        // Recorded items. Only what refining and extra attributes change is different.
+        Dictionary<int, ItemInfo> items = elements.ReadItems();
+        ItemInfo axe = items[50203];
+        Assert.Equal((100, 255, 300, 50, 927, 24f, 3.5f), (axe.Level, axe.Classes, axe.Strength, axe.Dexterity, axe.Damage, axe.AttackInterval * 20, axe.AttackRange));
+        Assert.StartsWith("6400FF002C01000032000000", Convert.ToHexString(axe.CreateData()));
+        Assert.StartsWith("5F00FFFFF500000035000000", Convert.ToHexString(items[32526].CreateData()));
+        Assert.Equal((1088, 1L << 4), (items[32526].Defense, items[32526].Slots));
+        Assert.Equal((1L << 9 | 1L << 10, 77), (items[6190].Slots, items[6190].Damage));
+        Assert.Equal((1000, 10, 480), (items[5634].StackLimit, items[5634].Price, items[5634].ShopPrice));
+        Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
+        Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
+
 
         // A recorded character of the first class: 62 of vitality and 3 of magic.
         CharacterRules rules = elements.ReadRules();
@@ -147,9 +241,12 @@ public sealed class ClientDataTests : IDisposable
     {
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
         byte[] first = Record(1852, (0, 13641));
+        (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
+            (352, 5634), (892, 410)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
-            .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495)))]);
+            .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),
+            .. others.SelectMany(t => Table(Record(t.Size, (0, t.Id))))]);
         return ClientElements.Load(_folder.File(""));
     }
 

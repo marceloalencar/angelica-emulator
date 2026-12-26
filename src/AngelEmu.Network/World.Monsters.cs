@@ -28,9 +28,6 @@ internal sealed partial class World
     private const float MinAttackRange = 2;
     private const byte RunMode = 1;
 
-    // TODO: depends on the equipment.
-    private const int CharacterDefense = 1;
-
     private bool _evenTick;
 
     private void Tick(long now)
@@ -47,6 +44,7 @@ internal sealed partial class World
                 UpdateVisibleNpcs(player);
         }
 
+        RemoveOldItems(now);
         _evenTick = !_evenTick;
         if (_evenTick)
             Recover();
@@ -117,7 +115,7 @@ internal sealed partial class World
     private static void Hit(Npc npc, MonsterInfo info, Presence target, long now)
     {
         Fighter fighter = target.Fighter;
-        int damage = Reduce(Random.Shared.Next(info.Damage, Math.Max(info.Damage, info.MaxDamage) + 1), CharacterDefense, info.Level);
+        int damage = Reduce(Random.Shared.Next(info.Damage, Math.Max(info.Damage, info.MaxDamage) + 1), fighter.Stats.Defense, info.Level);
         fighter.Health = Math.Max(0, fighter.Health - damage);
         fighter.LastFight = now;
         target.Session.Post(new GameDataPacket(new OwnDamageData(npc.Id, damage, (byte)Math.Clamp(info.AttackInterval * 20, 1, 255))));
@@ -171,7 +169,7 @@ internal sealed partial class World
         }
     }
 
-    /// <summary>Changes the character's state, for new levels and attributes.</summary>
+    /// <summary>Changes the character's state, for potions, new equipment and others.</summary>
     /// <returns>False when it is dead or not in the world.</returns>
     public bool Change(int characterId, ClientSession session, Action<Fighter> change)
     {

@@ -57,13 +57,18 @@ internal sealed partial class ClientSession
         logger.LogInformation("Character {Name} is entering the world", _character.Name);
         _inWorld = true;
         Position position = PositionOf(_character);
-        _fighter = new Fighter(catalog.Rules.GetStats(_character), _character.Level, _character.Health, _character.Mana);
+        _inventory = new Inventory(_character, catalog);
+        _fighter = new Fighter(
+            catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
+        {
+            EquipmentChecksum = _inventory.EquipmentChecksum
+        };
         await SendAsync(new PlayerFactionInfo(_character.Id, _character.Name), cancellation);
         await SendAsync(new GameDataPacket(
             new OwnPlaceData(position),
             StatusOf(_character, _fighter),
             new OwnCharacterData(_character.Id, position, _character.Direction ?? 0,
-                _character.Experience, _character.Spirit)), cancellation);
+                _character.Experience, _character.Spirit, _fighter.EquipmentChecksum)), cancellation);
 
         // After the client knows its own character.
         world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter);
@@ -186,13 +191,13 @@ internal sealed partial class ClientSession
         switch (request.Id)
         {
             case GameDataRequest.AllData:
-                // TODO: store the items, money, skills and quests.
+                // TODO: skills and quests.
                 await SendAsync(new GameDataPacket(
                     new OwnPropertiesData(_fighter!.Stats, _fighter.Health),
-                    new EmptyBagData(Bag.Inventory, 32),
-                    new EmptyBagData(Bag.Equipment, 39),
-                    new EmptyBagData(Bag.Quest, 64),
-                    new MoneyData(0),
+                    _inventory!.Describe(Bag.Inventory),
+                    _inventory.Describe(Bag.Equipment),
+                    _inventory.Describe(Bag.Quest),
+                    new MoneyData(_character!.Money),
                     new NoSkillsData(),
                     new ServerTimeData(DateTimeOffset.Now),
                     new NoQuestsData(),
@@ -260,14 +265,12 @@ internal sealed partial class ClientSession
                 await AddAttributesAsync(AddAttributesRequest.Parse(request.Data), cancellation);
                 break;
 
-            case GameDataRequest.ReviveInTown:
-                ReviveInTown();
-                break;
-
             case GameDataRequest.Equipment:
-                // TODO: characters have no items yet.
                 foreach (int id in ParseEquipmentRequest(request.Data))
-                    await SendAsync(new GameDataPacket(new NoEquipmentData(id)), cancellation);
+                {
+                    if (characters.Find(id) is Character wearer)
+                        await SendAsync(new GameDataPacket(DescribeEquipment(id, new Inventory(wearer, catalog))), cancellation);
+                }
                 break;
 
             case GameDataRequest.Logout:
@@ -285,6 +288,8 @@ internal sealed partial class ClientSession
                 break;
 
             default:
+                if (TryHandleItems(request))
+                    break;
                 // The client repeats some of them every second.
                 if (_unsupported.Add(request.Id))
                     logger.LogWarning("Game message 0x{Id:X2} is not supported yet, ignoring: {Data}",
