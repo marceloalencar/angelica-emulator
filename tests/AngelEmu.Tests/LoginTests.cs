@@ -206,7 +206,7 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MovesAndLeavesTheWorld()
+    public async Task MovesTalksAndLeavesTheWorld()
     {
         Assert.True(_accounts.TryCreate("other", Hash("secret")));
         using TestClient first = await EnterWorldAsync("test", "First", 1);
@@ -214,6 +214,26 @@ public sealed class LoginTests : IAsyncLifetime
 
         Assert.Equal([(0x0C, 34)], ParseGameData(await first.ReceiveAsync()));
         Assert.Equal([(0x04, 36)], ParseGameData(await second.ReceiveAsync()));
+
+        // Both see the world chat and what is said nearby.
+        foreach ((byte channel, string reply) in new[] { ((byte)1, "808516"), ((byte)0, "500E") })
+        {
+            await first.SendAsync(first.Encrypt([0x4F, 0x0F, channel, 0, 0, 0, 0, 9, 0, 0, 0, 0, 2, (byte)'A', 0, 0, 0]));
+            AssertStartsWith(reply, await first.ReceiveAsync());
+            byte[] heard = await second.ReceiveAsync();
+            AssertStartsWith(reply + channel.ToString("X2") + "00" + "00000001", heard);
+        }
+
+        // The sender is always who really wrote it, and also receives it.
+        byte[] text = Encoding.Unicode.GetBytes("Hi");
+        foreach ((byte sent, byte received) in new (byte, byte)[] { (7, 0), (8, 2), (1, 1) })
+        {
+            PrivateChat whisper = new(sent, 0, "Fake", 99, "second", 0, text, [], 1, 0);
+            await first.SendAsync(first.Encrypt(whisper.ToBytes()));
+            byte[] expected = (whisper with { Channel = received, From = "First", FromId = 1, To = "Second", ToId = 2 }).ToBytes();
+            Assert.Equal(expected, await second.ReceiveAsync());
+            Assert.Equal(expected, await first.ReceiveAsync());
+        }
 
         // Recorded from the 1.8.7 client, except for the length.
         await first.SendAsync(first.Encrypt(GameMessage("5B02" + "7580AB44FB4E9843FB4F5444" + "7580AB44FB4E9843FB4F5444" + "00026807280200")));

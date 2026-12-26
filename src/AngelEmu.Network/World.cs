@@ -114,6 +114,28 @@ internal sealed class World
         }
     }
 
+    /// <summary>Sends to everyone, without waiting for slow clients.</summary>
+    public void Broadcast(ServerPacket packet)
+    {
+        lock (_lock)
+        {
+            foreach (Presence character in _characters.Values)
+                character.Session.Post(packet);
+        }
+    }
+
+    /// <returns>False when the character is not in the world.</returns>
+    public bool TrySend(int characterId, ServerPacket packet)
+    {
+        lock (_lock)
+        {
+            if (!_characters.TryGetValue(characterId, out Presence? character))
+                return false;
+            character.Session.Post(packet);
+            return true;
+        }
+    }
+
     private Presence? Find(int characterId, ClientSession session)
     {
         return _characters.TryGetValue(characterId, out Presence? found) && found.Session == session ? found : null;

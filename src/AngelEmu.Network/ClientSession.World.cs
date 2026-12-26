@@ -101,6 +101,14 @@ internal sealed partial class ClientSession
             case PacketId.GameDataRequest:
                 return HandleGameDataAsync(GameDataRequest.Parse(packet.Body), cancellation);
 
+            case PacketId.PublicChat:
+                Say(PublicChatRequest.Parse(packet.Body));
+                return Task.CompletedTask;
+
+            case PacketId.PrivateChat:
+                Whisper(PrivateChat.Parse(packet.Body));
+                return Task.CompletedTask;
+
             case PacketId.SetUIConfig:
                 character.UIConfig = StoreDataRequest.Parse(packet.Body).Data;
                 characters.Update(character);
@@ -254,6 +262,42 @@ internal sealed partial class ClientSession
     private static Position PositionOf(Character character)
     {
         return character is { X: float x, Height: float height, Z: float z } ? new Position(x, height, z) : StartPosition;
+    }
+
+    private void Say(PublicChatRequest message)
+    {
+        switch (message.Channel)
+        {
+            case PublicChatRequest.Local:
+                // TODO: only to who is near.
+                world.Broadcast(new ChatMessage(_character!.Id, StartLevel, message));
+                break;
+
+            case PublicChatRequest.World:
+                world.Broadcast(new WorldChat(_character!.Id, _character.Name, message));
+                break;
+
+            default:
+                logger.LogWarning("Chat channel {Channel} is not supported yet", message.Channel);
+                break;
+        }
+    }
+
+    private void Whisper(PrivateChat message)
+    {
+        // The client says who sent it, but it could lie.
+        message = message with { From = _character!.Name, FromId = _character.Id };
+        message = message.Channel switch
+        {
+            PrivateChat.FirstNormal => message with { Channel = PrivateChat.Normal },
+            PrivateChat.FirstFriend => message with { Channel = PrivateChat.Friend },
+            _ => message
+        };
+        if (characters.Find(message.To) is not Character target
+            || !world.TrySend(target.Id, message = message with { To = target.Name, ToId = target.Id }))
+            logger.LogInformation("Character {From} wrote to {To}, who is not in the world", message.From, message.To);
+        else if (target.Id != _character.Id)
+            Post(message);
     }
 
     /// <summary>The client asks for the appearance again when it already knows a character that came back.</summary>
