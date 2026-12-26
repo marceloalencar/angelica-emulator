@@ -1,0 +1,150 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using AngelEmu.Protocol;
+using AngelEmu.Protocol.Packets;
+
+namespace AngelEmu.Network;
+
+/// <summary>The characters that are in the world, of every client, and who sees whom.</summary>
+internal sealed class World
+{
+    // Measured in a recorded session. The gap keeps a character at the limit from flickering.
+    private const float AppearDistance = 100;
+    private const float DisappearDistance = 120;
+
+    private readonly Lock _lock = new();
+    private readonly Dictionary<int, Presence> _characters = [];
+
+    public void Enter(int characterId, ClientSession session, Position position, byte direction)
+    {
+        lock (_lock)
+        {
+            if (_characters.TryGetValue(characterId, out Presence? old))
+                Remove(old);
+
+            Presence entering = new(characterId, session) { Position = position, Direction = direction };
+            List<NearbyCharacter> nearby = [];
+            foreach (Presence other in _characters.Values)
+            {
+                if (position.DistanceTo(other.Position) > AppearDistance)
+                    continue;
+                See(entering, other);
+                nearby.Add(other.Describe());
+                other.Session.Post(new GameDataPacket(new CharacterAppearedData(entering.Describe())));
+            }
+            _characters.Add(characterId, entering);
+            if (nearby.Count > 0)
+                session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
+        }
+    }
+
+    /// <summary>Does nothing when another session has the character by now.</summary>
+    public void Leave(int characterId, ClientSession session)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is Presence leaving)
+                Remove(leaving);
+        }
+    }
+
+    /// <param name="direction">Null to keep the last one.</param>
+    /// <param name="movement">For those who already see the character.</param>
+    public void Move(int characterId, ClientSession session, Position position, byte? direction, GameData movement)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not Presence moving)
+                return;
+            moving.Position = position;
+            moving.Direction = direction ?? moving.Direction;
+
+            GameDataPacket packet = new(movement);
+            foreach (Presence other in _characters.Values)
+            {
+                if (other == moving)
+                    continue;
+                float distance = position.DistanceTo(other.Position);
+                if (!moving.Visible.Contains(other))
+                {
+                    if (distance > AppearDistance)
+                        continue;
+                    See(moving, other);
+                    moving.Session.Post(new GameDataPacket(new CharacterAppearedData(other.Describe())));
+                    other.Session.Post(new GameDataPacket(new CharacterAppearedData(moving.Describe())));
+                }
+                else if (distance > DisappearDistance)
+                {
+                    moving.Visible.Remove(other);
+                    other.Visible.Remove(moving);
+                    moving.Session.Post(new GameDataPacket(new CharacterDisappearedData(other.Id)));
+                    other.Session.Post(new GameDataPacket(new CharacterDisappearedData(moving.Id)));
+                }
+                else
+                {
+                    other.Session.Post(packet);
+                }
+            }
+        }
+    }
+
+    /// <summary>Sends something that the character did to it and to those who see it.</summary>
+    public void Show(int characterId, ClientSession session, GameData action)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not Presence character)
+                return;
+            GameDataPacket packet = new(action);
+            session.Post(packet);
+            foreach (Presence other in character.Visible)
+                other.Session.Post(packet);
+        }
+    }
+
+    private Presence? Find(int characterId, ClientSession session)
+    {
+        return _characters.TryGetValue(characterId, out Presence? found) && found.Session == session ? found : null;
+    }
+
+    private static void See(Presence one, Presence other)
+    {
+        one.Visible.Add(other);
+        other.Visible.Add(one);
+    }
+
+    private void Remove(Presence leaving)
+    {
+        _characters.Remove(leaving.Id);
+        foreach (Presence other in leaving.Visible)
+        {
+            other.Visible.Remove(leaving);
+            other.Session.Post(new GameDataPacket(new CharacterDisappearedData(leaving.Id)));
+        }
+    }
+
+    private sealed class Presence(int id, ClientSession session)
+    {
+        public int Id => id;
+        public ClientSession Session => session;
+        public Position Position { get; set; }
+        public byte Direction { get; set; }
+
+        /// <summary>Always mutual.</summary>
+        public HashSet<Presence> Visible { get; } = [];
+
+        public NearbyCharacter Describe() => new(Id, Position, Direction);
+    }
+}

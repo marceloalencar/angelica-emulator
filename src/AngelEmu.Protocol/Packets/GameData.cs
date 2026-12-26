@@ -233,3 +233,95 @@ public sealed record AllDataConfirmed() : GameData(0x282)
     {
     }
 }
+
+/// <summary>A character of another player, as the client needs it to show it.</summary>
+public readonly record struct NearbyCharacter(int CharacterId, Position Position, byte Direction)
+{
+    internal void WriteTo(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WritePosition(Position);
+        writer.WriteUInt16LittleEndian(0);  // Checksum of the equipment
+        writer.WriteUInt16LittleEndian(0);  // Version of the appearance
+        writer.WriteByte(Direction);
+        writer.WriteByte(0);                // Second level
+        writer.WriteInt32LittleEndian(0);   // State flags. Many of them add more fields
+        writer.WriteInt32LittleEndian(0);   // More state flags
+        writer.WriteInt32LittleEndian(0);   // Unknown
+    }
+}
+
+/// <summary>The characters that are already near.</summary>
+public sealed record CharactersNearbyData(IReadOnlyList<NearbyCharacter> Characters) : GameData(0x04)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian((ushort)Characters.Count);
+        foreach (NearbyCharacter character in Characters)
+            character.WriteTo(writer);
+    }
+}
+
+public sealed record CharacterAppearedData(NearbyCharacter Character) : GameData(0x0C)
+{
+    protected override void WriteBody(PacketWriter writer) => Character.WriteTo(writer);
+}
+
+public sealed record CharacterDisappearedData(int CharacterId) : GameData(0x0D)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+public sealed record CharacterMovedData(int CharacterId, MoveRequest Move) : GameData(0x0F)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WritePosition(Move.Next);
+        writer.WriteUInt16LittleEndian(Move.Time);
+        writer.WriteUInt16LittleEndian(Move.RawSpeed);
+        writer.WriteByte(Move.Mode);
+    }
+}
+
+public sealed record CharacterStoppedData(int CharacterId, StopMovingRequest Stop) : GameData(0x23)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WritePosition(Stop.Position);
+        writer.WriteUInt16LittleEndian(Stop.RawSpeed);
+        writer.WriteByte(Stop.Direction);
+        writer.WriteByte(Stop.Mode);
+    }
+}
+
+public sealed record CharacterSatDownData(int CharacterId) : GameData(0x6F)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+public sealed record CharacterStoodUpData(int CharacterId) : GameData(0x70)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+public sealed record EmoteData(int CharacterId, ushort Emote) : GameData(0x71)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteUInt16LittleEndian(Emote);
+    }
+}
+
+public sealed record NoEquipmentData(int CharacterId) : GameData(0x42)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian(0);      // Checksum, the same as in NearbyCharacter
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt64LittleEndian(0);       // One bit for each piece
+        writer.WriteBytes(new byte[40]);        // Unknown
+    }
+}

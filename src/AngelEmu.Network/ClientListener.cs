@@ -24,6 +24,7 @@ namespace AngelEmu.Network;
 public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, ILoggerFactory loggerFactory)
 {
     private readonly TcpListener _listener = new(IPAddress.Any, port);
+    private readonly World _world = new();
     private readonly ILogger _logger = loggerFactory.CreateLogger<ClientListener>();
 
     /// <summary>The port in use, once started. Differs from the one asked for when that is 0.</summary>
@@ -38,12 +39,14 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
     /// <summary>Runs until cancelled, then closes every connection.</summary>
     public async Task RunAsync(CancellationToken cancellation)
     {
+        List<Task> sessions = [];
         try
         {
             while (true)
             {
                 TcpClient client = await _listener.AcceptTcpClientAsync(cancellation);
-                _ = RunSessionAsync(client, cancellation);
+                sessions.RemoveAll(s => s.IsCompleted);
+                sessions.Add(RunSessionAsync(client, cancellation));
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -53,6 +56,8 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
         {
             _listener.Stop();
         }
+        // They still have to store where their characters are.
+        await Task.WhenAll(sessions);
     }
 
     private async Task RunSessionAsync(TcpClient client, CancellationToken cancellation)
@@ -64,7 +69,7 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
             try
             {
                 client.NoDelay = true;
-                ClientSession session = new(client.GetStream(), serverInfo, accounts, characters, loggerFactory.CreateLogger<ClientSession>());
+                ClientSession session = new(client.GetStream(), serverInfo, accounts, characters, _world, loggerFactory.CreateLogger<ClientSession>());
                 await session.RunAsync(cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

@@ -100,6 +100,12 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     public const ushort Logout = 0x25A;
     public const ushort Move = 0x25B;
     public const ushort StopMoving = 0x25C;
+    public const ushort SitDown = 0x275;
+    public const ushort StandUp = 0x274;
+    public const ushort Emote = 0x26B;
+
+    /// <summary>What the characters nearby wear.</summary>
+    public const ushort Equipment = 0x27A;
     public const ushort ServerTime = 0x2D1;
 
     /// <summary>The client measures the time until the same number comes back.</summary>

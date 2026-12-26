@@ -18,7 +18,8 @@ characters, and starts entering the world.
 | Movement of the own character | Works |
 | Returning to the stored position | Works |
 | Interface settings | Works |
-| Other players, chat, NPCs, combat, items, quests | Not started |
+| Other players: appearing, walking, sitting, emotes, leaving | Not confirmed |
+| Chat, NPCs, combat, items, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
 and selects characters, and enters an empty world. The character has no items,

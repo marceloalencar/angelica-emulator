@@ -208,11 +208,17 @@ public sealed class LoginTests : IAsyncLifetime
     [Fact]
     public async Task MovesAndLeavesTheWorld()
     {
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
         using TestClient first = await EnterWorldAsync("test", "First", 1);
+        using TestClient second = await EnterWorldAsync("other", "Second", 2);
+
+        Assert.Equal([(0x0C, 34)], ParseGameData(await first.ReceiveAsync()));
+        Assert.Equal([(0x04, 36)], ParseGameData(await second.ReceiveAsync()));
 
         // Recorded from the 1.8.7 client, except for the length.
         await first.SendAsync(first.Encrypt(GameMessage("5B02" + "7580AB44FB4E9843FB4F5444" + "7580AB44FB4E9843FB4F5444" + "00026807280200")));
         await first.SendAsync(first.Encrypt(GameMessage("5C02" + "ED76AB4418B296435CEB5344" + "6408B92805009001")));
+        Assert.Equal([(0x0D, 4)], ParseGameData(await first.ReceiveAsync())); // Too far from the second one
         await first.SendAsync(first.Encrypt(GameMessage("5A02" + "01000000")));
         Assert.Equal([(0xA5, 4)], ParseGameData(await first.ReceiveAsync()));
         Assert.Equal(new PlayerLogout(1, 1).ToBytes(), await first.ReceiveAsync());
@@ -227,6 +233,54 @@ public sealed class LoginTests : IAsyncLifetime
         await first.SendAsync(first.Encrypt(GameMessage("5C02" + "ED76AB4418B296435CEB5344" + "6408B92805009001")));
         await first.SendAsync(first.Encrypt(Convert.FromHexString("46050000000100")));
         AssertStartsWith("47", await first.ReceiveAsync());
+    }
+
+    [Fact]
+    public async Task CharactersSeeEachOther()
+    {
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
+        using TestClient first = await EnterWorldAsync("test", "First", 1);
+        TestClient second = await EnterWorldAsync("other", "Second", 2);
+        const string start = "0080A044" + "9A995B43" + "00408D44"; // 1284, 219.6, 1130
+        const string noState = "00000000" + "00" + "00" + "00000000" + "00000000" + "00000000";
+
+        Assert.Equal("0C00" + "02000000" + start + noState, await ReceiveGameMessageAsync(first));
+        Assert.Equal("0400" + "0100" + "01000000" + start + noState, await ReceiveGameMessageAsync(second));
+
+        // Who sees a character asks for its name, appearance and equipment.
+        await second.SendAsync(second.Encrypt(Convert.FromHexString("5B0E" + "00000002" + "00000000" + "01" + "00000001" + "00")));
+        string info = Convert.ToHexString(await second.ReceiveAsync());
+        Assert.StartsWith("5C", info);
+        Assert.Contains("00000000" + "00000002" + "00000000" + "01" + "00000001" + "0A46006900720073007400", info);
+        await second.SendAsync(second.Encrypt(GameMessage("7A02" + "0100" + "01000000")));
+        Assert.Equal("4200" + "0000" + "01000000" + new string('0', 96), await ReceiveGameMessageAsync(second));
+
+        // Messages recorded from the 1.8.7 client. It does not hear its own movement.
+        const string near = "0080A0449C9B5B4300408D44";
+        await first.SendAsync(first.Encrypt(GameMessage("5B02" + near + near + "0002" + "FF04" + "21" + "0000")));
+        Assert.Equal("0F00" + "01000000" + near + "0002" + "FF04" + "21", await ReceiveGameMessageAsync(second));
+        await first.SendAsync(first.Encrypt(GameMessage("5C02" + near + "4408" + "77" + "28" + "0400" + "2001")));
+        Assert.Equal("2300" + "01000000" + near + "4408" + "77" + "28", await ReceiveGameMessageAsync(second));
+        foreach ((string request, string reply) in new[] { ("7502", "6F0001000000"), ("7402", "700001000000"), ("6B021B00", "7100010000001B00") })
+        {
+            await first.SendAsync(first.Encrypt(GameMessage(request)));
+            Assert.Equal(reply, await ReceiveGameMessageAsync(first));
+            Assert.Equal(reply, await ReceiveGameMessageAsync(second));
+        }
+
+        // 110 away: still seen. 130 away: not anymore. Back to 110: not yet. 90: again.
+        foreach ((float x, string seen) in new[] { (1394f, "0F00"), (1414f, "0D00"), (1394f, ""), (1374f, "0C00") })
+        {
+            string position = Convert.ToHexString(BitConverter.GetBytes(x)) + "9C9B5B43" + "00408D44";
+            await first.SendAsync(first.Encrypt(GameMessage("5B02" + position + position + "0002" + "FF04" + "21" + "0000")));
+            if (seen != "")
+                Assert.StartsWith(seen + "01000000", await ReceiveGameMessageAsync(second));
+            if (seen is "0D00" or "0C00")
+                Assert.StartsWith(seen + "02000000", await ReceiveGameMessageAsync(first));
+        }
+
+        second.Dispose();
+        Assert.Equal("0D00" + "02000000", await ReceiveGameMessageAsync(first));
     }
 
     [Fact]
@@ -343,6 +397,18 @@ public sealed class LoginTests : IAsyncLifetime
         await client.ReceiveAsync(); // Faction
         await client.ReceiveAsync(); // Position and status
         return client;
+    }
+
+    /// <returns>The only message of the next packet, in hex.</returns>
+    private static async Task<string> ReceiveGameMessageAsync(TestClient client)
+    {
+        PacketReader packet = new(await client.ReceiveAsync());
+        Assert.Equal(0u, packet.ReadCompactUInt());
+        PacketReader container = new(packet.ReadOctets());
+        Assert.Equal(0x22, container.ReadByte());
+        PacketReader message = new(container.ReadOctets());
+        Assert.Equal(0, container.Remaining);
+        return Convert.ToHexString(message.ReadOctets());
     }
 
     private static byte[] GameMessage(string content)

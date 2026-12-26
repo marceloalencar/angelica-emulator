@@ -36,6 +36,20 @@ internal sealed partial class ClientSession
     private readonly HashSet<ushort> _unsupported = [];
     private bool _inWorld;
 
+    /// <summary>Sends a packet that another session caused, without waiting for it.</summary>
+    public async void Post(ServerPacket packet)
+    {
+        try
+        {
+            await SendAsync(packet, CancellationToken.None);
+        }
+        catch (Exception e)
+        {
+            // The session's own loop notices the lost connection and ends it.
+            logger.LogDebug("Could not send packet 0x{Id:X2}: {Message}", (uint)packet.Id, e.Message);
+        }
+    }
+
     private async Task EnterWorldAsync(EnterWorldRequest request, CancellationToken cancellation)
     {
         if (_character == null || _character.Id != request.CharacterId || _inWorld)
@@ -53,6 +67,9 @@ internal sealed partial class ClientSession
             new OwnPlaceData(position),
             new OwnStatusData(StartLevel, StartHealth, StartMana),
             new OwnCharacterData(_character.Id, position, _character.Direction ?? 0)), cancellation);
+
+        // After the client knows its own character.
+        world.Enter(_character.Id, this, position, _character.Direction ?? 0);
     }
 
     private async Task LeaveWorldAsync(int reason, CancellationToken cancellation)
@@ -69,8 +86,9 @@ internal sealed partial class ClientSession
         if (!_inWorld)
             return;
         _inWorld = false;
-        characters.Update(_character!);
-        logger.LogInformation("Character {Name} left the world", _character!.Name);
+        world.Leave(_character!.Id, this);
+        characters.Update(_character);
+        logger.LogInformation("Character {Name} left the world", _character.Name);
         _character = null;
     }
 
@@ -168,13 +186,35 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.Move:
-                MoveTo(MoveRequest.Parse(request.Data).Next);
+                MoveRequest move = MoveRequest.Parse(request.Data);
+                MoveTo(move.Next);
+                world.Move(_character!.Id, this, move.Next, null, new CharacterMovedData(_character.Id, move));
                 break;
 
             case GameDataRequest.StopMoving:
                 StopMovingRequest stop = StopMovingRequest.Parse(request.Data);
                 MoveTo(stop.Position);
                 _character!.Direction = stop.Direction;
+                world.Move(_character.Id, this, stop.Position, stop.Direction, new CharacterStoppedData(_character.Id, stop));
+                break;
+
+            case GameDataRequest.SitDown:
+                world.Show(_character!.Id, this, new CharacterSatDownData(_character.Id));
+                break;
+
+            case GameDataRequest.StandUp:
+                world.Show(_character!.Id, this, new CharacterStoodUpData(_character.Id));
+                break;
+
+            case GameDataRequest.Emote:
+                ushort emote = new PacketReader(request.Data).ReadUInt16LittleEndian();
+                world.Show(_character!.Id, this, new EmoteData(_character.Id, emote));
+                break;
+
+            case GameDataRequest.Equipment:
+                // TODO: characters have no items yet.
+                foreach (int id in ParseEquipmentRequest(request.Data))
+                    await SendAsync(new GameDataPacket(new NoEquipmentData(id)), cancellation);
                 break;
 
             case GameDataRequest.Logout:
@@ -225,6 +265,15 @@ internal sealed partial class ClientSession
             if (target != null)
                 await SendAsync(new CustomDataReply(_character!.Id, id, target.CustomData ?? new CharacterInfo(target.Info).Appearance), cancellation);
         }
+    }
+
+    private static int[] ParseEquipmentRequest(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        int[] ids = new int[Math.Min(reader.ReadUInt16LittleEndian(), (ushort)MaxCharactersPerRequest)];
+        for (int i = 0; i < ids.Length; i++)
+            ids[i] = reader.ReadInt32LittleEndian();
+        return ids;
     }
 
     private async Task SendBaseInfoAsync(BaseInfoRequest request, CancellationToken cancellation)

@@ -22,7 +22,7 @@ namespace AngelEmu.Network;
 
 /// <summary>One client connection, from the challenge to entering the world.</summary>
 internal sealed partial class ClientSession(
-    Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, ILogger logger)
+    Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, World world, ILogger logger)
 {
     private const int MaxCharacters = 16;
     private const int MaxNameLength = 16;
@@ -49,6 +49,7 @@ internal sealed partial class ClientSession(
     private Character? _character;
     private byte[] _passwordHash = [];
     private bool _lastLoginSent;
+    private readonly SemaphoreSlim _sending = new(1);
 
     public async Task RunAsync(CancellationToken cancellation)
     {
@@ -267,11 +268,20 @@ internal sealed partial class ClientSession(
     private async Task SendAsync(ServerPacket packet, CancellationToken cancellation)
     {
         byte[] data = packet.ToBytes();
-        if (_outputCipher != null)
+        // Other sessions send too, and the client must receive in the order of the encryption.
+        await _sending.WaitAsync(cancellation);
+        try
         {
-            data = _compressor.Compress(data);
-            _outputCipher.Transform(data);
+            if (_outputCipher != null)
+            {
+                data = _compressor.Compress(data);
+                _outputCipher.Transform(data);
+            }
+            await stream.WriteAsync(data, cancellation);
         }
-        await stream.WriteAsync(data, cancellation);
+        finally
+        {
+            _sending.Release();
+        }
     }
 }
