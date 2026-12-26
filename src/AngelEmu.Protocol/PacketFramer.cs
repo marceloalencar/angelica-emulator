@@ -29,6 +29,9 @@ public sealed class PacketFramer
     private int _count;
     private Rc4? _cipher;
 
+    /// <summary>What arrived after the last packet returned.</summary>
+    public ReadOnlySpan<byte> Pending => _buffer.AsSpan(0, _count);
+
     /// <summary>Decrypts everything after the last packet returned.</summary>
     public void EnableEncryption(Rc4 cipher)
     {

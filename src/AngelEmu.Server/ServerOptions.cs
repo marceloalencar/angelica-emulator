@@ -30,11 +30,14 @@ public sealed class ServerOptions
 
     public string DatabasePath { get; set; } = "AngelEmu.db";
 
+    /// <summary>Logs every packet received, to find out how a client behaves.</summary>
+    public bool LogPackets { get; set; }
+
     /// <summary>Client folder. When set, the client signature is computed from it.</summary>
     public string ClientPath { get; set; } = "";
 
     /// <summary>Client signature in hex, used when ClientPath is not set.</summary>
-    public string ClientSignature { get; set; } = "33303030303064383932356539353534666435636537373764613563323439366637";
+    public string ClientSignature { get; set; } = "3330303030323561656436623230396639653662303661393234366161323533623678";
 
     public bool IsPvP { get; set; }
     public bool MoneyBonus { get; set; } = true;

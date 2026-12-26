@@ -53,15 +53,32 @@ internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, Accoun
         {
             int count = await stream.ReadAsync(buffer, cancellation);
             if (count == 0)
+            {
+                LogDisconnection();
                 return;
+            }
             _framer.Append(buffer.AsSpan(0, count));
             while (_state != State.Closed && _framer.TryRead(out RawPacket packet))
                 await HandleAsync(packet, cancellation);
         }
     }
 
+    private void LogDisconnection()
+    {
+        // Before the login completes, the data may have the password hash.
+        ReadOnlySpan<byte> pending = _framer.Pending;
+        bool hidden = _state == State.Login && !pending.IsEmpty && pending[0] == (byte)PacketId.Login;
+        logger.LogDebug("The client closed the connection in state {State}, with {Size} bytes of an incomplete packet: {Data}",
+            _state, pending.Length, hidden ? "(hidden)" : Convert.ToHexString(pending));
+    }
+
     private Task HandleAsync(RawPacket packet, CancellationToken cancellation)
     {
+        // The login has the password hash, so only its size is logged.
+        logger.LogDebug("Received packet 0x{Id:X2} in state {State}, {Size} bytes: {Body}",
+            (uint)packet.Id, _state, packet.Body.Length,
+            packet.Id == PacketId.Login ? "(hidden)" : Convert.ToHexString(packet.Body));
+
         switch (_state, packet.Id)
         {
             case (State.Login, PacketId.Login):
@@ -74,7 +91,6 @@ internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, Accoun
                 return SendRoleListAsync(cancellation);
 
             case (State.KeyExchange or State.Online, PacketId.KeepAlive):
-                logger.LogDebug("Keep alive");
                 return Task.CompletedTask;
 
             default:

@@ -24,16 +24,23 @@ public class ProtocolTests
     [Fact]
     public void ServerPacketsKeepTheirFormat()
     {
-        byte[] key = Convert.FromHexString("0102030405060708");
-        ServerInfo server = new(Encoding.ASCII.GetBytes("30000d8925e9554fd5ce777da5c2496f7a"), false, true, true, true, 1.5);
-
-        AssertPacket("013A100000005E0000000001020304050607080001050901" +
-            "2233303030306438393235653935353466643563653737376461356332343936663761" + "0F",
-            new Challenge(key, server));
         AssertPacket("02121000000000000000000000000000000000" + "00", new ServerKeyExchange(new byte[16]));
         AssertPacket("0511000000020B4C6F67696E206572726F722E", new ErrorInfo(ErrorInfo.LoginFailed, "Login error"));
         AssertPacket("041D0000000100000000000000000300000000FFFFFFFF0000000000000000", new OnlineAnnounce(1));
         AssertPacket("531100000000FFFFFFFF000000010000000000", new RoleListEnd(1));
+    }
+
+    // Recorded from a 1.8.7 server, except for two values that are ours: the
+    // server load (0 instead of 0x0B) and the authentication method (1 instead of 0).
+    [Fact]
+    public void ChallengeMatchesVersion187()
+    {
+        byte[] key = Convert.FromHexString("6EC94163459FE622");
+        ServerInfo server = new(Encoding.ASCII.GetBytes("3000025aed6b209f9e6b06a9246aa253b6x"), true, true, true, true, 5);
+
+        AssertPacket("013C10" + "00" + "0000" + "DE" + "00000000" + "6EC94163459FE622" + "00010807" + "01" +
+            "233330303030323561656436623230396639653662303661393234366161323533623678" + "32" + "00",
+            new Challenge(key, server));
     }
 
     [Theory]

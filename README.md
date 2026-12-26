@@ -16,8 +16,8 @@ character list, which is always empty.
 | Characters | Not started |
 | World, movement, NPCs, combat, items, quests | Not started |
 
-The server announces itself as version 1.5.9. The current code has been tested
-with a simulated client only, not with the real one.
+The target client is version 1.8.7. The first packet follows that version. The
+others were worked out from version 1.5.9 and may still need changes.
 
 ## Running
 
@@ -64,6 +64,7 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 |---|---|---|
 | `Port` | `29000` | Port the game client connects to |
 | `DatabasePath` | `AngelEmu.db` | SQLite database |
+| `LogPackets` | `false` | Logs every packet received, for debugging |
 | `ClientPath` | empty | Game client folder, used to compute the client signature |
 | `ClientSignature` | a sample value | Signature in hex, used when `ClientPath` is empty |
 | `IsPvP` | `false` | Shown to the client only |

@@ -32,7 +32,7 @@ public static class ClientSignatureReader
             ReadStamp(data, "gshop.data", 0, 4) +
             ReadStamp(data, "gshop1.data", 0, 4) +
             ReadStamp(data, "gshop2.data", 0, 4);
-        return Encoding.ASCII.GetBytes(stamps);
+        return Encoding.ASCII.GetBytes(stamps + "x"); // Suffix seen in 1.8.7, meaning unknown
     }
 
     private static string FindDataFolder(string clientPath)

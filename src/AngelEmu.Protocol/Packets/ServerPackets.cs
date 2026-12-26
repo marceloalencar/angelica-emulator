@@ -43,11 +43,14 @@ public sealed record ServerInfo(
     bool SpiritBonus,
     double ExpMultiplier);
 
-/// <summary>First packet of a connection.</summary>
+/// <summary>
+/// First packet of a connection, in the format of version 1.8.7. The client also
+/// reads it to show the server's state in the server list.
+/// </summary>
 /// <param name="Key">8 random bytes.</param>
 public sealed record Challenge(byte[] Key, ServerInfo Server) : ServerPacket(PacketId.Challenge)
 {
-    private static readonly byte[] GameVersion = [0, 1, 5, 9];
+    private static readonly byte[] GameVersion = [0, 1, 8, 7];
 
     protected override void WriteBody(PacketWriter writer)
     {
@@ -71,6 +74,7 @@ public sealed record Challenge(byte[] Key, ServerInfo Server) : ServerPacket(Pac
         writer.WriteByte(1);            // Authentication method: SHA-256
         writer.WriteOctets(Server.ClientSignature);
         writer.WriteByte((byte)(Server.ExpMultiplier * 10));
+        writer.WriteByte(0);            // Unknown, not present in 1.5.9
     }
 }
 

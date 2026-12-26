@@ -73,6 +73,8 @@ Console.WriteLine($"Client signature: {Encoding.ASCII.GetString(serverInfo.Clien
 
 HostApplicationBuilder builder = Host.CreateApplicationBuilder();
 builder.Logging.AddSimpleConsole(console => console.SingleLine = true);
+if (options.LogPackets)
+    builder.Logging.AddFilter("AngelEmu", LogLevel.Debug);
 builder.Services.AddSingleton(_ => new AccountStore(options.DatabasePath));
 builder.Services.AddSingleton(services => new ClientListener(options.Port, serverInfo,
     services.GetRequiredService<AccountStore>(), services.GetRequiredService<ILoggerFactory>()));

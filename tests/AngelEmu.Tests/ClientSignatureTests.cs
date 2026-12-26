@@ -39,7 +39,7 @@ public sealed class ClientSignatureTests : IDisposable
 
         byte[] signature = ClientSignatureReader.Read(_client.File(folder));
 
-        Assert.Equal("30000001" + "89" + "a1020304" + "11121314" + "21222324", Encoding.ASCII.GetString(signature));
+        Assert.Equal("30000001" + "89" + "a1020304" + "11121314" + "21222324" + "x", Encoding.ASCII.GetString(signature));
     }
 
     [Fact]
