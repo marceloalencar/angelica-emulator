@@ -1,0 +1,138 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using System.Text;
+
+namespace AngelEmu.Protocol.Packets;
+
+public abstract record ServerPacket(PacketId Id)
+{
+    /// <summary>The whole packet, with its id and length.</summary>
+    public byte[] ToBytes()
+    {
+        PacketWriter body = new();
+        WriteBody(body);
+
+        PacketWriter packet = new();
+        packet.WriteCompactUInt((uint)Id);
+        packet.WriteOctets(body.Written);
+        return packet.Written.ToArray();
+    }
+
+    protected abstract void WriteBody(PacketWriter writer);
+}
+
+/// <summary>What the server announces about itself in the challenge.</summary>
+/// <param name="ClientSignature">Must match the client's data files.</param>
+public sealed record ServerInfo(
+    byte[] ClientSignature,
+    bool IsPvP,
+    bool MoneyBonus,
+    bool DropBonus,
+    bool SpiritBonus,
+    double ExpMultiplier);
+
+/// <summary>First packet of a connection.</summary>
+/// <param name="Key">8 random bytes.</param>
+public sealed record Challenge(byte[] Key, ServerInfo Server) : ServerPacket(PacketId.Challenge)
+{
+    private static readonly byte[] GameVersion = [0, 1, 5, 9];
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        int flags = 0x50;
+        if (Server.IsPvP)
+            flags |= 0x80;
+        if (Server.SpiritBonus)
+            flags |= 0x08;
+        if (Server.DropBonus)
+            flags |= 0x04;
+        if (Server.MoneyBonus)
+            flags |= 0x02;
+
+        writer.WriteByte(16);           // Size of the fields up to the key
+        writer.WriteByte(0);            // Server load, 0 to 255
+        writer.WriteUInt16(0);          // Unknown
+        writer.WriteByte((byte)flags);
+        writer.WriteUInt32(0);          // Unknown
+        writer.WriteBytes(Key);
+        writer.WriteBytes(GameVersion);
+        writer.WriteByte(1);            // Authentication method: SHA-256
+        writer.WriteOctets(Server.ClientSignature);
+        writer.WriteByte((byte)(Server.ExpMultiplier * 10));
+    }
+}
+
+/// <param name="Key">Key for the client to server direction.</param>
+public sealed record ServerKeyExchange(byte[] Key) : ServerPacket(PacketId.KeyExchange)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteOctets(Key);
+        writer.WriteByte(0);            // Unknown
+    }
+}
+
+/// <param name="Code">Message number in the client's configs/servererror.txt.</param>
+public sealed record ErrorInfo(int Code, string Message) : ServerPacket(PacketId.ErrorInfo)
+{
+    public const int LoginFailed = 2;
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(Code);
+        writer.WriteOctets(Encoding.ASCII.GetBytes(Message));
+        writer.WriteByte(0x2E);         // Unknown
+    }
+}
+
+/// <summary>Login completed.</summary>
+public sealed record OnlineAnnounce(uint UserId) : ServerPacket(PacketId.OnlineAnnounce)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt32(UserId);
+        writer.WriteUInt32(0);          // Session id?
+        writer.WriteInt32(0);           // Unknown from here on
+        writer.WriteByte(3);
+        writer.WriteInt32(0);
+        writer.WriteInt32(-1);
+        writer.WriteBytes(new byte[8]);
+    }
+}
+
+public sealed record LastLoginInfo(uint UserId, DateTimeOffset LastLogin) : ServerPacket(PacketId.LastLoginInfo)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt32(UserId);
+        writer.WriteUInt32(0);          // Session id?
+        writer.WriteUInt32((uint)LastLogin.ToUnixTimeSeconds());
+        writer.WriteUInt32(0);          // Last login IP address
+        writer.WriteUInt32(0);          // Current IP address, in reverse order
+    }
+}
+
+/// <summary>Ends the character list. Sent alone, it means there are no characters.</summary>
+public sealed record RoleListEnd(uint UserId) : ServerPacket(PacketId.RoleListReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt32(0);          // Unknown
+        writer.WriteInt32(-1);          // Slot: none
+        writer.WriteUInt32(UserId);
+        writer.WriteUInt32(0);          // Session id?
+        writer.WriteByte(0);            // No character data
+    }
+}

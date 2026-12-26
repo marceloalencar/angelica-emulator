@@ -1,0 +1,32 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using SQLite;
+
+namespace AngelEmu.Persistence;
+
+// The table and column names are those of the databases created before 2026.
+[Table("User")]
+public sealed class Account
+{
+    [Column("ID"), PrimaryKey, AutoIncrement, NotNull]
+    public uint Id { get; set; }
+
+    [Column("name"), MaxLength(32), Unique, NotNull]
+    public string Name { get; set; } = "";
+
+    /// <summary>SHA-256 of the password, in hex.</summary>
+    [Column("passwd"), NotNull]
+    public string PasswordHash { get; set; } = "";
+}

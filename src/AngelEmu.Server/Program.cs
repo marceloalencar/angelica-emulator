@@ -1,0 +1,81 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using System.Text;
+using AngelEmu.Network;
+using AngelEmu.Persistence;
+using AngelEmu.Protocol.Packets;
+using AngelEmu.Server;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+if (args.Length > 0 && args[0] != CreateAccountCommand.Name)
+{
+    Console.Error.WriteLine(CreateAccountCommand.Usage);
+    return 1;
+}
+
+ServerOptions options;
+try
+{
+    ServerOptions.CreateFileIfMissing();
+    options = new ConfigurationBuilder()
+        .SetBasePath(Directory.GetCurrentDirectory())
+        .AddJsonFile(ServerOptions.FileName)
+        .AddEnvironmentVariables(ServerOptions.EnvironmentPrefix)
+        .Build()
+        .Get<ServerOptions>() ?? new ServerOptions();
+}
+catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Could not read the settings. {e.Message}");
+    return 1;
+}
+
+if (args.Length > 0)
+    return CreateAccountCommand.Run(args[1..], options.DatabasePath);
+
+Console.WriteLine("""
+    AngelEmu - Perfect World Server Emulator
+    Copyright (C) 2018  Marcelo Alencar
+
+    This program comes with ABSOLUTELY NO WARRANTY. This is free software, and
+    you are welcome to redistribute it under the terms of the GNU General Public
+    License, version 3. See <https://www.gnu.org/licenses/>.
+
+    """);
+
+ServerInfo serverInfo;
+try
+{
+    serverInfo = options.ToServerInfo();
+}
+catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Could not start the server. {e.Message}");
+    return 1;
+}
+Console.WriteLine($"Client signature: {Encoding.ASCII.GetString(serverInfo.ClientSignature)}" +
+    (options.ClientPath == "" ? " (from the settings, ClientPath is not set)" : ""));
+
+HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+builder.Logging.AddSimpleConsole(console => console.SingleLine = true);
+builder.Services.AddSingleton(_ => new AccountStore(options.DatabasePath));
+builder.Services.AddSingleton(services => new ClientListener(options.Port, serverInfo,
+    services.GetRequiredService<AccountStore>(), services.GetRequiredService<ILoggerFactory>()));
+builder.Services.AddHostedService<ServerService>();
+builder.Build().Run();
+return Environment.ExitCode;
