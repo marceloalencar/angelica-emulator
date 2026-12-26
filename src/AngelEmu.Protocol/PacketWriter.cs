@@ -17,7 +17,10 @@ using System.Buffers.Binary;
 
 namespace AngelEmu.Protocol;
 
-/// <summary>Writes packet fields. Numbers are big endian.</summary>
+/// <summary>
+/// Writes packet fields. Numbers are big endian, except in the methods that say
+/// otherwise, used by <see cref="Packets.GameData"/>.
+/// </summary>
 public sealed class PacketWriter
 {
     private readonly ArrayBufferWriter<byte> _buffer = new();
@@ -40,6 +43,37 @@ public sealed class PacketWriter
     {
         BinaryPrimitives.WriteUInt32BigEndian(_buffer.GetSpan(4), value);
         _buffer.Advance(4);
+    }
+
+    public void WriteUInt16LittleEndian(ushort value)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(_buffer.GetSpan(2), value);
+        _buffer.Advance(2);
+    }
+
+    public void WriteInt32LittleEndian(int value)
+    {
+        BinaryPrimitives.WriteInt32LittleEndian(_buffer.GetSpan(4), value);
+        _buffer.Advance(4);
+    }
+
+    public void WriteInt64LittleEndian(long value)
+    {
+        BinaryPrimitives.WriteInt64LittleEndian(_buffer.GetSpan(8), value);
+        _buffer.Advance(8);
+    }
+
+    public void WriteSingleLittleEndian(float value)
+    {
+        BinaryPrimitives.WriteSingleLittleEndian(_buffer.GetSpan(4), value);
+        _buffer.Advance(4);
+    }
+
+    public void WritePosition(Position value)
+    {
+        WriteSingleLittleEndian(value.X);
+        WriteSingleLittleEndian(value.Height);
+        WriteSingleLittleEndian(value.Z);
     }
 
     /// <summary>Compact uint, see <see cref="CompactUInt"/>.</summary>

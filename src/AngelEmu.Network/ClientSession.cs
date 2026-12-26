@@ -20,8 +20,8 @@ using Microsoft.Extensions.Logging;
 
 namespace AngelEmu.Network;
 
-/// <summary>One client connection, from the challenge to the character selection.</summary>
-internal sealed class ClientSession(
+/// <summary>One client connection, from the challenge to entering the world.</summary>
+internal sealed partial class ClientSession(
     Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, ILogger logger)
 {
     private const int MaxCharacters = 16;
@@ -54,18 +54,25 @@ internal sealed class ClientSession(
     {
         await SendAsync(new Challenge(RandomNumberGenerator.GetBytes(8), serverInfo), cancellation);
 
-        byte[] buffer = new byte[8192];
-        while (_state != State.Closed)
+        try
         {
-            int count = await stream.ReadAsync(buffer, cancellation);
-            if (count == 0)
+            byte[] buffer = new byte[8192];
+            while (_state != State.Closed)
             {
-                LogDisconnection();
-                return;
+                int count = await stream.ReadAsync(buffer, cancellation);
+                if (count == 0)
+                {
+                    LogDisconnection();
+                    return;
+                }
+                _framer.Append(buffer.AsSpan(0, count));
+                while (_state != State.Closed && _framer.TryRead(out RawPacket packet))
+                    await HandleAsync(packet, cancellation);
             }
-            _framer.Append(buffer.AsSpan(0, count));
-            while (_state != State.Closed && _framer.TryRead(out RawPacket packet))
-                await HandleAsync(packet, cancellation);
+        }
+        finally
+        {
+            LeaveWorld();
         }
     }
 
@@ -116,6 +123,16 @@ internal sealed class ClientSession(
             case (State.Online, PacketId.UndoDeleteRole):
                 return DeleteCharacterAsync(CharacterRequest.Parse(packet.Body), false, cancellation);
 
+            case (State.Online, PacketId.EnterWorld):
+                return EnterWorldAsync(EnterWorldRequest.Parse(packet.Body), cancellation);
+
+            case (State.Online, PacketId.GameDataRequest) when !_inWorld:
+                // The character may still walk a little before the client knows that it left.
+                return Task.CompletedTask;
+
+            case (State.Online, PacketId.GameDataRequest):
+                return HandleGameDataAsync(GameDataRequest.Parse(packet.Body), cancellation);
+
             case (State.KeyExchange, PacketId.KeepAlive):
                 return Task.CompletedTask;
 
@@ -123,6 +140,8 @@ internal sealed class ClientSession(
                 return SendAsync(new KeepAlive(new PacketReader(packet.Body).ReadByte()), cancellation);
 
             case (State.Online, _):
+                if (_inWorld)
+                    return HandleInWorldAsync(packet, cancellation);
                 LogUnsupported(packet);
                 return Task.CompletedTask;
 
@@ -205,7 +224,7 @@ internal sealed class ClientSession(
     {
         PacketId reply = delete ? PacketId.DeleteRoleReply : PacketId.UndoDeleteRoleReply;
         Character? character = characters.List(_account!.Id).Find(c => c.Id == request.CharacterId);
-        if (character == null)
+        if (character == null || _inWorld)
         {
             logger.LogWarning("User {User} cannot delete or restore character {Id} now", _account.Name, request.CharacterId);
             return SendAsync(new CharacterResult(reply, -1, request.CharacterId), cancellation);
@@ -221,6 +240,12 @@ internal sealed class ClientSession(
 
     private Task SelectCharacterAsync(SelectRoleRequest request, CancellationToken cancellation)
     {
+        if (_inWorld)
+        {
+            logger.LogWarning("User {User} selected a character while in the world", _account!.Name);
+            return SendAsync(new SelectRoleReply(-1), cancellation);
+        }
+
         _character = characters.List(_account!.Id).Find(c => c.Id == request.CharacterId && c.DeletedAt == null);
         if (_character == null)
         {
@@ -236,7 +261,7 @@ internal sealed class ClientSession(
     private static CharacterInfo Describe(Character character)
     {
         return new CharacterInfo(character.Info).AsCreated(
-            character.Id, character.CreatedAt, character.DeletedAt);
+            character.Id, character.CreatedAt, PositionOf(character), character.DeletedAt);
     }
 
     private async Task SendAsync(ServerPacket packet, CancellationToken cancellation)

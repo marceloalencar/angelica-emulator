@@ -47,6 +47,12 @@ public sealed class CharacterStore : IDisposable
         return _connection.Table<Character>().Where(c => c.AccountId == accountId).OrderBy(c => c.Id).ToList();
     }
 
+    /// <summary>Any account's character, or null.</summary>
+    public Character? Find(int id) => _connection.Find<Character>(id);
+
+    /// <summary>Upper and lower case letters are the same.</summary>
+    public Character? Find(string name) => _connection.Table<Character>().FirstOrDefault(c => c.Name == name);
+
     public void Update(Character character) => _connection.Update(character);
 
     public void Dispose() => _connection.Dispose();

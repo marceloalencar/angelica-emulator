@@ -28,11 +28,31 @@ public ref struct PacketReader(ReadOnlySpan<byte> data)
 
     public byte ReadByte() => ReadBytes(1)[0];
 
+    public int ReadInt32LittleEndian() => BinaryPrimitives.ReadInt32LittleEndian(ReadBytes(4));
+    public ushort ReadUInt16LittleEndian() => BinaryPrimitives.ReadUInt16LittleEndian(ReadBytes(2));
+
+    public float ReadSingleLittleEndian() => BinaryPrimitives.ReadSingleLittleEndian(ReadBytes(4));
+
     public int ReadInt32() => BinaryPrimitives.ReadInt32BigEndian(ReadBytes(4));
 
     public uint ReadUInt32() => BinaryPrimitives.ReadUInt32BigEndian(ReadBytes(4));
 
     /// <summary>Bytes preceded by their length.</summary>
+    public Position ReadPosition() => new(ReadSingleLittleEndian(), ReadSingleLittleEndian(), ReadSingleLittleEndian());
+
+    /// <summary>A list of numbers after its size.</summary>
+    public int[] ReadInt32List()
+    {
+        uint count = ReadCompactUInt();
+        // Checked before allocating, since the count comes from the client.
+        if (count > Remaining / 4)
+            throw new InvalidDataException($"List of {count} numbers in {Remaining} bytes");
+        int[] list = new int[count];
+        for (int i = 0; i < list.Length; i++)
+            list[i] = ReadInt32();
+        return list;
+    }
+
     public ReadOnlySpan<byte> ReadOctets() => ReadBytes(ReadCompactUInt());
 
     public uint ReadCompactUInt()

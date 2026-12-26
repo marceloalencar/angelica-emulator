@@ -64,6 +64,18 @@ public sealed record SelectRoleRequest(int CharacterId)
     }
 }
 
+/// <summary>The client is ready to enter the world with the character it selected.</summary>
+public sealed record EnterWorldRequest(int CharacterId)
+{
+    public static EnterWorldRequest Parse(ReadOnlySpan<byte> body)
+    {
+        PacketReader reader = new(body);
+        int characterId = reader.ReadInt32();
+        reader.ReadBytes(20); // Unknown, always 0
+        return new EnterWorldRequest(characterId);
+    }
+}
+
 public sealed record CreateRoleRequest(uint UserId, CharacterInfo Character)
 {
     public static CreateRoleRequest Parse(ReadOnlySpan<byte> body)
@@ -72,5 +84,67 @@ public sealed record CreateRoleRequest(uint UserId, CharacterInfo Character)
         uint userId = reader.ReadUInt32();
         reader.ReadInt32(); // Session id?
         return new CreateRoleRequest(userId, new CharacterInfo(reader.ReadBytes((uint)reader.Remaining)));
+    }
+}
+
+/// <summary>What the player does in the world. The counterpart of <see cref="GameData"/>.</summary>
+/// <param name="Data">Its numbers are little endian.</param>
+public sealed record GameDataRequest(ushort Id, byte[] Data)
+{
+    /// <summary>Asks for everything about the player's own character.</summary>
+    public const ushort AllData = 0x27C;
+
+    /// <summary>The client handled everything up to <see cref="AllDataSent"/>.</summary>
+    public const ushort AllDataReceived = 0x319;
+
+    public const ushort Logout = 0x25A;
+    public const ushort Move = 0x25B;
+    public const ushort StopMoving = 0x25C;
+    public const ushort ServerTime = 0x2D1;
+
+    /// <summary>The client measures the time until the same number comes back.</summary>
+    public const ushort Ping = 0x2DB;
+
+    public static GameDataRequest Parse(ReadOnlySpan<byte> body)
+    {
+        PacketReader content = new(new PacketReader(body).ReadOctets());
+        ushort id = content.ReadUInt16LittleEndian();
+        return new GameDataRequest(id, content.ReadBytes((uint)content.Remaining).ToArray());
+    }
+}
+
+/// <summary>One step of the character. The client decides where it goes.</summary>
+/// <param name="Time">Duration in milliseconds.</param>
+/// <param name="RawSpeed">In 1/256 of a meter per second.</param>
+/// <param name="Mode">Walking, running, jumping and so on.</param>
+/// <param name="Stamp">Number of the step.</param>
+public sealed record MoveRequest(Position Position, Position Next, ushort Time, ushort RawSpeed, byte Mode, ushort Stamp)
+{
+    public static MoveRequest Parse(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        return new MoveRequest(
+            reader.ReadPosition(),
+            reader.ReadPosition(),
+            reader.ReadUInt16LittleEndian(),
+            reader.ReadUInt16LittleEndian(),
+            reader.ReadByte(),
+            reader.ReadUInt16LittleEndian());
+    }
+}
+
+/// <param name="Direction">Where it looks at. 256 is a full turn.</param>
+public sealed record StopMovingRequest(Position Position, ushort RawSpeed, byte Direction, byte Mode, ushort Stamp, ushort Time)
+{
+    public static StopMovingRequest Parse(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        return new StopMovingRequest(
+            reader.ReadPosition(),
+            reader.ReadUInt16LittleEndian(),
+            reader.ReadByte(),
+            reader.ReadByte(),
+            reader.ReadUInt16LittleEndian(),
+            reader.ReadUInt16LittleEndian());
     }
 }

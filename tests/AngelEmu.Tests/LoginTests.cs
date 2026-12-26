@@ -161,6 +161,27 @@ public sealed class LoginTests : IAsyncLifetime
         await client.SendAsync(client.Encrypt(Convert.FromHexString("46050000000300")));
         Assert.Equal("4705FFFFFFFF00", Convert.ToHexString(await client.ReceiveAsync()));
 
+        // The rejected selection left no character to enter the world with.
+        await client.SendAsync(client.Encrypt(EnterWorld(2)));
+        await client.SendAsync(client.Encrypt(Convert.FromHexString("46050000000200")));
+        Assert.Equal("47050000000000", Convert.ToHexString(await client.ReceiveAsync()));
+        await client.SendAsync(client.Encrypt(EnterWorld(2)));
+        Assert.Equal(new PlayerFactionInfo(2, "Second").ToBytes(), await client.ReceiveAsync());
+        Assert.Equal(
+            "00" + "79" +
+            "22" + "17" + "16" + "0E00" + "0080A044" + "9A995B43" + "00408D44" + "01000000" + "00000000" +
+            "22" + "2F" + "2E" + "2600" + "0100" + "0000" + "6400000000000000" + "6400000000000000" + "64000000" + "64000000" +
+                "00000000" + "00000000" + "00000000" + "00000000" +
+            "22" + "2D" + "2C" + "0800" + "00000000" + "00000000" + "02000000" + "0080A044" + "9A995B43" + "00408D44" +
+                "0000" + "0000" + "00" + "00" + "00000000" + "00000000" + "00000000",
+            Convert.ToHexString(await client.ReceiveAsync()));
+
+        // The sizes are the ones that the client accepts.
+        await client.SendAsync(client.Encrypt(Convert.FromHexString("2206057C02010100")));
+        (int Id, int Size)[] expected =
+            [(0x32, 460), (0x2B, 10), (0x2B, 10), (0x2B, 10), (0x52, 16), (0x5A, 12), (0x72, 12), (0x69, 20), (0x115, 0)];
+        Assert.Equal(expected, ParseGameData(await client.ReceiveAsync()));
+
         async Task<(int Slot, string Name)> ListNextAsync(int slot)
         {
             byte[] request = Convert.FromHexString("520C0000000100000000" + slot.ToString("X8"));
@@ -182,6 +203,100 @@ public sealed class LoginTests : IAsyncLifetime
         await client.SendAsync(client.Encrypt([0x7E, 0x00]));
         await client.SendAsync(client.Encrypt(RoleListRequest));
         Assert.Equal(RoleListReply.End(1).ToBytes(), await client.ReceiveAsync());
+    }
+
+    [Fact]
+    public async Task MovesAndLeavesTheWorld()
+    {
+        using TestClient first = await EnterWorldAsync("test", "First", 1);
+
+        // Recorded from the 1.8.7 client, except for the length.
+        await first.SendAsync(first.Encrypt(GameMessage("5B02" + "7580AB44FB4E9843FB4F5444" + "7580AB44FB4E9843FB4F5444" + "00026807280200")));
+        await first.SendAsync(first.Encrypt(GameMessage("5C02" + "ED76AB4418B296435CEB5344" + "6408B92805009001")));
+        await first.SendAsync(first.Encrypt(GameMessage("5A02" + "01000000")));
+        Assert.Equal([(0xA5, 4)], ParseGameData(await first.ReceiveAsync()));
+        Assert.Equal(new PlayerLogout(1, 1).ToBytes(), await first.ReceiveAsync());
+
+        Character character = _characters.Find("FIRST")!;
+        Assert.Equal(1371.7164f, character.X!.Value, 0.001f);
+        Assert.Equal(301.3914f, character.Height!.Value, 0.001f);
+        Assert.Equal(847.6775f, character.Z!.Value, 0.001f);
+        Assert.Equal((byte)0xB9, character.Direction);
+
+        // The client may still walk after that. It may enter again without another login.
+        await first.SendAsync(first.Encrypt(GameMessage("5C02" + "ED76AB4418B296435CEB5344" + "6408B92805009001")));
+        await first.SendAsync(first.Encrypt(Convert.FromHexString("46050000000100")));
+        AssertStartsWith("47", await first.ReceiveAsync());
+    }
+
+    [Fact]
+    public async Task ThePositionIsStoredWhenTheConnectionIsLost()
+    {
+        using (TestClient client = await EnterWorldAsync("test", "First", 1))
+        {
+            await client.SendAsync(client.Encrypt(GameMessage("5C02" + "ED76AB4418B296435CEB5344" + "6408B92805009001")));
+            await client.SendAsync(client.Encrypt([0x5A, 0x01, 0x5A]));
+            Assert.Equal([0x5A, 0x01, 0x5A], await client.ReceiveAsync());
+        }
+
+        for (int i = 0; i < 100 && _characters.Find(1)!.X == null; i++)
+            await Task.Delay(50);
+        Assert.NotNull(_characters.Find(1)!.X);
+    }
+
+    [Fact]
+    public async Task AnswersWhatTheClientAsksForInTheWorld()
+    {
+        using TestClient client = await EnterWorldAsync("test", "First", 1);
+        const string id = "0000000100000000"; // Character and session
+
+        // The replies have the layout of the recorded ones, without the contents.
+        (string Request, string Reply)[] packets =
+        [
+            ("66" + "0B" + id + "02" + "ABCD", "67" + "0C" + "00000000" + id),
+            ("68" + "08" + id, "69" + "0F" + "00000000" + id + "02" + "ABCD"),
+            ("8080" + "0A" + id + "01" + "EF", "8081" + "0C" + "00000000" + id),
+            ("8082" + "08" + id, "8083" + "0E" + "00000000" + id + "01" + "EF"),
+            ("64" + "0A" + id + "01" + "77", "65" + "10" + "00000000" + "00000001" + "00000000" + "00000000"),
+            ("74" + "0D" + id + "01" + "00000001", "75" + "12" + "00000000" + id + "00000001" + "01" + "77"),
+            ("6B" + "12" + id + "01" + "00000001" + "03" + "00000007",
+                "6C" + "23" + "00000000" + id + "01" + "00000001" + "08" + "0A46006900720073007400" + "00" + "03" + "00000007"),
+            ("76" + "10" + "0A66006900720073007400" + "00000000" + "02",
+                "77" + "18" + "00000000" + "00000000" + "0A66006900720073007400" + "00000001" + "02"),
+            ("80CE" + "08" + id, "80CF" + "0B" + "00000001" + "000000" + "00000000"),
+            ("80D9" + "08" + id, "80DA" + "0A" + "0000" + id),
+            ("906A" + "08" + id, "906B" + "0D" + "00000000" + id + "00"),
+            ("8352" + "08" + id, "8353" + "1D" + new string('0', 58)),
+            ("9152" + "08" + id, "9153" + "09" + "FFFFFFFF" + "00" + "00000000"),
+            ("95F5" + "04" + "00000001", "95F6" + "0A" + "00000000" + "00000001" + "0000"),
+            ("9845" + "04" + "00000001", "9846" + "12" + id + "0000" + "0000000000000000"),
+        ];
+        // Until the client stores something else, the appearance that came with the character.
+        await client.SendAsync(client.Encrypt(Convert.FromHexString("74" + "0D" + id + "01" + "00000001")));
+        Assert.Equal("75" + "14" + "00000000" + id + "00000001" + "03" + "010203", Convert.ToHexString(await client.ReceiveAsync()));
+
+        foreach ((string request, string reply) in packets)
+        {
+            await client.SendAsync(client.Encrypt(Convert.FromHexString(request)));
+            Assert.Equal(reply, Convert.ToHexString(await client.ReceiveAsync()));
+        }
+
+        await client.SendAsync(client.Encrypt(GameMessage("DB02" + "5710382C")));
+        Assert.Equal("00" + "09" + "22" + "07" + "06" + "2301" + "5710382C", Convert.ToHexString(await client.ReceiveAsync()));
+        await client.SendAsync(client.Encrypt(GameMessage("1903")));
+        Assert.Equal([(0x282, 0)], ParseGameData(await client.ReceiveAsync()));
+        await client.SendAsync(client.Encrypt(GameMessage("D102")));
+        Assert.Equal([(0x72, 12)], ParseGameData(await client.ReceiveAsync()));
+    }
+
+    [Fact]
+    public void OwnPropertiesHaveTheCurrentHealth()
+    {
+        byte[] packet = new GameDataPacket(new OwnPropertiesData(100, 50)).ToBytes();
+        ReadOnlySpan<byte> data = packet.AsSpan(packet.Length - 460);
+        Assert.Equal(100, BitConverter.ToInt64(data[400..])); // Where the client reads it from
+        Assert.Equal(100, BitConverter.ToInt64(data[408..]));
+        Assert.Equal(50, BitConverter.ToInt32(data[416..]));
     }
 
     [Fact]
@@ -214,6 +329,32 @@ public sealed class LoginTests : IAsyncLifetime
         AssertStartsWith("570CFFFFFFFF", await client.ReceiveAsync());
     }
 
+    /// <summary>Logs in, creates the character and enters the world.</summary>
+    private async Task<TestClient> EnterWorldAsync(string user, string character, int id)
+    {
+        TestClient client = await ConnectAsync();
+        await client.SendAsync(await client.LoginAsync(user, "secret"));
+        await client.ReceiveAsync();
+        await client.SendAsync(client.Encrypt(CreateRole(character)));
+        await client.ReceiveAsync();
+        await client.SendAsync(client.Encrypt(Convert.FromHexString("4605" + id.ToString("X8") + "00")));
+        await client.ReceiveAsync();
+        await client.SendAsync(client.Encrypt(EnterWorld(id)));
+        await client.ReceiveAsync(); // Faction
+        await client.ReceiveAsync(); // Position and status
+        return client;
+    }
+
+    private static byte[] GameMessage(string content)
+    {
+        PacketWriter body = new();
+        body.WriteOctets(Convert.FromHexString(content));
+        PacketWriter packet = new();
+        packet.WriteCompactUInt((uint)PacketId.GameDataRequest);
+        packet.WriteOctets(body.Written);
+        return packet.Written.ToArray();
+    }
+
     private static (int Slot, string Name) ParseRoleList(byte[] body)
     {
         PacketReader reader = new(body);
@@ -223,6 +364,28 @@ public sealed class LoginTests : IAsyncLifetime
         if (reader.ReadCompactUInt() == 0)
             return (slot, "");
         return (slot, new CharacterInfo(reader.ReadBytes((uint)reader.Remaining)).Name);
+    }
+
+    private static List<(int Id, int Size)> ParseGameData(byte[] data)
+    {
+        PacketFramer framer = new();
+        framer.Append(data);
+        Assert.True(framer.TryRead(out RawPacket packet));
+        Assert.Equal(PacketId.GameData, packet.Id);
+        List<(int, int)> items = [];
+        PacketReader reader = new(packet.Body);
+        while (reader.Remaining > 0)
+        {
+            Assert.Equal(0x22, reader.ReadByte());
+            GameDataRequest item = GameDataRequest.Parse(reader.ReadOctets());
+            items.Add((item.Id, item.Data.Length));
+        }
+        return items;
+    }
+
+    private static byte[] EnterWorld(int characterId)
+    {
+        return Convert.FromHexString("4818" + characterId.ToString("X8") + new string('0', 40));
     }
 
     // The layout sent by the 1.8.7 client, with less data.

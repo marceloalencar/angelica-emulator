@@ -6,7 +6,7 @@ runs on Windows, Linux and Docker.
 ## Status
 
 The game is **not playable yet**. The server handles the login and the
-characters, and stops when entering the world.
+characters, and starts entering the world.
 
 | Feature | Status |
 |---|---|
@@ -14,10 +14,16 @@ characters, and stops when entering the world.
 | Encryption (RC4) and compression (MPPC) | Works |
 | Accounts | Works |
 | Characters: create, list, select, delete and restore | Works |
-| World, movement, other players, chat, NPCs, combat, items, quests | Not started |
+| Entering the world | Works |
+| Movement of the own character | Works |
+| Returning to the stored position | Works |
+| Interface settings | Works |
+| Other players, chat, NPCs, combat, items, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
-and selects characters.
+and selects characters, and enters an empty world. The character has no items,
+skills or quests there yet. "Not confirmed" means that it follows the client's
+code or a recorded session, but was not tried with the real client.
 
 ## Running
 

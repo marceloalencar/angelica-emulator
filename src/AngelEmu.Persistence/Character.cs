@@ -33,8 +33,19 @@ public sealed class Character
     [NotNull]
     public byte[] Info { get; set; } = [];
 
-    // Added later, so it is empty in older databases.
+    // The columns below were added later, so they are empty in older databases.
 
     /// <summary>When the player asked to delete it. They may still change their mind.</summary>
     public DateTime? DeletedAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
+
+    /// <summary>Where it left the world, or null when it never entered.</summary>
+    public float? X { get; set; }
+    public float? Height { get; set; }
+    public float? Z { get; set; }
+    public byte? Direction { get; set; }
+
+    // Kept for the client, which is the one that understands them.
+    public byte[]? UIConfig { get; set; }
+    public byte[]? HelpStates { get; set; }
+    public byte[]? CustomData { get; set; }
 }

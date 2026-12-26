@@ -36,12 +36,12 @@ public sealed class CharacterInfo
         PacketReader reader = new(data);
         reader.ReadInt32();     // Id
         Gender = reader.ReadByte();
-        reader.ReadByte();      // Race
+        Race = reader.ReadByte();
         Class = reader.ReadByte();
         reader.ReadInt32();     // Level
         reader.ReadInt32();     // Second level
         Name = Encoding.Unicode.GetString(reader.ReadOctets());
-        reader.ReadOctets();    // Appearance
+        Appearance = reader.ReadOctets().ToArray();
         for (uint items = reader.ReadCompactUInt(); items > 0; items--)
         {
             reader.ReadBytes(16);   // Id, position, count and maximum count
@@ -54,13 +54,17 @@ public sealed class CharacterInfo
 
     public string Name { get; }
     public byte Gender { get; }
+    public byte Race { get; }
     public byte Class { get; }
+
+    /// <summary>Face, hair and body, in the client's own format.</summary>
+    public byte[] Appearance { get; }
 
     public ReadOnlySpan<byte> Data => _data;
 
     /// <summary>A copy with the fields that the server decides for a new character.</summary>
     /// <param name="deletedAt">When the player asked to delete it, if they did.</param>
-    public CharacterInfo AsCreated(int id, DateTimeOffset createdAt, DateTimeOffset? deletedAt = null)
+    public CharacterInfo AsCreated(int id, DateTimeOffset createdAt, Position position, DateTimeOffset? deletedAt = null)
     {
         CharacterInfo result = new(_data);
         Span<byte> data = result._data;
@@ -74,7 +78,9 @@ public sealed class CharacterInfo
         BinaryPrimitives.WriteInt32BigEndian(status[1..], (int)(deletedAt?.ToUnixTimeSeconds() ?? 0));
         BinaryPrimitives.WriteInt32BigEndian(status[5..], (int)createdAt.ToUnixTimeSeconds());
         BinaryPrimitives.WriteInt32BigEndian(status[9..], 0);   // Last login
-        status[13..25].Clear();                                 // Position
+        BinaryPrimitives.WriteSingleBigEndian(status[13..], position.X);
+        BinaryPrimitives.WriteSingleBigEndian(status[17..], position.Height);
+        BinaryPrimitives.WriteSingleBigEndian(status[21..], position.Z);
         BinaryPrimitives.WriteInt32BigEndian(status[25..], 1);  // Map
         return result;
     }
