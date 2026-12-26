@@ -179,12 +179,14 @@ public sealed record NpcServices(
 
 /// <summary>The numbers of the game, which come from the client's data.</summary>
 /// <param name="towns">Where the characters appear after dying.</param>
+/// <param name="skills">Finds a skill by its number.</param>
 public sealed class GameCatalog(
     CharacterRules rules,
     IReadOnlyDictionary<int, ItemInfo> items,
     IReadOnlyDictionary<int, MonsterInfo> monsters,
     IReadOnlyDictionary<int, NpcServices> services,
-    IReadOnlyList<Position> towns)
+    IReadOnlyList<Position> towns,
+    Func<int, SkillInfo?>? skills = null)
 {
     /// <summary>For when the client's data is not available.</summary>
     public static GameCatalog Empty { get; } = Create(CharacterRules.Default);
@@ -201,6 +203,8 @@ public sealed class GameCatalog(
     public MonsterInfo? FindMonster(int template) => monsters.GetValueOrDefault(template);
 
     public NpcServices? FindServices(int template) => services.GetValueOrDefault(template);
+
+    public SkillInfo? FindSkill(int id) => skills?.Invoke(id);
 
     /// <returns>Null when no town is known.</returns>
     public Position? FindTown(Position from) => towns.Count == 0 ? null : towns.MinBy(from.DistanceTo);

@@ -65,15 +65,7 @@ internal sealed partial class ClientSession
                     _lastAttack = Environment.TickCount64;
                     if (strike.Kill is World.Kill kill)
                     {
-                        // Counts even if the player leaves before the monster falls.
-                        int levels = catalog.Rules.AddExperience(character, kill.Experience);
-                        character.Spirit += kill.Spirit;
-                        characters.Update(character);
-                        await kill.Death;
-                        PostInWorld(character, new GameDataPacket(new ExperienceGainedData(kill.Experience, kill.Spirit)));
-                        AddMoney(character, kill.Money);
-                        if (levels > 0 && _inWorld && _character == character)
-                            ShowLevelUp(character);
+                        await ReceiveAsync(character, kill);
                         reason = AttackStoppedData.TargetDied;
                         break;
                     }
@@ -90,6 +82,20 @@ internal sealed partial class ClientSession
         }
         if (_fighter is Fighter fighter)
             PostInWorld(character, new GameDataPacket(new AttackStoppedData(reason), StatusOf(character, fighter)));
+    }
+
+    /// <summary>What a kill gives. Completes after the monster fell.</summary>
+    private async Task ReceiveAsync(Character character, World.Kill kill)
+    {
+        // Counts even if the player leaves before the monster falls.
+        int levels = catalog.Rules.AddExperience(character, kill.Experience);
+        character.Spirit += kill.Spirit;
+        characters.Update(character);
+        await kill.Death;
+        PostInWorld(character, new GameDataPacket(new ExperienceGainedData(kill.Experience, kill.Spirit)));
+        AddMoney(character, kill.Money);
+        if (levels > 0 && _inWorld && _character == character)
+            ShowLevelUp(character);
     }
 
     private void ShowLevelUp(Character character)

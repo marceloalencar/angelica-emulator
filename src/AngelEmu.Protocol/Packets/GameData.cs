@@ -181,16 +181,6 @@ public sealed record MoneyData(int Amount) : GameData(0x52)
     }
 }
 
-/// <summary>The skills the character learned: none.</summary>
-public sealed record NoSkillsData() : GameData(0x5A)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteInt32LittleEndian(0);       // Number of skills
-        writer.WriteInt64LittleEndian(0);       // Unknown
-    }
-}
-
 /// <summary>The quests of the character: none. The client fills empty lists with zeros.</summary>
 public sealed record NoQuestsData() : GameData(0x69)
 {

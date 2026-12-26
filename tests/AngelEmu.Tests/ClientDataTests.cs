@@ -207,12 +207,26 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
         Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
 
-        GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 13641 });
+        GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 13641, 44674 });
         Assert.Equal(36, catalog.FindServices(2161)!.Shop[0]);
         Assert.NotNull(catalog.FindItem(36));
         Destination destination = catalog.FindServices(2171)!.Destinations[3]; // Vila dos Eremitas
         Assert.Equal((2103, 200, 1, 974f), (destination.Id, destination.Price, destination.Level, MathF.Round(destination.Position.X)));
         Assert.Null(catalog.FindServices(13641));
+        Assert.Superset(new HashSet<int> { 1, 2, 54 }, catalog.FindServices(44674)!.Skills.ToHashSet());
+
+        if (ClientSkills.Load(client) is ClientSkills skills)
+        {
+            SkillInfo tiger = skills.Find(54)!;
+            Assert.Equal((0, SkillType.Attack, 10), (tiger.Class, tiger.Type, tiger.Levels.Count));
+            Assert.Equal(new SkillLevel(9, 1000, 0, 12, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1)), tiger.Levels[0]);
+            Assert.Equal((54, 64000, 75), (tiger.Levels[9].RequiredLevel, tiger.Levels[9].Spirit, tiger.Levels[9].Mana));
+            Assert.Equal((4, SkillType.Passive), (skills.Find(82)!.Class, skills.Find(6)!.Type));
+            Assert.Null(skills.Find(65000));
+            SkillInfo first = skills.Find(1)!;
+            Assert.Equal((0, SkillType.Attack), (first.Class, first.Type));
+            Assert.InRange(first.Levels[0].RequiredLevel, 0, 6);
+        }
 
         // A recorded character of the first class: 62 of vitality and 3 of magic.
         CharacterRules rules = elements.ReadRules();

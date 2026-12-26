@@ -136,9 +136,11 @@ public sealed record ItemSoldData(ushort Slot, int Template, int Count, int Amou
 }
 
 /// <summary>The client shows how long until something can be used again.</summary>
-/// <param name="Number">Of a kind of item.</param>
+/// <param name="Number">Of a kind of item, or <see cref="FirstSkill"/> plus the skill.</param>
 public sealed record CooldownData(int Number, TimeSpan Duration) : GameData(0xC6)
 {
+    public const int FirstSkill = 1024;
+
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Number);

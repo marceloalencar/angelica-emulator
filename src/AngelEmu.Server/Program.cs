@@ -83,7 +83,17 @@ else
     try
     {
         ClientElements elements = ClientElements.Load(options.ClientPath);
-        catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet());
+        ClientSkills? skills = null;
+        try
+        {
+            skills = ClientSkills.Load(options.ClientPath);
+        }
+        catch (InvalidDataException e)
+        {
+            Console.Error.WriteLine($"Skills: {e.Message}");
+        }
+        Console.WriteLine(skills == null ? "Skills: not available" : "Skills: from the client");
+        catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet(), skills == null ? null : skills.Find);
         npcs = NpcFile.Complete(npcs, catalog);
         Console.WriteLine("Classes, items and monsters: from the client");
     }

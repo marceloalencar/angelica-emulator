@@ -109,6 +109,14 @@ internal sealed partial class ClientSession
                 Unlock(use.Bag, (ushort)use.Slot);
                 break;
 
+            case GameDataRequest.LearnSkill:
+                Learn(null, reader.ReadInt32LittleEndian());
+                break;
+
+            case GameDataRequest.CastSkill:
+                Cast(CastSkillRequest.Parse(request.Data));
+                break;
+
             case GameDataRequest.NpcService:
                 Serve(NpcServiceRequest.Parse(request.Data));
                 break;
@@ -258,6 +266,10 @@ internal sealed partial class ClientSession
                 if (destination == null || character.Level < destination.Level || !TryPay(destination.Price))
                     break;
                 Teleport(destination.Position);
+                break;
+
+            case NpcServiceRequest.LearnSkill:
+                Learn(services, request.ParseNumber());
                 break;
 
             default:

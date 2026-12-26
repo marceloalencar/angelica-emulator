@@ -29,6 +29,7 @@ internal sealed partial class World
     // The client only attacks from its own range. This leaves room for delays and big monsters.
     private const float AttackDistance = 10;
     private const float TalkDistance = 15;
+    private const float SkillDistance = 40;
 
     // The recorded lists have up to 29.
     private const int MaxNpcsPerMessage = 29;
@@ -127,24 +128,66 @@ internal sealed partial class World
                 return null;
 
             Fighter fighter = attacker.Fighter;
-            fighter.LastFight = Environment.TickCount64;
-            if (npc.Info is { MaxDamage: > 0 })
-                npc.TargetId ??= characterId;
-            int damage = Reduce(
-                Random.Shared.Next(fighter.Stats.Damage, Math.Max(fighter.Stats.Damage, fighter.Stats.MaxDamage) + 1),
-                npc.Info?.Defense ?? 0, fighter.Level);
-            byte speed = fighter.Stats.AttackInterval;
-            npc.Health = Math.Max(0, npc.Health - damage);
-            session.Post(new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, damage, speed)));
-            foreach (Presence player in _characters.Values)
-            {
-                if (player.TargetId == npc.Id)
-                    player.Session.Post(new GameDataPacket(npc.DescribeStatus()));
-            }
-            if (npc.Health > 0)
-                return new Strike(null);
-            return new Strike(new Kill(npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, characterId)));
+            int damage = Roll(fighter.Stats.Damage, fighter.Stats.MaxDamage);
+            return HitNpc(attacker, npc, damage, dealt =>
+                new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, dealt, fighter.Stats.AttackInterval)));
         }
+    }
+
+    public bool CanCast(int characterId, ClientSession session, int targetId)
+    {
+        lock (_lock)
+        {
+            return FindSkillTarget(Find(characterId, session), targetId) != null;
+        }
+    }
+
+    /// <summary>Hits with a skill, whose animation already ended.</summary>
+    /// <param name="power">Multiplies the character's damage, the physical or the magic one, whichever is higher.</param>
+    /// <returns>Null when it can't be done anymore.</returns>
+    public Strike? CastAt(int characterId, ClientSession session, int targetId, int skillId, int mana, float power)
+    {
+        lock (_lock)
+        {
+            Presence? caster = Find(characterId, session);
+            if (caster == null || FindSkillTarget(caster, targetId) is not Npc npc || caster.Fighter.Mana < mana)
+                return null;
+            CharacterStats stats = caster.Fighter.Stats;
+            caster.Fighter.Mana -= mana;
+            int damage = (int)(power * (stats.MaxMagicDamage > stats.MaxDamage
+                ? Roll(stats.MagicDamage, stats.MaxMagicDamage) : Roll(stats.Damage, stats.MaxDamage)));
+            return HitNpc(caster, npc, damage, dealt => new GameDataPacket(new SkillResultData(npc.Id, skillId, dealt, stats.AttackInterval)));
+        }
+    }
+
+    private static int Roll(int minimum, int maximum) => Random.Shared.Next(minimum, Math.Max(minimum, maximum) + 1);
+
+    /// <param name="describe">Tells the player about the hit, from what remained of the damage.</param>
+    private Strike HitNpc(Presence attacker, Npc npc, int damage, Func<int, GameDataPacket> describe)
+    {
+        attacker.Fighter.LastFight = Environment.TickCount64;
+        if (npc.Info is { MaxDamage: > 0 })
+            npc.TargetId ??= attacker.Id;
+        damage = Reduce(damage, npc.Info?.Defense ?? 0, attacker.Fighter.Level);
+        npc.Health = Math.Max(0, npc.Health - damage);
+        attacker.Session.Post(describe(damage));
+        foreach (Presence player in _characters.Values)
+        {
+            if (player.TargetId == npc.Id)
+                player.Session.Post(new GameDataPacket(npc.DescribeStatus()));
+        }
+        if (npc.Health > 0)
+            return new Strike(null);
+        return new Strike(new Kill(
+            npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, attacker.Id)));
+    }
+
+    // The client only casts from the skill's own range, which the server does not know.
+    private static Npc? FindSkillTarget(Presence? player, int targetId)
+    {
+        return player is { Fighter.IsDead: false }
+            && player.VisibleNpcs.FirstOrDefault(n => n.Id == targetId) is Npc { MaxHealth: > 0, Health: > 0 } npc
+            && player.Position.DistanceTo(npc.Position) <= SkillDistance ? npc : null;
     }
 
     private static Npc? FindAttackTarget(Presence? player)

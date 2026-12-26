@@ -158,6 +158,12 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     public const ushort NpcService = 0x27E;
     public const ushort UseItem = 0x273;
 
+    /// <summary>From the skills window, without an NPC.</summary>
+    public const ushort LearnSkill = 0x31A;
+
+    /// <summary>See <see cref="CastSkillRequest"/>.</summary>
+    public const ushort CastSkill = 0x272;
+
     /// <summary>The client measures the time until the same number comes back.</summary>
     public const ushort Ping = 0x2DB;
 

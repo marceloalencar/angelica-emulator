@@ -85,12 +85,12 @@ public sealed class ClientElements
     /// <summary>Everything that the server uses, for the NPCs that it has.</summary>
     /// <param name="clientPath">Also has the places where the NPCs teleport to.</param>
     /// <param name="templates">The NPCs and monsters to look for. The ones that don't exist are left out.</param>
-    public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates)
+    public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates, Func<int, SkillInfo?>? skills = null)
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
             ReadRules(), ReadItems(), ReadMonsters(templates), ReadServices(templates, places),
-            [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)]);
+            [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)], skills);
     }
 
     public Dictionary<int, MonsterInfo> ReadMonsters(IReadOnlySet<int> ids)
@@ -209,7 +209,7 @@ public sealed class ClientElements
             shops.TryGetValue(ReadInt32(r, 740), out byte[]? shop) ? ReadShop(shop) : [],
             teleports.TryGetValue(ReadInt32(r, 780), out byte[]? teleport) ? ReadDestinations(teleport, places) : [],
             teachers.TryGetValue(ReadInt32(r, 772), out byte[]? teacher)
-                ? Enumerable.Range(0, (teacher.Length - 72) / 4).Select(i => ReadInt32(teacher, 72 + 4 * i)).Where(id => id > 0).ToHashSet() : [],
+                ? Enumerable.Range(0, (teacher.Length - 68) / 4).Select(i => ReadInt32(teacher, 68 + 4 * i)).Where(id => id > 0).ToHashSet() : [],
             ReadInt32(r, 776) != 0));
 
         Dictionary<int, byte[]> Find(TableType type, int field)

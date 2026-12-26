@@ -58,6 +58,7 @@ internal sealed partial class ClientSession
         _inWorld = true;
         Position position = PositionOf(_character);
         _inventory = new Inventory(_character, catalog);
+        _skills = ReadSkills(_character);
         _fighter = new Fighter(
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
@@ -191,14 +192,14 @@ internal sealed partial class ClientSession
         switch (request.Id)
         {
             case GameDataRequest.AllData:
-                // TODO: skills and quests.
+                // TODO: quests.
                 await SendAsync(new GameDataPacket(
                     new OwnPropertiesData(_fighter!.Stats, _fighter.Health),
                     _inventory!.Describe(Bag.Inventory),
                     _inventory.Describe(Bag.Equipment),
                     _inventory.Describe(Bag.Quest),
                     new MoneyData(_character!.Money),
-                    new NoSkillsData(),
+                    new SkillsData(_skills),
                     new ServerTimeData(DateTimeOffset.Now),
                     new NoQuestsData(),
                     new AllDataSent()), cancellation);

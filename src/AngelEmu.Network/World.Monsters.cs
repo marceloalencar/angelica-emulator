@@ -115,7 +115,7 @@ internal sealed partial class World
     private static void Hit(Npc npc, MonsterInfo info, Presence target, long now)
     {
         Fighter fighter = target.Fighter;
-        int damage = Reduce(Random.Shared.Next(info.Damage, Math.Max(info.Damage, info.MaxDamage) + 1), fighter.Stats.Defense, info.Level);
+        int damage = Reduce(Roll(info.Damage, info.MaxDamage), fighter.Stats.Defense, info.Level);
         fighter.Health = Math.Max(0, fighter.Health - damage);
         fighter.LastFight = now;
         target.Session.Post(new GameDataPacket(new OwnDamageData(npc.Id, damage, (byte)Math.Clamp(info.AttackInterval * 20, 1, 255))));

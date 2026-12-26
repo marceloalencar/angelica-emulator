@@ -26,8 +26,9 @@ characters, and starts entering the world.
 | Levels, attribute points, and health and mana by class | Not confirmed |
 | Loot, bag, equipment, potions | Not confirmed |
 | Monsters fighting back, dying, reviving in a town | Not confirmed |
-| NPCs: buying, selling, healing, teleporting | Not confirmed |
-| Skills, other items, refining, quests | Not started |
+| NPCs: buying, selling, healing, teleporting, teaching skills | Not confirmed |
+| Attack skills | Not confirmed, and their damage is an approximation |
+| Other skills, other items, refining, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
 and selects characters, and enters the world. A new character starts
@@ -92,7 +93,9 @@ which must match the data files of the client that connects, and the numbers of
 the classes, levels, items, monsters and shops. Without it, every class has the
 same health, nobody levels up, and there are no items.
 
-In `angelemu.json`, write Windows paths with `/` or
+The numbers of the skills are only in the client's `elementskill_64.dll`, so the
+server loads that library to ask for them. This needs 64-bit Windows, and without
+it there are no skills. In `angelemu.json`, write Windows paths with `/` or
 `\\`.
 
 ### NPCs and monsters
