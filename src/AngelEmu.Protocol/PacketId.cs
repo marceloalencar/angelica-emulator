@@ -63,8 +63,12 @@ public enum PacketId : uint
     GetFriendsReply = 0xCF,
     GetSavedMessages = 0xD9,
     GetSavedMessagesReply = 0xDA,
+    GetEnemyList = 0xF0,
     BattleGetMap = 0x352,
     BattleGetMapReply = 0x353,
+    GetProfile = 0x3B7,
+    GetProfileReply = 0x3B8,
+    CheckNewMail = 0x1068,
     GetMailList = 0x106A,
     GetMailListReply = 0x106B,
     FactionBattleGetMap = 0x1152,
@@ -72,6 +76,9 @@ public enum PacketId : uint
     PlayerFactionInfo = 0x12D1,
     ArenaQuery = 0x15F5,
     ArenaQueryReply = 0x15F6,
+    FactionSignalRequest = 0x170A,
+    SpouseQuery = 0x17DC,
+    PeakClientRequest = 0x1832,
     CrossMatchCount = 0x1845,
     CrossMatchCountReply = 0x1846
 }

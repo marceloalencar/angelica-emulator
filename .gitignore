@@ -260,6 +260,7 @@ paket-files/
 __pycache__/
 *.pyc
 
-# Server settings and database, created in the working directory
+# Server settings, NPCs and database, created in the working directory
 angelemu.json
+npcs.json
 AngelEmu.db*

@@ -21,10 +21,12 @@ characters, and starts entering the world.
 | Chat: world and private | Not confirmed |
 | Interface settings | Works |
 | Other players: appearing, walking, sitting, emotes, leaving | Not confirmed |
-| NPCs, combat, items, quests | Not started |
+| NPCs and monsters: appearing, selecting, greeting | Not confirmed |
+| Attacking monsters, experience and spirit | Not confirmed |
+| Levels, monsters fighting back, skills, items, NPC services, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
-and selects characters, and enters an empty world. The character has no items,
+and selects characters, and enters the world. The character has no items,
 skills or quests there yet. "Not confirmed" means that it follows the client's
 code or a recorded session, but was not tried with the real client.
 
@@ -73,16 +75,40 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 |---|---|---|
 | `Port` | `29000` | Port the game client connects to |
 | `DatabasePath` | `AngelEmu.db` | SQLite database |
+| `NpcsPath` | `npcs.json` | Where the NPCs and monsters are, see below |
 | `LogPackets` | `false` | Logs every packet received, for debugging |
-| `ClientPath` | empty | Game client folder, used to compute the client signature |
+| `ClientPath` | empty | Game client folder, see below |
 | `ClientSignature` | a sample value | Signature in hex, used when `ClientPath` is empty |
 | `IsPvP` | `false` | Shown to the client only |
 | `MoneyBonus`, `DropBonus`, `SpiritBonus` | `true` | Shown to the client only |
 | `ExpMultiplier` | `1.5` | Shown to the client only, from 0 to 25.5 |
 
-The signature must match the data files of the client that connects, so setting
-`ClientPath` is recommended. In `angelemu.json`, write Windows paths with `/` or
+Setting `ClientPath` is recommended. The server reads from there the signature,
+which must match the data files of the client that connects, and the health
+and experience of the monsters.
+
+In `angelemu.json`, write Windows paths with `/` or
 `\\`.
+
+### NPCs and monsters
+
+The client does not say where they are, so the world is empty until you write
+`npcs.json`, in the folder where the server runs:
+
+```json
+[
+  { "Template": 13641, "X": 1292, "Height": 219.6, "Z": 1130 },
+  { "Template": 13641, "X": 1276, "Height": 219.6, "Z": 1134, "Direction": 64, "Health": 50, "RespawnSeconds": 15 }
+]
+```
+
+| Field | Default | Description |
+|---|---|---|
+| `Template` | required | Number of the NPC or monster in the client |
+| `X`, `Height`, `Z` | `0` | Place. The client shows it as 400 + X / 10, 550 + Z / 10 and Height / 10 |
+| `Direction` | `0` | Where it looks at, from 0 to 255 |
+| `Health`, `Experience`, `Spirit` | from the client | Without `ClientPath`, a monster with no `Health` can't be attacked |
+| `RespawnSeconds` | `60` | Time to appear again after dying |
 
 ## Code
 

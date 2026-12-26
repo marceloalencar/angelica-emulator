@@ -65,8 +65,8 @@ internal sealed partial class ClientSession
         await SendAsync(new PlayerFactionInfo(_character.Id, _character.Name), cancellation);
         await SendAsync(new GameDataPacket(
             new OwnPlaceData(position),
-            new OwnStatusData(StartLevel, StartHealth, StartMana),
-            new OwnCharacterData(_character.Id, position, _character.Direction ?? 0)), cancellation);
+            StatusOf(_character),
+            new OwnCharacterData(_character.Id, position, _character.Direction ?? 0, _character.Experience, _character.Spirit)), cancellation);
 
         // After the client knows its own character.
         world.Enter(_character.Id, this, position, _character.Direction ?? 0);
@@ -86,6 +86,7 @@ internal sealed partial class ClientSession
         if (!_inWorld)
             return;
         _inWorld = false;
+        StopAttack();
         world.Leave(_character!.Id, this);
         characters.Update(_character);
         logger.LogInformation("Character {Name} left the world", _character.Name);
@@ -164,6 +165,17 @@ internal sealed partial class ClientSession
             case PacketId.CrossMatchCount:
                 return SendAsync(new NoCrossMatchesReply(character.Id), cancellation);
 
+            case PacketId.GetProfile:
+                return SendAsync(new NoProfileReply(), cancellation);
+
+            // The official server did not answer these in the recorded sessions.
+            case PacketId.CheckNewMail:
+            case PacketId.GetEnemyList:
+            case PacketId.FactionSignalRequest:
+            case PacketId.PeakClientRequest:
+            case PacketId.SpouseQuery:
+                return Task.CompletedTask;
+
             default:
                 LogUnsupported(packet);
                 return Task.CompletedTask;
@@ -195,6 +207,7 @@ internal sealed partial class ClientSession
 
             case GameDataRequest.Move:
                 MoveRequest move = MoveRequest.Parse(request.Data);
+                StopAttack();
                 MoveTo(move.Next);
                 world.Move(_character!.Id, this, move.Next, null, new CharacterMovedData(_character.Id, move));
                 break;
@@ -217,6 +230,32 @@ internal sealed partial class ClientSession
             case GameDataRequest.Emote:
                 ushort emote = new PacketReader(request.Data).ReadUInt16LittleEndian();
                 world.Show(_character!.Id, this, new EmoteData(_character.Id, emote));
+                break;
+
+            case GameDataRequest.SelectTarget:
+                world.Select(_character!.Id, this, new PacketReader(request.Data).ReadInt32LittleEndian(),
+                    DescribeStatus);
+                break;
+
+            case GameDataRequest.ClearTarget:
+                StopAttack();
+                world.ClearTarget(_character!.Id, this);
+                break;
+
+            case GameDataRequest.Attack:
+                StartAttack();
+                break;
+
+            case GameDataRequest.CancelAction:
+                StopAttack();
+                break;
+
+            case GameDataRequest.Greet:
+                world.Greet(_character!.Id, this, new PacketReader(request.Data).ReadInt32LittleEndian());
+                break;
+
+            case GameDataRequest.OwnProperties:
+                await SendAsync(new GameDataPacket(new OwnPropertiesData(StartHealth, StartMana)), cancellation);
                 break;
 
             case GameDataRequest.Equipment:

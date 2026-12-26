@@ -1,0 +1,167 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+namespace AngelEmu.Protocol.Packets;
+
+// NPCs, targets and combat. The layouts come from recorded sessions.
+
+/// <summary>An NPC or monster, as the client needs it to show it.</summary>
+/// <param name="Id">The highest bit is set, which tells it from a character.</param>
+/// <param name="Template">Number of the NPC in the client's data, with its name and model.</param>
+public readonly record struct NearbyNpc(int Id, int Template, Position Position, byte Direction)
+{
+    internal void WriteTo(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Id);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt32LittleEndian(Template);    // The one to show. Always the same when recorded
+        writer.WritePosition(Position);
+        writer.WriteUInt16LittleEndian(0);
+        writer.WriteByte(Direction);
+        writer.WriteInt32LittleEndian(0);           // State flags. Some add more fields
+        writer.WriteInt32LittleEndian(0);           // More state flags
+    }
+}
+
+public sealed record NpcsNearbyData(IReadOnlyList<NearbyNpc> Npcs) : GameData(0x09)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian((ushort)Npcs.Count);
+        foreach (NearbyNpc npc in Npcs)
+            npc.WriteTo(writer);
+    }
+}
+
+public sealed record NpcAppearedData(NearbyNpc Npc) : GameData(0x0B)
+{
+    protected override void WriteBody(PacketWriter writer) => Npc.WriteTo(writer);
+}
+
+/// <summary>The same as <see cref="CharacterDisappearedData"/>, for many characters or NPCs.</summary>
+public sealed record ManyDisappearedData(IReadOnlyList<int> Ids) : GameData(0x22)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Ids.Count);
+        foreach (int id in Ids)
+            writer.WriteInt32LittleEndian(id);
+    }
+}
+
+public sealed record TargetSelectedData(int TargetId) : GameData(0x34)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(TargetId);
+}
+
+public sealed record TargetClearedData() : GameData(0x27)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+    }
+}
+
+/// <summary>For the player who selected the NPC.</summary>
+public sealed record NpcStatusData(int NpcId, long Health, long MaxHealth) : GameData(0x21)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(NpcId);
+        writer.WriteInt64LittleEndian(Health);
+        writer.WriteInt64LittleEndian(MaxHealth);
+        writer.WriteInt32LittleEndian(-1);          // Its own target: none
+    }
+}
+
+/// <summary>For the player who selected the character.</summary>
+/// <param name="TargetId">Who the character selected.</param>
+public sealed record CharacterStatusData(int CharacterId, ushort Level, long Health, int Mana, int TargetId) : GameData(0x20)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteUInt16LittleEndian(Level);
+        writer.WriteByte(0);                        // In combat
+        writer.WriteByte(0);                        // Second level
+        writer.WriteInt64LittleEndian(Health);
+        writer.WriteInt64LittleEndian(Health);      // Maximum
+        writer.WriteInt32LittleEndian(Mana);
+        writer.WriteInt32LittleEndian(Mana);        // Maximum
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt32LittleEndian(0);           // Unknown
+    }
+}
+
+/// <summary>The NPC accepts to talk. The client opens the window by itself.</summary>
+public sealed record NpcGreetingData(int NpcId) : GameData(0x46)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(NpcId);
+}
+
+/// <param name="Interval">Between attacks, in 1/20 s.</param>
+public sealed record AttackStartedData(int TargetId, byte Interval) : GameData(0x54)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteUInt16LittleEndian(0);          // Arrows left?
+        writer.WriteByte(Interval);
+    }
+}
+
+/// <summary>Comes before each <see cref="AttackResultData"/>.</summary>
+public sealed record AttackMadeData() : GameData(0x53)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(0);
+}
+
+/// <param name="Speed">Of the attack's animation, in 1/20 s.</param>
+public sealed record AttackResultData(int TargetId, long Damage, byte Speed) : GameData(0x18)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt64LittleEndian(Damage);
+        writer.WriteInt32LittleEndian(1);           // Always 1 when recorded. Critical and others?
+        writer.WriteByte(Speed);
+    }
+}
+
+public sealed record AttackStoppedData(int Reason) : GameData(0x17)
+{
+    public const int Cancelled = 0;
+    public const int TargetDied = 2;
+
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(Reason);
+}
+
+/// <summary>The client removes the NPC by itself some time later.</summary>
+public sealed record NpcDiedData(int NpcId, int KillerId) : GameData(0x14)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(NpcId);
+        writer.WriteInt32LittleEndian(KillerId);
+    }
+}
+
+/// <summary>What the player gained. The totals are in <see cref="OwnStatusData"/>.</summary>
+public sealed record ExperienceGainedData(int Experience, int Spirit) : GameData(0x24)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Experience);
+        writer.WriteInt32LittleEndian(Spirit);
+    }
+}

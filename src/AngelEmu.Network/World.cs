@@ -17,8 +17,8 @@ using AngelEmu.Protocol.Packets;
 
 namespace AngelEmu.Network;
 
-/// <summary>The characters that are in the world, of every client, and who sees whom.</summary>
-internal sealed class World
+/// <summary>The characters of every client and the NPCs that are in the world, and who sees whom.</summary>
+internal sealed partial class World
 {
     // Measured in a recorded session. The gap keeps a character at the limit from flickering.
     private const float AppearDistance = 100;
@@ -26,6 +26,12 @@ internal sealed class World
 
     private readonly Lock _lock = new();
     private readonly Dictionary<int, Presence> _characters = [];
+    private readonly Npc[] _npcs;
+
+    public World(IReadOnlyList<NpcSpawn> npcs)
+    {
+        _npcs = [.. npcs.Select((spawn, i) => new Npc(FirstNpcId + i, spawn))];
+    }
 
     public void Enter(int characterId, ClientSession session, Position position, byte direction)
     {
@@ -47,6 +53,7 @@ internal sealed class World
             _characters.Add(characterId, entering);
             if (nearby.Count > 0)
                 session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
+            UpdateVisibleNpcs(entering);
         }
     }
 
@@ -97,6 +104,7 @@ internal sealed class World
                     other.Session.Post(packet);
                 }
             }
+            UpdateVisibleNpcs(moving);
         }
     }
 
@@ -166,6 +174,11 @@ internal sealed class World
 
         /// <summary>Always mutual.</summary>
         public HashSet<Presence> Visible { get; } = [];
+
+        public HashSet<Npc> VisibleNpcs { get; } = [];
+
+        /// <summary>The character or NPC that the player selected, or null.</summary>
+        public int? TargetId { get; set; }
 
         public NearbyCharacter Describe() => new(Id, Position, Direction);
     }

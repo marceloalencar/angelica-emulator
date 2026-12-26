@@ -21,10 +21,11 @@ using Microsoft.Extensions.Logging;
 namespace AngelEmu.Network;
 
 /// <summary>Accepts game clients and runs a session for each one.</summary>
-public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, ILoggerFactory loggerFactory)
+public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters,
+    IReadOnlyList<NpcSpawn> npcs, ILoggerFactory loggerFactory)
 {
     private readonly TcpListener _listener = new(IPAddress.Any, port);
-    private readonly World _world = new();
+    private readonly World _world = new(npcs);
     private readonly ILogger _logger = loggerFactory.CreateLogger<ClientListener>();
 
     /// <summary>The port in use, once started. Differs from the one asked for when that is 0.</summary>

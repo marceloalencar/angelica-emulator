@@ -29,25 +29,37 @@ public sealed class LoginTests : IAsyncLifetime
 {
     private static readonly ServerInfo Server = new([1, 2, 3], false, true, true, true, 1.5);
 
+    // The start position is 1284, 219.6, 1130. The last one is far from it.
+    private static readonly NpcSpawn[] Npcs =
+    [
+        new(13641, 1287, 219.6f, 1130, 64, Health: 15, Experience: 10, Spirit: 2, RespawnSeconds: 1),
+        new(35659, 1290, 219.6f, 1130),
+        new(100, 1384, 219.6f, 1130, Health: 50),
+        new(200, 1600, 219.6f, 1130)
+    ];
+
     private readonly TempFolder _folder = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly AccountStore _accounts;
     private readonly CharacterStore _characters;
     private readonly ClientListener _listener;
+    private readonly ClientListener _listenerWithNpcs;
     private Task _running = Task.CompletedTask;
 
     public LoginTests()
     {
         _accounts = new AccountStore(_folder.File("test.db"));
         _characters = new CharacterStore(_folder.File("test.db"));
-        _listener = new ClientListener(0, Server, _accounts, _characters, NullLoggerFactory.Instance);
+        _listener = new ClientListener(0, Server, _accounts, _characters, [], NullLoggerFactory.Instance);
+        _listenerWithNpcs = new ClientListener(0, Server, _accounts, _characters, Npcs, NullLoggerFactory.Instance);
     }
 
     public Task InitializeAsync()
     {
         Assert.True(_accounts.TryCreate("test", Hash("secret")));
         _listener.Start();
-        _running = _listener.RunAsync(_stop.Token);
+        _listenerWithNpcs.Start();
+        _running = Task.WhenAll(_listener.RunAsync(_stop.Token), _listenerWithNpcs.RunAsync(_stop.Token));
         return Task.CompletedTask;
     }
 
@@ -340,6 +352,7 @@ public sealed class LoginTests : IAsyncLifetime
             ("80CE" + "08" + id, "80CF" + "0B" + "00000001" + "000000" + "00000000"),
             ("80D9" + "08" + id, "80DA" + "0A" + "0000" + id),
             ("906A" + "08" + id, "906B" + "0D" + "00000000" + id + "00"),
+            ("83B7" + "08" + id, "83B8" + "12" + new string('0', 36)),
             ("8352" + "08" + id, "8353" + "1D" + new string('0', 58)),
             ("9152" + "08" + id, "9153" + "09" + "FFFFFFFF" + "00" + "00000000"),
             ("95F5" + "04" + "00000001", "95F6" + "0A" + "00000000" + "00000001" + "0000"),
@@ -361,6 +374,91 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal([(0x282, 0)], ParseGameData(await client.ReceiveAsync()));
         await client.SendAsync(client.Encrypt(GameMessage("D102")));
         Assert.Equal([(0x72, 12)], ParseGameData(await client.ReceiveAsync()));
+    }
+
+    [Fact]
+    public async Task ShowsTheNpcsNearby()
+    {
+        using TestClient client = await EnterWorldAsync("test", "First", 1, withNpcs: true);
+        const string rest = "00000000" + "00000000";
+        const string y = "9A995B43";
+        Assert.Equal("0900" + "0300" +
+            "01001084" + "49350000" + "49350000" + "00E0A044" + y + "00408D44" + "0000" + "40" + rest +
+            "02001084" + "4B8B0000" + "4B8B0000" + "0040A144" + y + "00408D44" + "0000" + "00" + rest +
+            "03001084" + "64000000" + "64000000" + "0000AD44" + y + "00408D44" + "0000" + "00" + rest,
+            await ReceiveGameMessageAsync(client));
+
+        // Away from the first two, and near the last one. The third is kept until 120 away.
+        await client.SendAsync(client.Encrypt(GameMessage(StopAt(1504))));
+        Assert.Equal("2200" + "02000000" + "01001084" + "02001084", await ReceiveGameMessageAsync(client));
+        Assert.StartsWith("0B00" + "04001084" + "C8000000", await ReceiveGameMessageAsync(client));
+        await client.SendAsync(client.Encrypt(GameMessage(StopAt(1505))));
+        Assert.Equal("0D00" + "03001084", await ReceiveGameMessageAsync(client));
+    }
+
+    [Fact]
+    public async Task MonstersAreSelectedKilledAndComeBack()
+    {
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
+        using TestClient client = await EnterWorldAsync("test", "First", 1, withNpcs: true);
+        await ReceiveGameMessageAsync(client); // NPCs
+        const string monster = "01001084", talker = "02001084", character = "01000000";
+
+        // One that only talks. Its health is the one of the recorded sessions.
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + talker)));
+        Assert.Equal(["3400" + talker, "2100" + talker + "00E1F50500000000" + "00E1F50500000000" + "FFFFFFFF"], await ReceiveGameMessagesAsync(client));
+        await client.SendAsync(client.Encrypt(GameMessage("7802" + talker)));
+        Assert.Equal("4600" + talker, await ReceiveGameMessageAsync(client));
+        await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+        Assert.Equal(["1700" + "00000000", Status(0, 0, false)], await ReceiveGameMessagesAsync(client));
+        await client.SendAsync(client.Encrypt(GameMessage("5302")));
+        Assert.Equal("2700", await ReceiveGameMessageAsync(client));
+
+        // Its own character.
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + character)));
+        Assert.Equal(["3400" + character, "2000" + character + "0100" + "0000" + "6400000000000000" + "6400000000000000" +
+            "64000000" + "64000000" + character + "00000000"], await ReceiveGameMessagesAsync(client));
+
+        // Health 15 and two hits of 10.
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
+        Assert.Equal(["3400" + monster, Health(15)], await ReceiveGameMessagesAsync(client));
+        await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+        Assert.Equal(["5400" + monster + "0000" + "10", Status(0, 0, true)], await ReceiveGameMessagesAsync(client));
+        foreach (int health in new[] { 5, 0 })
+        {
+            Assert.Equal(["5300" + "00", "1800" + monster + "0A00000000000000" + "01000000" + "10"], await ReceiveGameMessagesAsync(client));
+            Assert.Equal([Health(health)], await ReceiveGameMessagesAsync(client));
+        }
+        Assert.Equal("1400" + monster + character, await ReceiveGameMessageAsync(client));
+        Assert.Equal("2400" + "0A000000" + "02000000", await ReceiveGameMessageAsync(client));
+        Assert.Equal(["1700" + "02000000", Status(10, 2, false)], await ReceiveGameMessagesAsync(client));
+
+        // A second later, complete again.
+        Assert.StartsWith("0B00" + monster, await ReceiveGameMessageAsync(client));
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
+        Assert.Equal(["3400" + monster, Health(15)], await ReceiveGameMessagesAsync(client));
+
+        // Walking stops the attack.
+        await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+        for (int i = 0; i < 3; i++)
+            await ReceiveGameMessagesAsync(client);
+        const string near = "0080A0449C9B5B4300408D44";
+        await client.SendAsync(client.Encrypt(GameMessage("5B02" + near + near + "0002" + "FF04" + "21" + "0000")));
+        Assert.Equal(["1700" + "00000000", Status(10, 2, false)], await ReceiveGameMessagesAsync(client));
+
+        // Everything is kept.
+        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
+        await client.ReceiveAsync();
+        await client.ReceiveAsync();
+        Character stored = _characters.Find(1)!;
+        Assert.Equal((10, 2), (stored.Experience, stored.Spirit));
+
+        static string Hex(int value) => Convert.ToHexString(BitConverter.GetBytes(value));
+        static string Health(int value) => "2100" + monster + Hex(value) + "00000000" + "0F00000000000000" + "FFFFFFFF";
+        static string Status(int experience, int spirit, bool fighting) =>
+            "2600" + "01" + "00" + (fighting ? "01" : "00") + "00" +
+            Hex(100) + "00000000" + Hex(100) + "00000000" + Hex(100) + Hex(100) +
+            Hex(experience) + Hex(spirit) + "00000000" + "00000000";
     }
 
     [Fact]
@@ -404,9 +502,9 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     /// <summary>Logs in, creates the character and enters the world.</summary>
-    private async Task<TestClient> EnterWorldAsync(string user, string character, int id)
+    private async Task<TestClient> EnterWorldAsync(string user, string character, int id, bool withNpcs = false)
     {
-        TestClient client = await ConnectAsync();
+        TestClient client = await ConnectAsync(withNpcs: withNpcs);
         await client.SendAsync(await client.LoginAsync(user, "secret"));
         await client.ReceiveAsync();
         await client.SendAsync(client.Encrypt(CreateRole(character)));
@@ -429,6 +527,26 @@ public sealed class LoginTests : IAsyncLifetime
         PacketReader message = new(container.ReadOctets());
         Assert.Equal(0, container.Remaining);
         return Convert.ToHexString(message.ReadOctets());
+    }
+
+    /// <returns>All the messages of the next packet, in hex.</returns>
+    private static async Task<string[]> ReceiveGameMessagesAsync(TestClient client)
+    {
+        PacketReader packet = new(await client.ReceiveAsync());
+        Assert.Equal(0u, packet.ReadCompactUInt());
+        PacketReader container = new(packet.ReadOctets());
+        List<string> messages = [];
+        while (container.Remaining > 0)
+        {
+            Assert.Equal(0x22, container.ReadByte());
+            messages.Add(Convert.ToHexString(new PacketReader(container.ReadOctets()).ReadOctets()));
+        }
+        return [.. messages];
+    }
+
+    private static string StopAt(float x)
+    {
+        return "5C02" + Convert.ToHexString(BitConverter.GetBytes(x)) + "9C9B5B43" + "00408D44" + "4408" + "77" + "28" + "0400" + "2001";
     }
 
     private static byte[] GameMessage(string content)
@@ -506,10 +624,10 @@ public sealed class LoginTests : IAsyncLifetime
 
     private static byte[] Hash(string password) => SHA256.HashData(Encoding.ASCII.GetBytes(password));
 
-    private async Task<TestClient> ConnectAsync(bool showLastLogin = false)
+    private async Task<TestClient> ConnectAsync(bool showLastLogin = false, bool withNpcs = false)
     {
         TestClient client = new() { ShowLastLogin = showLastLogin };
-        await client.ConnectAsync(_listener.Port);
+        await client.ConnectAsync((withNpcs ? _listenerWithNpcs : _listener).Port);
         byte[] challenge = await client.ReceiveAsync();
         Assert.Equal((byte)PacketId.Challenge, challenge[0]);
         return client;

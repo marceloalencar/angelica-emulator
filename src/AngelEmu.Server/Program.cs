@@ -59,9 +59,11 @@ Console.WriteLine("""
     """);
 
 ServerInfo serverInfo;
+IReadOnlyList<NpcSpawn> npcs;
 try
 {
     serverInfo = options.ToServerInfo();
+    npcs = NpcFile.Read(options.NpcsPath);
 }
 catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
 {
@@ -71,6 +73,25 @@ catch (Exception e) when (e is IOException or InvalidDataException or Unauthoriz
 Console.WriteLine($"Client signature: {Encoding.ASCII.GetString(serverInfo.ClientSignature)}" +
     (options.ClientPath == "" ? " (from the settings, ClientPath is not set)" : ""));
 
+if (options.ClientPath == "")
+{
+    Console.WriteLine("Monsters: not available, ClientPath is not set");
+}
+else
+{
+    try
+    {
+        npcs = NpcFile.Complete(npcs, ClientElements.Load(options.ClientPath));
+        Console.WriteLine("Monsters: from the client");
+    }
+    catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+    {
+        // Another version of the client. The rest still works.
+        Console.Error.WriteLine($"Monsters: not available. {e.Message}");
+    }
+}
+Console.WriteLine($"NPCs and monsters in the world: {npcs.Count}");
+
 HostApplicationBuilder builder = Host.CreateApplicationBuilder();
 builder.Logging.AddSimpleConsole(console => console.SingleLine = true);
 if (options.LogPackets)
@@ -78,7 +99,7 @@ if (options.LogPackets)
 builder.Services.AddSingleton(_ => new AccountStore(options.DatabasePath));
 builder.Services.AddSingleton(_ => new CharacterStore(options.DatabasePath));
 builder.Services.AddSingleton(services => new ClientListener(options.Port, serverInfo,
-    services.GetRequiredService<AccountStore>(), services.GetRequiredService<CharacterStore>(), services.GetRequiredService<ILoggerFactory>()));
+    services.GetRequiredService<AccountStore>(), services.GetRequiredService<CharacterStore>(), npcs, services.GetRequiredService<ILoggerFactory>()));
 builder.Services.AddHostedService<ServerService>();
 builder.Build().Run();
 return Environment.ExitCode;

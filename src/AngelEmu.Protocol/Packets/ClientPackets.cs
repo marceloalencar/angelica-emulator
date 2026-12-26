@@ -108,6 +108,20 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     public const ushort Equipment = 0x27A;
     public const ushort ServerTime = 0x2D1;
 
+    /// <summary>The player chose a character or an NPC. <see cref="ClearTarget"/> undoes it.</summary>
+    public const ushort SelectTarget = 0x259;
+    public const ushort ClearTarget = 0x253;
+
+    /// <summary>Attacks the target until it dies or the player does something else.</summary>
+    public const ushort Attack = 0x258;
+    public const ushort CancelAction = 0x271;
+
+    /// <summary>Starts to talk with an NPC.</summary>
+    public const ushort Greet = 0x278;
+
+    /// <summary>Asks for <see cref="OwnPropertiesData"/> again. The client does it after an attack starts.</summary>
+    public const ushort OwnProperties = 0x24E;
+
     /// <summary>The client measures the time until the same number comes back.</summary>
     public const ushort Ping = 0x2DB;
 

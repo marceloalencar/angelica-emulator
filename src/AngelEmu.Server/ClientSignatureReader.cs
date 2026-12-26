@@ -35,7 +35,7 @@ public static class ClientSignatureReader
         return Encoding.ASCII.GetBytes(stamps + "x"); // Suffix seen in 1.8.7, meaning unknown
     }
 
-    private static string FindDataFolder(string clientPath)
+    internal static string FindDataFolder(string clientPath)
     {
         if (!Directory.Exists(clientPath))
             throw new DirectoryNotFoundException($"Client folder not found: {clientPath}");
@@ -48,7 +48,7 @@ public static class ClientSignatureReader
     }
 
     // The client comes from Windows, so its file names may have any casing.
-    private static string? FindEntry(string folder, string name)
+    internal static string? FindEntry(string folder, string name)
     {
         return Directory.EnumerateFileSystemEntries(folder)
             .FirstOrDefault(e => Path.GetFileName(e).Equals(name, StringComparison.OrdinalIgnoreCase));

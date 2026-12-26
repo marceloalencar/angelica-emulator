@@ -51,12 +51,12 @@ public sealed record GameDataPacket(params GameData[] Items) : ServerPacket(Pack
 /// seconds after asking to enter the world. The state flags announce optional
 /// fields at the end, so other values change the size.
 /// </summary>
-public sealed record OwnCharacterData(int CharacterId, Position Position, byte Direction = 0) : GameData(0x08)
+public sealed record OwnCharacterData(int CharacterId, Position Position, byte Direction = 0, int Experience = 0, int Spirit = 0) : GameData(0x08)
 {
     protected override void WriteBody(PacketWriter writer)
     {
-        writer.WriteInt32LittleEndian(0);       // Experience
-        writer.WriteInt32LittleEndian(0);       // Spirit
+        writer.WriteInt32LittleEndian(Experience);
+        writer.WriteInt32LittleEndian(Spirit);
         writer.WriteInt32LittleEndian(CharacterId);
         writer.WritePosition(Position);
         writer.WriteUInt16LittleEndian(0);      // Checksum of the equipment
@@ -73,18 +73,19 @@ public sealed record OwnCharacterData(int CharacterId, Position Position, byte D
 /// Level, health and mana of the player's own character, as recorded from a 1.8.7
 /// server. Health has 8 bytes there, instead of the 4 of older versions.
 /// </summary>
-public sealed record OwnStatusData(ushort Level, long Health, int Mana) : GameData(0x26)
+public sealed record OwnStatusData(ushort Level, long Health, int Mana, int Experience = 0, int Spirit = 0, bool InCombat = false) : GameData(0x26)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteUInt16LittleEndian(Level);
-        writer.WriteUInt16LittleEndian(0);      // Second level
+        writer.WriteByte(InCombat ? (byte)1 : (byte)0);
+        writer.WriteByte(0);                    // Second level
         writer.WriteInt64LittleEndian(Health);
         writer.WriteInt64LittleEndian(Health);  // Maximum
         writer.WriteInt32LittleEndian(Mana);
         writer.WriteInt32LittleEndian(Mana);    // Maximum
-        writer.WriteInt32LittleEndian(0);       // Experience
-        writer.WriteInt32LittleEndian(0);       // Spirit
+        writer.WriteInt32LittleEndian(Experience);
+        writer.WriteInt32LittleEndian(Spirit);
         writer.WriteInt32LittleEndian(0);       // Chi
         writer.WriteInt32LittleEndian(0);       // Maximum chi
     }

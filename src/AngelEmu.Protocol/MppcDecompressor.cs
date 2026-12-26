@@ -12,21 +12,27 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
-namespace AngelEmu.Tests;
+namespace AngelEmu.Protocol;
 
-/// <summary>The client's side of the compression, to check the server's.</summary>
-internal sealed class MppcDecompressor
+/// <summary>
+/// Undoes <see cref="MppcCompressor"/>. The client does it with the server's packets,
+/// and its data files are compressed in the same way.
+/// </summary>
+public sealed class MppcDecompressor
 {
+    private const int MaxLength = 0x10000;
+
     private readonly List<byte> _history = [];
     private byte[] _data = [];
     private int _bit;
 
+    /// <exception cref="InvalidDataException">The data is damaged or not compressed.</exception>
     public byte[] Decompress(byte[] data)
     {
         _data = data;
         _bit = 0;
         int start = _history.Count;
-        while (_bit < data.Length * 8)
+        while (_bit + 8 <= data.Length * 8) // Fewer bits only fill the last byte
         {
             if (Read(1) == 0)
                 _history.Add((byte)Read(7));
@@ -48,9 +54,11 @@ internal sealed class MppcDecompressor
         }
 
         int bits = 1;
-        while (Read(1) == 1)
+        while (Read(1) == 1 && bits < 16)
             bits++;
         int length = bits == 1 ? 3 : (1 << bits) + Read(bits);
+        if (offset > _history.Count || length > MaxLength)
+            throw new InvalidDataException("Invalid compressed data");
         for (int i = 0; i < length; i++)
             _history.Add(_history[^offset]);
     }
@@ -58,6 +66,9 @@ internal sealed class MppcDecompressor
     private int Read(int count)
     {
         int value = 0;
+        if (_bit + count > _data.Length * 8)
+            throw new InvalidDataException("The compressed data is incomplete");
+
         for (; count > 0; count--, _bit++)
             value = value << 1 | _data[_bit >> 3] >> 7 - (_bit & 7) & 1;
         return value;

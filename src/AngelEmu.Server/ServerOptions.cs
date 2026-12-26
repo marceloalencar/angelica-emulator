@@ -30,6 +30,9 @@ public sealed class ServerOptions
 
     public string DatabasePath { get; set; } = "AngelEmu.db";
 
+    /// <summary>Where the NPCs and monsters are. Without the file there are none.</summary>
+    public string NpcsPath { get; set; } = "npcs.json";
+
     /// <summary>Logs every packet received, to find out how a client behaves.</summary>
     public bool LogPackets { get; set; }
 

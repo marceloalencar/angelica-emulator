@@ -44,6 +44,9 @@ public sealed class Character
     public float? Z { get; set; }
     public byte? Direction { get; set; }
 
+    public int Experience { get; set; }
+    public int Spirit { get; set; }
+
     // Kept for the client, which is the one that understands them.
     public byte[]? UIConfig { get; set; }
     public byte[]? HelpStates { get; set; }

@@ -245,6 +245,16 @@ public sealed record NoFactionBattleReply() : ServerPacket(PacketId.FactionBattl
     }
 }
 
+/// <summary>The profile that a player may write about itself: none.</summary>
+public sealed record NoProfileReply() : ServerPacket(PacketId.GetProfileReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteBytes(new byte[14]);
+        writer.WriteUInt32(0);          // Session id
+    }
+}
+
 public sealed record NoArenaReply(int CharacterId) : ServerPacket(PacketId.ArenaQueryReply)
 {
     protected override void WriteBody(PacketWriter writer)
