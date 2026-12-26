@@ -128,15 +128,56 @@ public sealed record LastLoginInfo(uint UserId, DateTimeOffset LastLogin) : Serv
     }
 }
 
-/// <summary>Ends the character list. Sent alone, it means there are no characters.</summary>
-public sealed record RoleListEnd(uint UserId) : ServerPacket(PacketId.RoleListReply)
+/// <summary>Sent back as it came, or the client thinks that the connection was lost.</summary>
+public sealed record KeepAlive(byte Code) : ServerPacket(PacketId.KeepAlive)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(Code);
+}
+
+/// <summary>One character of the list, or its end.</summary>
+public sealed record RoleListReply(uint UserId, int Slot, CharacterInfo? Character) : ServerPacket(PacketId.RoleListReply)
+{
+    /// <summary>Sent as the first reply, it means there are no characters.</summary>
+    public static RoleListReply End(uint userId) => new(userId, -1, null);
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(0);           // Result: success
+        writer.WriteInt32(Slot);
+        writer.WriteUInt32(UserId);
+        writer.WriteUInt32(0);          // Session id?
+        writer.WriteCompactUInt(Character == null ? 0u : 1u);
+        if (Character != null)
+            writer.WriteBytes(Character.Data);
+    }
+}
+
+/// <summary>
+/// Answers a character creation. The layout was guessed from the other packets.
+/// The 1.8.7 client accepts it.
+/// </summary>
+/// <param name="Character">Null when the creation failed.</param>
+public sealed record CreateRoleReply(int Result, int CharacterId, CharacterInfo? Character) : ServerPacket(PacketId.CreateRoleReply)
 {
     protected override void WriteBody(PacketWriter writer)
     {
-        writer.WriteUInt32(0);          // Unknown
-        writer.WriteInt32(-1);          // Slot: none
-        writer.WriteUInt32(UserId);
+        writer.WriteInt32(Result);
+        writer.WriteInt32(CharacterId);
         writer.WriteUInt32(0);          // Session id?
-        writer.WriteByte(0);            // No character data
+        if (Character != null)
+            writer.WriteBytes(Character.Data);
+        writer.WriteInt32(0);           // Unknown
+    }
+}
+
+/// <summary>
+/// Answers a character selection. The layout was guessed. The 1.8.7 client accepts it.
+/// </summary>
+public sealed record SelectRoleReply(int Result) : ServerPacket(PacketId.SelectRoleReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(Result);
+        writer.WriteOctets([]);         // Game master rights: none
     }
 }

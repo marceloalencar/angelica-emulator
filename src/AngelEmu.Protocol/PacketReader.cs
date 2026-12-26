@@ -24,6 +24,8 @@ public ref struct PacketReader(ReadOnlySpan<byte> data)
 {
     private ReadOnlySpan<byte> _data = data;
 
+    public readonly int Remaining => _data.Length;
+
     public byte ReadByte() => ReadBytes(1)[0];
 
     public int ReadInt32() => BinaryPrimitives.ReadInt32BigEndian(ReadBytes(4));
@@ -31,12 +33,14 @@ public ref struct PacketReader(ReadOnlySpan<byte> data)
     public uint ReadUInt32() => BinaryPrimitives.ReadUInt32BigEndian(ReadBytes(4));
 
     /// <summary>Bytes preceded by their length.</summary>
-    public ReadOnlySpan<byte> ReadOctets()
+    public ReadOnlySpan<byte> ReadOctets() => ReadBytes(ReadCompactUInt());
+
+    public uint ReadCompactUInt()
     {
-        if (!CompactUInt.TryRead(_data, out uint length, out int size))
+        if (!CompactUInt.TryRead(_data, out uint value, out int size))
             throw Truncated();
         _data = _data[size..];
-        return ReadBytes(length);
+        return value;
     }
 
     public ReadOnlySpan<byte> ReadBytes(uint count)

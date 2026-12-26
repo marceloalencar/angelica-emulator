@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging;
 namespace AngelEmu.Network;
 
 /// <summary>Accepts game clients and runs a session for each one.</summary>
-public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore accounts, ILoggerFactory loggerFactory)
+public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, ILoggerFactory loggerFactory)
 {
     private readonly TcpListener _listener = new(IPAddress.Any, port);
     private readonly ILogger _logger = loggerFactory.CreateLogger<ClientListener>();
@@ -64,7 +64,7 @@ public sealed class ClientListener(int port, ServerInfo serverInfo, AccountStore
             try
             {
                 client.NoDelay = true;
-                ClientSession session = new(client.GetStream(), serverInfo, accounts, loggerFactory.CreateLogger<ClientSession>());
+                ClientSession session = new(client.GetStream(), serverInfo, accounts, characters, loggerFactory.CreateLogger<ClientSession>());
                 await session.RunAsync(cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

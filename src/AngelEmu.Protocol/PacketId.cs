@@ -21,8 +21,16 @@ public enum PacketId : uint
     Login = 0x03,
     OnlineAnnounce = 0x04,
     ErrorInfo = 0x05,
+    SelectRole = 0x46,
+    SelectRoleReply = 0x47,
     RoleList = 0x52,
     RoleListReply = 0x53,
+    CreateRole = 0x54,
+    CreateRoleReply = 0x55,
     KeepAlive = 0x5A,
+    DeleteRole = 0x56,
+    DeleteRoleReply = 0x57,
+    UndoDeleteRole = 0x58,
+    UndoDeleteRoleReply = 0x59,
     LastLoginInfo = 0x8F
 }

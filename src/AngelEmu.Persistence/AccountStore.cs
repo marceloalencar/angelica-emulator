@@ -51,5 +51,11 @@ public sealed class AccountStore : IDisposable
         return CryptographicOperations.FixedTimeEquals(expected, passwordHash) ? account : null;
     }
 
+    public void RecordLogin(Account account)
+    {
+        account.LastLoginAt = DateTime.UtcNow;
+        _connection.Update(account);
+    }
+
     public void Dispose() => _connection.Dispose();
 }

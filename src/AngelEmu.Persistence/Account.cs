@@ -29,4 +29,6 @@ public sealed class Account
     /// <summary>SHA-256 of the password, in hex.</summary>
     [Column("passwd"), NotNull]
     public string PasswordHash { get; set; } = "";
+
+    public DateTime? LastLoginAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
 }

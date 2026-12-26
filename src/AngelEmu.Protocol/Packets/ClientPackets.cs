@@ -39,14 +39,38 @@ public sealed record ClientKeyExchange(byte[] Key)
     }
 }
 
-public sealed record RoleListRequest(uint UserId)
+/// <summary>Asks for the next character. The client repeats it until the list ends.</summary>
+/// <param name="Slot">The last character received, or -1 at the start.</param>
+public sealed record RoleListRequest(uint UserId, int Slot)
 {
     public static RoleListRequest Parse(ReadOnlySpan<byte> body)
     {
         PacketReader reader = new(body);
         uint userId = reader.ReadUInt32();
-        reader.ReadInt32(); // Unknown
-        reader.ReadInt32(); // Unknown
-        return new RoleListRequest(userId);
+        reader.ReadInt32(); // Session id?
+        return new RoleListRequest(userId, reader.ReadInt32());
+    }
+}
+
+/// <summary>The player chose a character to enter the world with.</summary>
+public sealed record SelectRoleRequest(int CharacterId)
+{
+    public static SelectRoleRequest Parse(ReadOnlySpan<byte> body)
+    {
+        PacketReader reader = new(body);
+        int characterId = reader.ReadInt32();
+        reader.ReadByte(); // Unknown
+        return new SelectRoleRequest(characterId);
+    }
+}
+
+public sealed record CreateRoleRequest(uint UserId, CharacterInfo Character)
+{
+    public static CreateRoleRequest Parse(ReadOnlySpan<byte> body)
+    {
+        PacketReader reader = new(body);
+        uint userId = reader.ReadUInt32();
+        reader.ReadInt32(); // Session id?
+        return new CreateRoleRequest(userId, new CharacterInfo(reader.ReadBytes((uint)reader.Remaining)));
     }
 }

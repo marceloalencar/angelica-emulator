@@ -5,19 +5,19 @@ runs on Windows, Linux and Docker.
 
 ## Status
 
-The game is **not playable yet**. The server handles the login and stops at the
-character list, which is always empty.
+The game is **not playable yet**. The server handles the login and the
+characters, and stops when entering the world.
 
 | Feature | Status |
 |---|---|
 | Challenge, login, key exchange | Works |
 | Encryption (RC4) and compression (MPPC) | Works |
 | Accounts | Works |
-| Characters | Not started |
-| World, movement, NPCs, combat, items, quests | Not started |
+| Characters: create, list, select, delete and restore | Works |
+| World, movement, other players, chat, NPCs, combat, items, quests | Not started |
 
-The target client is version 1.8.7. The first packet follows that version. The
-others were worked out from version 1.5.9 and may still need changes.
+The target client is version 1.8.7. The real client creates
+and selects characters.
 
 ## Running
 
@@ -81,7 +81,7 @@ The signature must match the data files of the client that connects, so setting
 |---|---|
 | `src/AngelEmu.Protocol` | Packets, encryption and compression |
 | `src/AngelEmu.Network` | Connections and the login sequence |
-| `src/AngelEmu.Persistence` | Accounts, in SQLite |
+| `src/AngelEmu.Persistence` | Accounts and characters, in SQLite |
 | `src/AngelEmu.Server` | Executable, settings and commands |
 | `tests/AngelEmu.Tests` | Automated tests, run with `dotnet test` |
 

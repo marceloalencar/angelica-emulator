@@ -20,9 +20,13 @@ using Microsoft.Extensions.Logging;
 
 namespace AngelEmu.Network;
 
-/// <summary>One client connection, from the challenge to the character list.</summary>
-internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, AccountStore accounts, ILogger logger)
+/// <summary>One client connection, from the challenge to the character selection.</summary>
+internal sealed class ClientSession(
+    Stream stream, ServerInfo serverInfo, AccountStore accounts, CharacterStore characters, ILogger logger)
 {
+    private const int MaxCharacters = 16;
+    private const int MaxNameLength = 16;
+
     private enum State
     {
         /// <summary>Waiting for the login. Nothing is encrypted.</summary>
@@ -42,7 +46,9 @@ internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, Accoun
     private Rc4? _outputCipher;
     private State _state = State.Login;
     private Account? _account;
+    private Character? _character;
     private byte[] _passwordHash = [];
+    private bool _lastLoginSent;
 
     public async Task RunAsync(CancellationToken cancellation)
     {
@@ -63,6 +69,13 @@ internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, Accoun
         }
     }
 
+    private void LogUnsupported(RawPacket packet)
+    {
+        // Most of the protocol is still missing, so this is expected.
+        logger.LogWarning("Packet 0x{Id:X2} is not supported yet, ignoring: {Body}",
+            (uint)packet.Id, Convert.ToHexString(packet.Body));
+    }
+
     private void LogDisconnection()
     {
         // Before the login completes, the data may have the password hash.
@@ -75,9 +88,10 @@ internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, Accoun
     private Task HandleAsync(RawPacket packet, CancellationToken cancellation)
     {
         // The login has the password hash, so only its size is logged.
-        logger.LogDebug("Received packet 0x{Id:X2} in state {State}, {Size} bytes: {Body}",
-            (uint)packet.Id, _state, packet.Body.Length,
-            packet.Id == PacketId.Login ? "(hidden)" : Convert.ToHexString(packet.Body));
+        if (packet.Id != PacketId.KeepAlive)
+            logger.LogDebug("Received packet 0x{Id:X2} in state {State}, {Size} bytes: {Body}",
+                (uint)packet.Id, _state, packet.Body.Length,
+                packet.Id == PacketId.Login ? "(hidden)" : Convert.ToHexString(packet.Body));
 
         switch (_state, packet.Id)
         {
@@ -88,9 +102,28 @@ internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, Accoun
                 return CompleteLoginAsync(ClientKeyExchange.Parse(packet.Body), cancellation);
 
             case (State.Online, PacketId.RoleList):
-                return SendRoleListAsync(cancellation);
+                return SendNextCharacterAsync(RoleListRequest.Parse(packet.Body), cancellation);
 
-            case (State.KeyExchange or State.Online, PacketId.KeepAlive):
+            case (State.Online, PacketId.CreateRole):
+                return CreateCharacterAsync(CreateRoleRequest.Parse(packet.Body), cancellation);
+
+            case (State.Online, PacketId.SelectRole):
+                return SelectCharacterAsync(SelectRoleRequest.Parse(packet.Body), cancellation);
+
+            case (State.Online, PacketId.DeleteRole):
+                return DeleteCharacterAsync(CharacterRequest.Parse(packet.Body), true, cancellation);
+
+            case (State.Online, PacketId.UndoDeleteRole):
+                return DeleteCharacterAsync(CharacterRequest.Parse(packet.Body), false, cancellation);
+
+            case (State.KeyExchange, PacketId.KeepAlive):
+                return Task.CompletedTask;
+
+            case (State.Online, PacketId.KeepAlive):
+                return SendAsync(new KeepAlive(new PacketReader(packet.Body).ReadByte()), cancellation);
+
+            case (State.Online, _):
+                LogUnsupported(packet);
                 return Task.CompletedTask;
 
             default:
@@ -127,10 +160,83 @@ internal sealed class ClientSession(Stream stream, ServerInfo serverInfo, Accoun
         await SendAsync(new OnlineAnnounce(_account.Id), cancellation);
     }
 
-    // TODO: send LastLoginInfo and the user's characters, once they are stored.
-    private Task SendRoleListAsync(CancellationToken cancellation)
+    private async Task SendNextCharacterAsync(RoleListRequest request, CancellationToken cancellation)
     {
-        return SendAsync(new RoleListEnd(_account!.Id), cancellation);
+        // Only the session's own account counts, not the one in the request.
+        uint accountId = _account!.Id;
+        if (!_lastLoginSent)
+        {
+            // Not before the client asks for the list. While it is still completing
+            // the login it refuses this packet and disconnects.
+            _lastLoginSent = true;
+            await SendAsync(new LastLoginInfo(accountId, _account.LastLoginAt ?? DateTime.UtcNow), cancellation);
+            accounts.RecordLogin(_account);
+        }
+
+        List<Character> list = characters.List(accountId);
+        long slot = (long)request.Slot + 1;
+        if (slot < 0 || slot >= list.Count)
+            await SendAsync(RoleListReply.End(accountId), cancellation);
+        else
+            await SendAsync(new RoleListReply(accountId, (int)slot, Describe(list[(int)slot])), cancellation);
+    }
+
+    private Task CreateCharacterAsync(CreateRoleRequest request, CancellationToken cancellation)
+    {
+        string name = request.Character.Name;
+        uint accountId = _account!.Id;
+
+        Character? character = null;
+        if (name.Length is > 0 and <= MaxNameLength && characters.List(accountId).Count < MaxCharacters)
+            character = characters.TryCreate(accountId, name, request.Character.Data);
+        if (character == null)
+        {
+            // TODO: find out the code for each reason.
+            logger.LogWarning("User {User} could not create character {Name}: invalid or taken name, or too many characters",
+                _account.Name, name);
+            return SendAsync(new CreateRoleReply(-1, -1, null), cancellation);
+        }
+
+        logger.LogInformation("User {User} created character {Name}, class {Class}", _account.Name, name, request.Character.Class);
+        return SendAsync(new CreateRoleReply(0, character.Id, Describe(character)), cancellation);
+    }
+
+    private Task DeleteCharacterAsync(CharacterRequest request, bool delete, CancellationToken cancellation)
+    {
+        PacketId reply = delete ? PacketId.DeleteRoleReply : PacketId.UndoDeleteRoleReply;
+        Character? character = characters.List(_account!.Id).Find(c => c.Id == request.CharacterId);
+        if (character == null)
+        {
+            logger.LogWarning("User {User} cannot delete or restore character {Id} now", _account.Name, request.CharacterId);
+            return SendAsync(new CharacterResult(reply, -1, request.CharacterId), cancellation);
+        }
+
+        // TODO: remove it for good some days later.
+        character.DeletedAt = delete ? DateTime.UtcNow : null;
+        characters.Update(character);
+        logger.LogInformation("User {User} {Action} character {Name}",
+            _account.Name, delete ? "marked for deletion" : "restored", character.Name);
+        return SendAsync(new CharacterResult(reply, 0, character.Id), cancellation);
+    }
+
+    private Task SelectCharacterAsync(SelectRoleRequest request, CancellationToken cancellation)
+    {
+        _character = characters.List(_account!.Id).Find(c => c.Id == request.CharacterId && c.DeletedAt == null);
+        if (_character == null)
+        {
+            logger.LogWarning("User {User} selected character {Id}, which is not theirs or is being deleted",
+                _account.Name, request.CharacterId);
+            return SendAsync(new SelectRoleReply(-1), cancellation);
+        }
+
+        logger.LogInformation("User {User} selected character {Name}", _account.Name, _character.Name);
+        return SendAsync(new SelectRoleReply(0), cancellation);
+    }
+
+    private static CharacterInfo Describe(Character character)
+    {
+        return new CharacterInfo(character.Info).AsCreated(
+            character.Id, character.CreatedAt, character.DeletedAt);
     }
 
     private async Task SendAsync(ServerPacket packet, CancellationToken cancellation)

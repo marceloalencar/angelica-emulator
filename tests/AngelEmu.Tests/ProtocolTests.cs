@@ -27,7 +27,7 @@ public class ProtocolTests
         AssertPacket("02121000000000000000000000000000000000" + "00", new ServerKeyExchange(new byte[16]));
         AssertPacket("0511000000020B4C6F67696E206572726F722E", new ErrorInfo(ErrorInfo.LoginFailed, "Login error"));
         AssertPacket("041D0000000100000000000000000300000000FFFFFFFF0000000000000000", new OnlineAnnounce(1));
-        AssertPacket("531100000000FFFFFFFF000000010000000000", new RoleListEnd(1));
+        AssertPacket("531100000000FFFFFFFF000000010000000000", RoleListReply.End(1));
     }
 
     // Recorded from a 1.8.7 server, except for two values that are ours: the

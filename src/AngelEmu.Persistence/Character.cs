@@ -1,0 +1,40 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using SQLite;
+
+namespace AngelEmu.Persistence;
+
+public sealed class Character
+{
+    [PrimaryKey, AutoIncrement]
+    public int Id { get; set; }
+
+    [Indexed]
+    public uint AccountId { get; set; }
+
+    [Unique, NotNull, Collation("NOCASE")]
+    public string Name { get; set; } = "";
+
+    public DateTime CreatedAt { get => DateTime.SpecifyKind(field, DateTimeKind.Utc); set; } // The database does not keep the kind
+
+    /// <summary>The character as sent by the client, see CharacterInfo in the protocol.</summary>
+    [NotNull]
+    public byte[] Info { get; set; } = [];
+
+    // Added later, so it is empty in older databases.
+
+    /// <summary>When the player asked to delete it. They may still change their mind.</summary>
+    public DateTime? DeletedAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
+}
