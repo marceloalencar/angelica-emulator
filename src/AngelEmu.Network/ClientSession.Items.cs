@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AngelEmu.Network;
 
-/// <summary>Items, equipment and money.</summary>
+/// <summary>Items, equipment and what the NPCs offer.</summary>
 internal sealed partial class ClientSession
 {
     private readonly Lock _moneyLock = new();
@@ -43,8 +43,13 @@ internal sealed partial class ClientSession
                 ShowDetails(bag, [reader.ReadByte()]);
                 break;
 
+            case GameDataRequest.ItemsDetails:
+                Bag several = (Bag)reader.ReadByte();
+                ShowDetails(several, reader.ReadBytes(reader.ReadByte()).ToArray());
+                break;
+
             case GameDataRequest.BagDetails:
-                // The client also asks for bags that do not exist here.
+                // The client also asks for the bag of the sold items, which does not exist here.
                 Bag whole = (Bag)reader.ReadByte();
                 if (Enum.IsDefined(whole))
                     Post(new GameDataPacket(inventory.Describe(whole)));
@@ -102,6 +107,10 @@ internal sealed partial class ClientSession
                 UseItemRequest use = UseItemRequest.Parse(request.Data);
                 UseItem(use);
                 Unlock(use.Bag, (ushort)use.Slot);
+                break;
+
+            case GameDataRequest.NpcService:
+                Serve(NpcServiceRequest.Parse(request.Data));
                 break;
 
             case GameDataRequest.ReviveInTown:
@@ -214,6 +223,84 @@ internal sealed partial class ClientSession
         PostStatus();
     }
 
+    private void Serve(NpcServiceRequest request)
+    {
+        Character character = _character!;
+        if (world.FindServices(character.Id, this) is not NpcServices services)
+        {
+            logger.LogInformation("Character {Name} asked for service {Service}, but talks with nobody who has it", character.Name, request.Service);
+            return;
+        }
+        switch (request.Service)
+        {
+            case NpcServiceRequest.Buy:
+                Buy(services, request.ParsePurchase());
+                break;
+
+            case NpcServiceRequest.Sell when services.Shop.Count > 0:
+                Sell(request.ParseSale());
+                break;
+
+            case NpcServiceRequest.Heal when services.Heals:
+                world.Change(character.Id, this, fighter =>
+                {
+                    fighter.Health = fighter.Stats.Health;
+                    fighter.Mana = fighter.Stats.Mana;
+                });
+                PostStatus();
+                break;
+
+            case NpcServiceRequest.Teleport:
+                // The position in the list, or maybe the number of the place.
+                int number = request.ParseNumber();
+                Destination? destination = services.Destinations.FirstOrDefault(d => d.Id == number)
+                    ?? services.Destinations.ElementAtOrDefault(number);
+                if (destination == null || character.Level < destination.Level || !TryPay(destination.Price))
+                    break;
+                Teleport(destination.Position);
+                break;
+
+            default:
+                logger.LogWarning("NPC service {Service} is not supported yet: {Content}", request.Service, Convert.ToHexString(request.Content));
+                break;
+        }
+    }
+
+    private void Buy(NpcServices services, PurchaseItem[] items)
+    {
+        long cost = 0;
+        List<PurchasedItem> bought = [];
+        foreach (PurchaseItem item in items)
+        {
+            // The price comes from the server's data, and a free one means that it is sold for something else.
+            if (services.Shop.GetValueOrDefault(item.Slot) != item.Template || item.Count <= 0
+                || catalog.FindItem(item.Template) is not { ShopPrice: > 0 } info
+                || cost + (long)info.ShopPrice * item.Count > _character!.Money
+                || _inventory!.TryAdd(item.Template, item.Count) is not List<ItemReceivedData> received)
+                continue;
+            cost += (long)info.ShopPrice * item.Count;
+            bought.AddRange(received.Select(r => new PurchasedItem(r.Template, r.Count, r.Slot)));
+        }
+        if (bought.Count == 0 || !TryPay((int)cost))
+            return;
+        Post(new GameDataPacket(new ItemsPurchasedData((int)cost, bought), new MoneyData(_character!.Money)));
+    }
+
+    private void Sell(SaleItem[] items)
+    {
+        foreach (SaleItem item in items)
+        {
+            if (_inventory!.Find(Bag.Inventory, item.Slot)?.Template != item.Template
+                || catalog.FindItem(item.Template) is not { Price: > 0 } info
+                || _inventory.TryRemove(Bag.Inventory, item.Slot, item.Count) == null)
+                continue;
+            long amount = (long)info.Price * item.Count;
+            Post(new GameDataPacket(new ItemSoldData((ushort)item.Slot, item.Template, item.Count, (int)Math.Min(amount, MoneyData.Limit))));
+            AddMoney(_character!, amount); // Also sends the total, in case it reached the limit
+        }
+        Unlock(Bag.Inventory, [.. items.Select(i => (ushort)i.Slot)]);
+    }
+
     /// <summary>The attacks run in the background and also give money.</summary>
     private void AddMoney(Character character, long amount)
     {
@@ -222,6 +309,19 @@ internal sealed partial class ClientSession
         lock (_moneyLock)
             character.Money = (int)Math.Min(character.Money + amount, MoneyData.Limit);
         PostInWorld(character, new GameDataPacket(new MoneyData(character.Money)));
+    }
+
+    private bool TryPay(int amount)
+    {
+        Character character = _character!;
+        lock (_moneyLock)
+        {
+            if (amount < 0 || character.Money < amount)
+                return false;
+            character.Money -= amount;
+        }
+        Post(new GameDataPacket(new MoneyData(character.Money)));
+        return true;
     }
 
     private void Teleport(Position position)

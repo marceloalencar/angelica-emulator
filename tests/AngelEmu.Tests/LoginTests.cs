@@ -474,10 +474,10 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MonstersFightBackAndDropItems()
+    public async Task MonstersFightBackDropItemsAndNpcsServe()
     {
         NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 25, RespawnSeconds: 60),
-            new(11, 1299, 219.6f, 1130, Health: 25, RespawnSeconds: 60)];
+            new(20, 1301, 219.6f, 1130), new(11, 1299, 219.6f, 1130, Health: 25, RespawnSeconds: 60)];
         GameCatalog catalog = new(CharacterRules.Default,
             new Dictionary<int, ItemInfo>
             {
@@ -489,10 +489,11 @@ public sealed class LoginTests : IAsyncLifetime
                 [10] = new(10, 25, 1, 1) { Damage = 60, MaxDamage = 60, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 4 },
                 [11] = new(10, 25, 1, 1) { Money = 100, DropRolls = 1, DropCounts = [0, 1], Drops = [new Drop(1, 1)] }
             },
+            new Dictionary<int, NpcServices> { [20] = new(new Dictionary<int, int> { [33] = 2 }, [new Destination(7, new Position(2000, 220, 1130), 5, 1)], new HashSet<int>(), true) },
             [new Position(1300, 219.6f, 1130)]);
         await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
         using TestClient client = await EnterWorldAsync("test", "Fighter", 1, port: server.Port);
-        const string monster = "01001084", weak = "02001084", character = "01000000";
+        const string monster = "01001084", talker = "02001084", weak = "03001084", character = "01000000";
 
         // It hits back until the character dies: 60 of damage each time, of 100.
         await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
@@ -507,7 +508,10 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("1D00" + character + "0000" + "0080A244" + "9A995B43" + "00408D44", await WaitForAsync(client, "1D00"));
         Assert.StartsWith("0E00" + "0080A244", await WaitForAsync(client, "0E00"));
 
-        // The weak one falls and leaves a potion and money.
+        // The nurse helps, and then the weak one falls and leaves a potion and money.
+        await client.SendAsync(client.Encrypt(GameMessage("7802" + talker)));
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "04000000" + "00000000")));
+        Assert.Contains("6400000000000000" + "6400000000000000", await WaitForAsync(client, "2600" + "0100" + "0100" + "64"));
         await client.SendAsync(client.Encrypt(GameMessage("5902" + weak)));
         await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
         string item = await WaitForAsync(client, "1200");
@@ -517,20 +521,52 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("9800" + item[4..12] + character, await WaitForAsync(client, "9800"));
         Assert.Equal("1F00" + "01000000" + "0000000000000000" + "01000000" + "01000000" + "00" + "00", await WaitForAsync(client, "1F00"));
 
-        // Uses the potion.
+        // Uses the potion, buys a weapon and wears it.
         await client.SendAsync(client.Encrypt(GameMessage("7302" + "00" + "0000" + "01000000" + "01000000")));
         Assert.Equal("2E00" + "00" + "00" + "01000000" + "01000000" + "0C", await WaitForAsync(client, "2E00"));
         Assert.Equal("C600" + "0B000000" + "10270000", await WaitForAsync(client, "C600"));
+        string purchase = "01000000" + "30000000" + new string('0', 64) + "01000000" + "02000000" + "21000000" + "01000000";
+        await client.SendAsync(client.Encrypt(GameMessage("7802" + talker)));
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + purchase)));
+        Assert.Equal("4800" + "32000000" + "00000000" + "00" + "0100" + "02000000" + "00000000" + "01000000" + "0000" + "00", await WaitForAsync(client, "4800"));
+
+        // The client can't use it before knowing its attributes.
+        string details = "02000000" + "0000000000000000" + "01000000" + "0000000000000000" + "0000" + "4C00";
+        await client.SendAsync(client.Encrypt(GameMessage("6E02" + "00" + "01" + "00")));
+        string attributes = await WaitForAsync(client, "2800");
+        Assert.StartsWith("2800" + "00" + "00" + details, attributes);
+        Assert.Equal(2 * (2 + 30 + 76), attributes.Length);
+        await client.SendAsync(client.Encrypt(GameMessage("4A02" + "00" + "00")));
+        Assert.Equal("3000" + "00" + "00" + "00000000" + "01000000", await WaitForAsync(client, "3000"));
         Assert.Equal("B500" + "00" + "0000", await WaitForAsync(client, "B500"));
+        Assert.Equal("B500" + "01" + "0000", await WaitForAsync(client, "B500" + "01"));
+
+        await client.SendAsync(client.Encrypt(GameMessage("5202" + "01" + "00")));
+        Assert.StartsWith("2800" + "01" + "00" + details, await WaitForAsync(client, "2800"));
+        await client.SendAsync(client.Encrypt(GameMessage("5002" + "0C"))); // Does not exist here
+        await client.SendAsync(client.Encrypt(GameMessage("5002" + "01")));
+        Assert.StartsWith("2B00" + "01", await WaitForAsync(client, "2B00"));
 
         // The client locks the slots until the answer, even when there is nothing to do.
         await client.SendAsync(client.Encrypt(GameMessage("5702" + "03" + "03")));
         Assert.Equal("B500" + "00" + "0300", await WaitForAsync(client, "B500"));
+
+        // Buys another with what remains, and sells it for less.
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + purchase)));
+        string bought = await WaitForAsync(client, "4800");
+        string boughtSlot = bought[^6..^2];
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "02000000" + "14000000" + "01000000" + "02000000" + boughtSlot + "0000" + "01000000" + "0A000000")));
+        Assert.Equal("4900" + boughtSlot + "02000000" + "01000000" + "0A000000" + "0000000000000000", await WaitForAsync(client, "4900"));
+        Assert.StartsWith("5200" + "0A000000", await WaitForAsync(client, "5200"));
+
+        // Travels for 5 of the 10 that remain.
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "05000000" + "04000000" + "00000000")));
+        Assert.StartsWith("0E00" + "0000FA44", await WaitForAsync(client, "0E00"));
         await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
         await WaitForAsync(client, "A500");
         Character stored = _characters.Find(1)!;
-        Assert.Equal((100, 1300f), (stored.Money, stored.X));
-        Assert.Empty(new Inventory(stored, catalog)[Bag.Inventory]);
+        Assert.Equal((5, 2000f), (stored.Money, stored.X));
+        Assert.Equal(2, Assert.Single(new Inventory(stored, catalog)[Bag.Equipment]).Template);
     }
 
     /// <summary>Skips the messages until one that starts with any of these.</summary>

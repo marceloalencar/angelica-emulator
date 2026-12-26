@@ -169,7 +169,7 @@ public sealed class ClientDataTests : IDisposable
         new(2, ItemKind.Weapon, 1, 1, 2, 1, 1) { Damage = 100, MaxDamage = 200, AttackInterval = 1.2f, AttackRange = 3 },
         new(3, ItemKind.Ornament, 1, 1, 2, 1 << 9 | 1 << 10) { Health = 7 },
         new(4, ItemKind.Weapon, 1, 1, 2, 1, 1) { Strength = 6 }
-    }.ToDictionary(i => i.Id), new Dictionary<int, MonsterInfo>(), []);
+    }.ToDictionary(i => i.Id), new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>(), []);
 
     [Fact]
     public void OtherFilesAreRejected()
@@ -207,6 +207,12 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
         Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
 
+        GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 13641 });
+        Assert.Equal(36, catalog.FindServices(2161)!.Shop[0]);
+        Assert.NotNull(catalog.FindItem(36));
+        Destination destination = catalog.FindServices(2171)!.Destinations[3]; // Vila dos Eremitas
+        Assert.Equal((2103, 200, 1, 974f), (destination.Id, destination.Price, destination.Level, MathF.Round(destination.Position.X)));
+        Assert.Null(catalog.FindServices(13641));
 
         // A recorded character of the first class: 62 of vitality and 3 of magic.
         CharacterRules rules = elements.ReadRules();
@@ -242,7 +248,7 @@ public sealed class ClientDataTests : IDisposable
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
         byte[] first = Record(1852, (0, 13641));
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
-            (352, 5634), (892, 410)];
+            (352, 5634), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),

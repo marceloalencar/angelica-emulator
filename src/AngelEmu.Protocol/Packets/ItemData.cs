@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace AngelEmu.Protocol.Packets;
 
-// Items and bags. Most layouts come from recorded sessions, and the rest from
+// Items, bags and shops. Most layouts come from recorded sessions, and the rest from
 // older versions, checked with the sizes that the client expects.
 
 /// <param name="Data">Attributes of this one, in the client's own format. Empty for most items.</param>
@@ -121,6 +121,20 @@ public sealed record ItemDetailsData(Bag Bag, BagItem Item) : GameData(0x28)
     }
 }
 
+/// <param name="Amount">What it gave. The client adds it to the money.</param>
+public sealed record ItemSoldData(ushort Slot, int Template, int Count, int Amount) : GameData(0x49)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian(Slot);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt32LittleEndian(Count);
+        writer.WriteInt32LittleEndian(Amount);
+        writer.WriteInt32LittleEndian(0);               // In another currency, 64 bits
+        writer.WriteInt32LittleEndian(0);
+    }
+}
+
 /// <summary>The client shows how long until something can be used again.</summary>
 /// <param name="Number">Of a kind of item.</param>
 public sealed record CooldownData(int Number, TimeSpan Duration) : GameData(0xC6)
@@ -195,6 +209,28 @@ public sealed record ItemEquippedData(byte InventorySlot, byte EquipmentSlot, in
     }
 }
 
+public readonly record struct PurchasedItem(int Template, int Count, ushort Slot);
+
+/// <summary>The NPC sold these to the player.</summary>
+public sealed record ItemsPurchasedData(int Cost, IReadOnlyList<PurchasedItem> Items) : GameData(0x48)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Cost);
+        writer.WriteInt32LittleEndian(0);               // Paid in another currency
+        writer.WriteByte(0);
+        writer.WriteUInt16LittleEndian((ushort)Items.Count);
+        foreach (PurchasedItem item in Items)
+        {
+            writer.WriteInt32LittleEndian(item.Template);
+            writer.WriteInt32LittleEndian(0);           // Expires: never
+            writer.WriteInt32LittleEndian(item.Count);
+            writer.WriteUInt16LittleEndian(item.Slot);
+            writer.WriteByte(0);                        // Position in a player's shop
+        }
+    }
+}
+
 /// <summary>What a character wears, for the players who see it.</summary>
 /// <param name="Checksum">The same as in <see cref="NearbyCharacter"/>.</param>
 /// <param name="Items">The templates, by slot.</param>
@@ -211,6 +247,60 @@ public sealed record EquipmentData(int CharacterId, ushort Checksum, IReadOnlyDi
             writer.WriteInt32LittleEndian(Items[slot]);
             writer.WriteUInt16LittleEndian(0);          // Refinement and others
         }
+    }
+}
+
+/// <param name="Slot">In the shop, counting every page.</param>
+public readonly record struct PurchaseItem(int Template, int Slot, int Count);
+
+public readonly record struct SaleItem(int Template, int Slot, int Count);
+
+/// <summary>What the player asks to an NPC, with the content that depends on the service.</summary>
+public sealed record NpcServiceRequest(int Service, byte[] Content)
+{
+    public const int Buy = 1;
+    public const int Sell = 2;
+    public const int Heal = 4;
+    public const int Teleport = 5;
+    public const int LearnSkill = 9;
+
+    private const int MaxItems = 256;
+
+    public static NpcServiceRequest Parse(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        int service = reader.ReadInt32LittleEndian();
+        return new NpcServiceRequest(service, reader.ReadBytes((uint)reader.ReadInt32LittleEndian()).ToArray());
+    }
+
+    public int ParseNumber() => new PacketReader(Content).ReadInt32LittleEndian();
+
+    public PurchaseItem[] ParsePurchase()
+    {
+        PacketReader reader = new(Content);
+        reader.ReadBytes(32);                           // Zero. Other ways to pay
+        PurchaseItem[] items = new PurchaseItem[ReadCount(ref reader)];
+        for (int i = 0; i < items.Length; i++)
+            items[i] = new PurchaseItem(reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+        return items;
+    }
+
+    public SaleItem[] ParseSale()
+    {
+        PacketReader reader = new(Content);
+        SaleItem[] items = new SaleItem[ReadCount(ref reader)];
+        for (int i = 0; i < items.Length; i++)
+        {
+            items[i] = new SaleItem(reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+            reader.ReadInt32LittleEndian();             // Price?
+        }
+        return items;
+    }
+
+    private static int ReadCount(ref PacketReader reader)
+    {
+        int count = reader.ReadInt32LittleEndian();
+        return count is >= 0 and <= MaxItems ? count : throw new InvalidDataException("Too many items");
     }
 }
 

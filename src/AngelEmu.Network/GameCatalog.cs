@@ -167,12 +167,23 @@ public sealed record MonsterInfo(int Level, int Health, int Experience, int Spir
     }
 }
 
+/// <param name="Price">For going there.</param>
+public sealed record Destination(int Id, Position Position, int Price, int Level);
+
+/// <summary>What an NPC offers.</summary>
+/// <param name="Shop">The items by their position in the shop. The empty positions are left out.</param>
+/// <param name="Destinations">By their position in the list.</param>
+/// <param name="Skills">The ones that it teaches.</param>
+public sealed record NpcServices(
+    IReadOnlyDictionary<int, int> Shop, IReadOnlyList<Destination> Destinations, IReadOnlySet<int> Skills, bool Heals);
+
 /// <summary>The numbers of the game, which come from the client's data.</summary>
 /// <param name="towns">Where the characters appear after dying.</param>
 public sealed class GameCatalog(
     CharacterRules rules,
     IReadOnlyDictionary<int, ItemInfo> items,
     IReadOnlyDictionary<int, MonsterInfo> monsters,
+    IReadOnlyDictionary<int, NpcServices> services,
     IReadOnlyList<Position> towns)
 {
     /// <summary>For when the client's data is not available.</summary>
@@ -182,12 +193,14 @@ public sealed class GameCatalog(
 
     public static GameCatalog Create(CharacterRules rules)
     {
-        return new GameCatalog(rules, new Dictionary<int, ItemInfo>(), new Dictionary<int, MonsterInfo>(), []);
+        return new GameCatalog(rules, new Dictionary<int, ItemInfo>(), new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>(), []);
     }
 
     public ItemInfo? FindItem(int template) => items.GetValueOrDefault(template);
 
     public MonsterInfo? FindMonster(int template) => monsters.GetValueOrDefault(template);
+
+    public NpcServices? FindServices(int template) => services.GetValueOrDefault(template);
 
     /// <returns>Null when no town is known.</returns>
     public Position? FindTown(Position from) => towns.Count == 0 ? null : towns.MinBy(from.DistanceTo);

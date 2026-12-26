@@ -77,7 +77,21 @@ internal sealed partial class World
             if (Find(characterId, session) is Presence player
                 && player.VisibleNpcs.FirstOrDefault(n => n.Id == npcId) is Npc npc
                 && player.Position.DistanceTo(npc.Position) <= TalkDistance)
+            {
+                player.TalkingTo = npc;
                 session.Post(new GameDataPacket(new NpcGreetingData(npcId)));
+            }
+        }
+    }
+
+    /// <returns>What the NPC that the player talks with offers, or null when there is none near.</returns>
+    public NpcServices? FindServices(int characterId, ClientSession session)
+    {
+        lock (_lock)
+        {
+            return Find(characterId, session) is { TalkingTo: Npc npc, Fighter.IsDead: false } player
+                && player.Position.DistanceTo(npc.Position) <= TalkDistance
+                ? _catalog.FindServices(npc.Spawn.Template) : null;
         }
     }
 

@@ -26,7 +26,8 @@ characters, and starts entering the world.
 | Levels, attribute points, and health and mana by class | Not confirmed |
 | Loot, bag, equipment, potions | Not confirmed |
 | Monsters fighting back, dying, reviving in a town | Not confirmed |
-| Skills, other items, refining, NPC services, quests | Not started |
+| NPCs: buying, selling, healing, teleporting | Not confirmed |
+| Skills, other items, refining, quests | Not started |
 
 The target client is version 1.8.7. The real client creates
 and selects characters, and enters the world. A new character starts
@@ -88,7 +89,7 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 
 Setting `ClientPath` is recommended. The server reads from there the signature,
 which must match the data files of the client that connects, and the numbers of
-the classes, levels, items and monsters. Without it, every class has the
+the classes, levels, items, monsters and shops. Without it, every class has the
 same health, nobody levels up, and there are no items.
 
 In `angelemu.json`, write Windows paths with `/` or

@@ -247,6 +247,9 @@ internal sealed partial class World
         public HashSet<Npc> VisibleNpcs { get; } = [];
         public HashSet<Ground> VisibleItems { get; } = [];
 
+        /// <summary>The NPC that the player talks with, or null.</summary>
+        public Npc? TalkingTo { get; set; }
+
         /// <summary>The character or NPC that the player selected, or null.</summary>
         public int? TargetId { get; set; }
 

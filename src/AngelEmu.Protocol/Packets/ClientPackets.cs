@@ -134,6 +134,9 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Of one slot, after receiving an equipment.</summary>
     public const ushort ItemDetails = 0x252;
 
+    /// <summary>Of several slots, after a purchase.</summary>
+    public const ushort ItemsDetails = 0x26E;
+
     /// <summary>Asks for <see cref="BagData"/> again.</summary>
     public const ushort BagDetails = 0x250;
 
@@ -151,6 +154,8 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Exchanges a slot of the inventory with one of the equipment.</summary>
     public const ushort Equip = 0x24A;
 
+    /// <summary>See <see cref="NpcServiceRequest"/>.</summary>
+    public const ushort NpcService = 0x27E;
     public const ushort UseItem = 0x273;
 
     /// <summary>The client measures the time until the same number comes back.</summary>

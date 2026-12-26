@@ -43,6 +43,10 @@ public sealed class ClientElements
     private static readonly TableType Stones = new(352, 5634);
     private static readonly TableType Ammunition = new(892, 410);
     private static readonly TableType Monsters = new(1852, 13641);
+    private static readonly TableType Npcs = new(1092, 2109);
+    private static readonly TableType Shops = new(5448, 2241);
+    private static readonly TableType Teachers = new(1096, 2252);
+    private static readonly TableType Teleports = new(460, 2918);
     private static readonly TableType Classes = new(208, 2);
     private static readonly TableType Curves = new(668, PlayerCurveId);
 
@@ -79,13 +83,13 @@ public sealed class ClientElements
     }
 
     /// <summary>Everything that the server uses, for the NPCs that it has.</summary>
-    /// <param name="clientPath">Also has the places of the towns.</param>
+    /// <param name="clientPath">Also has the places where the NPCs teleport to.</param>
     /// <param name="templates">The NPCs and monsters to look for. The ones that don't exist are left out.</param>
     public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates)
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
-            ReadRules(), ReadItems(), ReadMonsters(templates),
+            ReadRules(), ReadItems(), ReadMonsters(templates), ReadServices(templates, places),
             [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)]);
     }
 
@@ -195,6 +199,52 @@ public sealed class ClientElements
         return items;
 
         static int Stack(byte[] record, int position) => Math.Clamp(ReadInt32(record, position), 1, 99_999);
+    }
+
+    private Dictionary<int, NpcServices> ReadServices(IReadOnlySet<int> templates, Dictionary<int, Place> places)
+    {
+        List<byte[]> npcs = [.. ReadRecords(Npcs, templates.Contains)];
+        Dictionary<int, byte[]> shops = Find(Shops, 740), teachers = Find(Teachers, 772), teleports = Find(Teleports, 780);
+        return npcs.ToDictionary(r => ReadInt32(r, 0), r => new NpcServices(
+            shops.TryGetValue(ReadInt32(r, 740), out byte[]? shop) ? ReadShop(shop) : [],
+            teleports.TryGetValue(ReadInt32(r, 780), out byte[]? teleport) ? ReadDestinations(teleport, places) : [],
+            teachers.TryGetValue(ReadInt32(r, 772), out byte[]? teacher)
+                ? Enumerable.Range(0, (teacher.Length - 72) / 4).Select(i => ReadInt32(teacher, 72 + 4 * i)).Where(id => id > 0).ToHashSet() : [],
+            ReadInt32(r, 776) != 0));
+
+        Dictionary<int, byte[]> Find(TableType type, int field)
+        {
+            HashSet<int> ids = [.. npcs.Select(r => ReadInt32(r, field))];
+            return ReadRecords(type, ids.Contains).ToDictionary(r => ReadInt32(r, 0));
+        }
+    }
+
+    /// <summary>8 pages of 32 items. The ones with other numbers are not sold for money.</summary>
+    private static Dictionary<int, int> ReadShop(byte[] record)
+    {
+        Dictionary<int, int> items = [];
+        for (int i = 0; i < 8 * 32; i++)
+        {
+            int position = 100 + i / 32 * 672 + i % 32 * 20;
+            if (ReadInt32(record, position) is > 0 and int item
+                && record.AsSpan(position + 4, 16).IndexOfAnyExcept((byte)0) < 0)
+                items[i] = item;
+        }
+        return items;
+    }
+
+    private static List<Destination> ReadDestinations(byte[] record, Dictionary<int, Place> places)
+    {
+        List<Destination> destinations = [];
+        for (int i = 72; i + 12 <= 456 && ReadInt32(record, i) != 0; i += 12)
+        {
+            // Position 0 of the client's list must remain the first, so nothing is left out.
+            Place? place = places.GetValueOrDefault(ReadInt32(record, i));
+            bool isReachable = place is { Map: 1 };
+            destinations.Add(new Destination(
+                ReadInt32(record, i), place?.Position ?? default, ReadInt32(record, i + 4), isReachable ? ReadInt32(record, i + 8) : int.MaxValue));
+        }
+        return destinations;
     }
 
     /// <summary>One in each line: id, "name", map, "position" and others, separated by tabs.</summary>
