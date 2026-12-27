@@ -6,7 +6,7 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 69 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 71 |
 | [Game messages from the client](#game-messages-from-the-client) | 319 | 34 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
@@ -1006,8 +1006,8 @@ does something with the message.
 | 0x12C | varies | yes | yes |  |  |
 | 0x12D | 12 | yes |  |  |  |
 | 0x12E | varies | yes |  |  |  |
-| 0x12F | varies | yes | yes |  |  |
-| 0x130 | 4 | yes | yes |  |  |
+| 0x12F | varies | yes | yes | `AnimationStartedData` | **Sends, not confirmed** |
+| 0x130 | 4 | yes | yes | `AnimationStoppedData` | **Sends, not confirmed** |
 | 0x131 | 9 | yes |  |  |  |
 | 0x132 | 5 | yes |  |  |  |
 | 0x133 | 9 | yes |  |  |  |

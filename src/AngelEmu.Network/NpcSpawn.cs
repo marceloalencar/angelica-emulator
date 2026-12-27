@@ -21,9 +21,11 @@ namespace AngelEmu.Network;
 /// <param name="Direction">Where it looks at. 256 is a full turn.</param>
 /// <param name="Health">0 or null when it can't be attacked.</param>
 /// <param name="Experience">For who kills it, like the spirit.</param>
+/// <param name="IdleAnimation">What it does from time to time, by its name in the client, or null.</param>
 public sealed record NpcSpawn(
     int Template, float X, float Height, float Z, byte Direction = 0,
-    long? Health = null, int? Experience = null, int? Spirit = null, int RespawnSeconds = 60)
+    long? Health = null, int? Experience = null, int? Spirit = null, int RespawnSeconds = 60,
+    string? IdleAnimation = null)
 {
     internal Position Position => new(X, Height, Z);
 }

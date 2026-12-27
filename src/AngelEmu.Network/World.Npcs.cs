@@ -292,6 +292,10 @@ internal sealed partial class World
         /// <summary>As in <see cref="Environment.TickCount64"/>.</summary>
         public long NextAttack { get; set; }
 
+        /// <summary>When the idle animation starts or stops.</summary>
+        public long NextAnimation { get; set; }
+        public bool IsAnimated { get; set; }
+
         public int Id => id;
         public NpcSpawn Spawn => spawn;
         public long MaxHealth => spawn.Health ?? 0;

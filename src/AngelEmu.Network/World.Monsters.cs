@@ -28,6 +28,11 @@ internal sealed partial class World
     private const float MinAttackRange = 2;
     private const byte RunMode = 1;
 
+    // Of the idle animations. The official server waits between 2 and 6 seconds in the recorded session.
+    private const int AnimationTime = 3000;
+    private const int MinAnimationPause = 2000;
+    private const int MaxAnimationPause = 6000;
+
     private bool _evenTick;
 
     private void Tick(long now)
@@ -44,12 +49,30 @@ internal sealed partial class World
                 UpdateVisibleNpcs(player);
         }
 
+        foreach (Npc npc in _npcs)
+        {
+            if (npc.Spawn.IdleAnimation is string animation && now >= npc.NextAnimation)
+                Animate(npc, animation, now);
+        }
         RemoveOldItems(now);
         _evenTick = !_evenTick;
         if (_evenTick)
         {
             AdvanceBuffs(now);
             Recover();
+        }
+    }
+
+    private void Animate(Npc npc, string animation, long now)
+    {
+        npc.IsAnimated = !npc.IsAnimated;
+        npc.NextAnimation = now + (npc.IsAnimated ? AnimationTime : Random.Shared.Next(MinAnimationPause, MaxAnimationPause));
+        GameDataPacket packet = new(npc.IsAnimated
+            ? new AnimationStartedData(npc.Id, animation, TimeSpan.FromMilliseconds(AnimationTime)) : new AnimationStoppedData(npc.Id));
+        foreach (Presence player in _characters.Values)
+        {
+            if (player.VisibleNpcs.Contains(npc))
+                player.Session.Post(packet);
         }
     }
 

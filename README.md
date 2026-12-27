@@ -122,6 +122,7 @@ The client does not say where they are, so the world is empty until you write
 | `Direction` | `0` | Where it looks at, from 0 to 255 |
 | `Health`, `Experience`, `Spirit` | from the client | Without `ClientPath`, a monster with no `Health` can't be attacked |
 | `RespawnSeconds` | `60` | Time to appear again after dying |
+| `IdleAnimation` | none | Name, in the client, of an animation to repeat from time to time |
 
 ## Code
 

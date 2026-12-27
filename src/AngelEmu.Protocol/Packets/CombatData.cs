@@ -12,6 +12,8 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using System.Text;
+
 namespace AngelEmu.Protocol.Packets;
 
 // NPCs, targets and combat. The layouts come from recorded sessions.
@@ -47,6 +49,30 @@ public sealed record NpcsNearbyData(IReadOnlyList<NearbyNpc> Npcs) : GameData(0x
 public sealed record NpcAppearedData(NearbyNpc Npc) : GameData(0x0B)
 {
     protected override void WriteBody(PacketWriter writer) => Npc.WriteTo(writer);
+}
+
+/// <summary>An NPC does something while it waits, until <see cref="AnimationStoppedData"/>.</summary>
+/// <param name="Name">Of the animation in the client, in Chinese.</param>
+public sealed record AnimationStartedData(int NpcId, string Name, TimeSpan Duration) : GameData(0x12F)
+{
+    private static readonly Encoding ClientEncoding = CodePagesEncodingProvider.Instance.GetEncoding(936)!;
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        byte[] name = ClientEncoding.GetBytes(Name);
+        writer.WriteInt32LittleEndian(NpcId);
+        writer.WriteInt32LittleEndian(1);               // This and the zeros are always the same in the recorded ones
+        writer.WriteInt32LittleEndian((int)Duration.TotalMilliseconds);
+        writer.WriteByte(0);
+        writer.WriteInt32LittleEndian(0);
+        writer.WriteInt32LittleEndian(name.Length);
+        writer.WriteBytes(name);
+    }
+}
+
+public sealed record AnimationStoppedData(int NpcId) : GameData(0x130)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(NpcId);
 }
 
 /// <summary>The same as <see cref="CharacterDisappearedData"/>, for many characters or NPCs.</summary>
