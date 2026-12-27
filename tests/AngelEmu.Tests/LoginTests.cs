@@ -38,6 +38,12 @@ public sealed class LoginTests : IAsyncLifetime
         new(200, 1600, 219.6f, 1130)
     ];
 
+    // It swims fast enough to be anywhere at once, so that the tests don't have to wait.
+    private static readonly Dictionary<byte, CharacterClass> FastClass = new()
+    {
+        [8] = new(1, 1, 2, 5, 1000, 5, 20, 20, 1, 1, 0, 0, 0, 0.8f, 2.5f)
+    };
+
     private readonly TempFolder _folder = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly AccountStore _accounts;
@@ -50,9 +56,9 @@ public sealed class LoginTests : IAsyncLifetime
     {
         _accounts = new AccountStore(_folder.File("test.db"));
         _characters = new CharacterStore(_folder.File("test.db"));
-        _listener = new ClientListener(0, Server, _accounts, _characters, [], GameCatalog.Empty, NullLoggerFactory.Instance);
+        _listener = new ClientListener(0, Server, _accounts, _characters, [], GameCatalog.Create(new CharacterRules(FastClass, [])), NullLoggerFactory.Instance);
         _listenerWithNpcs = new ClientListener(0, Server, _accounts, _characters, Npcs,
-            GameCatalog.Create(new CharacterRules(new Dictionary<byte, CharacterClass>(), [8, 1000])), NullLoggerFactory.Instance);
+            GameCatalog.Create(new CharacterRules(FastClass, [8, 1000])), NullLoggerFactory.Instance);
     }
 
     public Task InitializeAsync()
@@ -789,6 +795,38 @@ public sealed class LoginTests : IAsyncLifetime
         // Someone else's.
         await client.SendAsync(client.Encrypt(Convert.FromHexString("56080000000900000000")));
         AssertStartsWith("570CFFFFFFFF", await client.ReceiveAsync());
+    }
+
+    [Fact]
+    public async Task CharactersAreInspectedAndPutBackWhenTooFast()
+    {
+        GameCatalog catalog = new(CharacterRules.Default,
+            new Dictionary<int, ItemInfo> { [2] = new(2, ItemKind.Weapon, 1, 10, 50, 1) }, new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>(), []);
+        NpcSpawn[] npcs = [new(30, 1286, 219.6f, 1130, IdleAnimation: "休闲动作1")];
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
+        using TestClient first = await EnterWorldAsync("test", "First", 1, port: server.Port);
+        using TestClient second = await EnterWorldAsync("other", "Second", 2, port: server.Port);
+        Character wearer = _characters.Find(2)!;
+        wearer.Items = """[{"Bag":1,"Slot":0,"Template":2,"Count":1,"Data":"AQI="}]""";
+        _characters.Update(wearer);
+
+        await WaitForAsync(first, "0C00");
+        await first.SendAsync(first.Encrypt(GameMessage("3802" + "09000000"))); // Nobody
+        await first.SendAsync(first.Encrypt(GameMessage("3802" + "02000000")));
+        Assert.Equal("C600" + "11000000" + "88130000", await WaitForAsync(first, "C600"));
+        Assert.Equal("E400" + "02000000" + "00000000" + "1E000000" +
+            "01000000" + "00000000" + "02000000" + "0000000000000000" + "01000000" + "0000" + "0200" + "0102", await WaitForAsync(first, "E400"));
+
+        // As recorded, except for the number of the NPC.
+        Assert.Equal("2F01" + "01001084" + "01000000" + "B80B0000" + "00" + "00000000" + "09000000" + "D0DDCFD0B6AFD7F731", await WaitForAsync(second, "2F01"));
+        Assert.Equal("3001" + "01001084", await WaitForAsync(second, "3001"));
+
+        // 300 m in no time. The others don't see it, and then it continues from the last good place.
+        await first.SendAsync(first.Encrypt(GameMessage(StopAt(1584))));
+        Assert.Equal("B100" + "0080A044" + "9A995B43" + "00408D44" + "0400", await WaitForAsync(first, "B100"));
+        await first.SendAsync(first.Encrypt(GameMessage(StopAt(1300))));
+        Assert.StartsWith("2300" + "01000000" + "0080A244", await WaitForAsync(second, "2300", "0D00"));
     }
 
     /// <summary>Logs in, creates the character and enters the world.</summary>

@@ -31,6 +31,7 @@ characters, and starts entering the world.
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Not confirmed |
+| Refusing moves that are too fast | Normal moves are not refused. The rest is not confirmed |
 | Other skills, other items, refining, quests | Not started |
 
 The target client is version 1.8.7. The real client creates

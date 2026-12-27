@@ -325,6 +325,17 @@ public sealed record CharacterStoppedData(int CharacterId, StopMovingRequest Sto
     }
 }
 
+/// <summary>Puts the player's own character back, when it can't be where the client said.</summary>
+/// <param name="Stamp">Of the refused step. The client continues to count from it.</param>
+public sealed record PositionCorrectedData(Position Position, ushort Stamp) : GameData(0xB1)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WritePosition(Position);
+        writer.WriteUInt16LittleEndian(Stamp);
+    }
+}
+
 public sealed record CharacterSatDownData(int CharacterId) : GameData(0x6F)
 {
     protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);

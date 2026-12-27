@@ -31,6 +31,11 @@ internal sealed partial class ClientSession
     private readonly HashSet<ushort> _unsupported = [];
     private bool _inWorld;
 
+    // In seconds, for slow connections.
+    private const float MaxMoveDelay = 5;
+    private float _reach;
+    private long _lastMove;
+
     /// <summary>Sends a packet that another session caused, without waiting for it.</summary>
     public async void Post(ServerPacket packet)
     {
@@ -65,6 +70,7 @@ internal sealed partial class ClientSession
             EquipmentChecksum = _inventory.EquipmentChecksum
         };
         _fighter.Resume(Buff.Read(_character.Buffs, Environment.TickCount64), _character.Health, _character.Mana);
+        (_reach, _lastMove) = (MaxReach, Environment.TickCount64);
         await SendAsync(new PlayerFactionInfo(_character.Id, _character.Name), cancellation);
         await SendAsync(new GameDataPacket(
             new OwnPlaceData(position),
@@ -220,13 +226,14 @@ internal sealed partial class ClientSession
             case GameDataRequest.Move:
                 MoveRequest move = MoveRequest.Parse(request.Data);
                 StopAttack();
-                MoveTo(move.Next);
-                world.Move(_character!.Id, this, move.Next, null, new CharacterMovedData(_character.Id, move));
+                if (TryMoveTo(move.Next, move.Stamp))
+                    world.Move(_character!.Id, this, move.Next, null, new CharacterMovedData(_character.Id, move));
                 break;
 
             case GameDataRequest.StopMoving:
                 StopMovingRequest stop = StopMovingRequest.Parse(request.Data);
-                MoveTo(stop.Position);
+                if (!TryMoveTo(stop.Position, stop.Stamp))
+                    break;
                 _character!.Direction = stop.Direction;
                 world.Move(_character.Id, this, stop.Position, stop.Direction, new CharacterStoppedData(_character.Id, stop));
                 break;
@@ -306,10 +313,34 @@ internal sealed partial class ClientSession
         }
     }
 
+    // How far the character can still go, which grows with the time.
+    private float MaxReach => MaxSpeed * MaxMoveDelay + 5;
+
+    // The client decides how it moves, such as falling or jumping, so this only refuses what is clearly too far.
+    private float MaxSpeed => 2 * Math.Max(_fighter!.Stats.RunSpeed, Math.Max(_fighter.Stats.SwimSpeed, _fighter.Stats.FlySpeed));
+
+    /// <summary>When the character can't get there in that time, puts it back where it was.</summary>
+    private bool TryMoveTo(Position position, ushort stamp)
+    {
+        long now = Environment.TickCount64;
+        _reach = Math.Min(MaxReach, _reach + MaxSpeed * (now - _lastMove) / 1000);
+        _lastMove = now;
+        Position last = PositionOf(_character!);
+        float distance = last.DistanceTo(position);
+        if (distance > _reach)
+        {
+            logger.LogInformation("Character {Name} moved {Distance:F0} m too fast and was put back", _character!.Name, distance);
+            Post(new GameDataPacket(new PositionCorrectedData(last, stamp)));
+            return false;
+        }
+        MoveTo(position);
+        _reach -= distance;
+        return true;
+    }
+
     /// <summary>Stored in the database only when leaving the world.</summary>
     private void MoveTo(Position position)
     {
-        // TODO: check that the character can get there in that time.
         if (!position.IsFinite)
             throw new InvalidDataException("Invalid position");
         _character!.X = position.X;
