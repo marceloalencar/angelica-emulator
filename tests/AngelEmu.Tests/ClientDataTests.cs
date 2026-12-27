@@ -224,6 +224,11 @@ public sealed class ClientDataTests : IDisposable
         // The server has to choose from this one's list, so the client does not offer it by itself.
         NpcServices emissary = catalog.FindServices(29029)!;
         Assert.True(emissary.QuestsTaken.Contains(22631) && emissary.QuestsGiven.Count == 0);
+        QuestPool pool = Assert.Single(catalog.QuestPools);
+        Assert.Same(emissary.Pool, pool);
+        Assert.Equal((1, 54, 2, 29429, 29947, 0, 2, 0),
+            (pool.Id, pool.Quests.Count, pool.Size, pool.Item, pool.RedrawItem, pool.RedrawPrice, pool.MaxRedraws, pool.MaxAccepted));
+        Assert.Contains(22631, pool.Quests);
         Assert.Equal(36, catalog.FindServices(2161)!.Shop[0]);
         Assert.NotNull(catalog.FindItem(36));
         Destination destination = catalog.FindServices(2171)!.Destinations[3]; // Vila dos Eremitas

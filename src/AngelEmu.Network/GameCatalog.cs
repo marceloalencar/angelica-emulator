@@ -181,6 +181,28 @@ public sealed record NpcServices(
 
     /// <summary>The ones that are handed in to it, and also the parts of quests.</summary>
     public IReadOnlySet<int> QuestsTaken { get; init; } = new HashSet<int>();
+
+    /// <summary>For an NPC that offers a few quests to each character, instead of the same ones to all.</summary>
+    public QuestPool? Pool { get; init; }
+}
+
+/// <summary>Quests from which the server draws a few for each character every day.</summary>
+/// <param name="Id">From 1 to 32.</param>
+/// <param name="Size">How many are offered at a time.</param>
+public sealed record QuestPool(int Id, IReadOnlyCollection<int> Quests, int Size)
+{
+    /// <summary>One of it is used to accept a quest, or 0.</summary>
+    public int Item { get; init; }
+
+    /// <summary>One of it is used to draw again, or 0 when that costs <see cref="RedrawPrice"/>.</summary>
+    public int RedrawItem { get; init; }
+    public int RedrawPrice { get; init; }
+
+    /// <summary>How many times in a day, without counting the first draw, which is free.</summary>
+    public int MaxRedraws { get; init; }
+
+    /// <summary>How many can be accepted in a day, or 0 for no limit.</summary>
+    public int MaxAccepted { get; init; }
 }
 
 /// <summary>The numbers of the game, which come from the client's data.</summary>
@@ -204,6 +226,9 @@ public sealed class GameCatalog(
     public CharacterRules Rules => rules;
 
     public IReadOnlyCollection<int> TeleportPoints => teleportPoints ?? [];
+
+    /// <summary>Several NPCs may have the same one.</summary>
+    public IReadOnlyList<QuestPool> QuestPools { get; } = [.. services.Values.Select(s => s.Pool).OfType<QuestPool>().DistinctBy(p => p.Id)];
 
     public static GameCatalog Create(CharacterRules rules)
     {

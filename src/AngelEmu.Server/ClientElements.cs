@@ -224,17 +224,28 @@ public sealed class ClientElements
             ReadInt32(r, 776) != 0)
         {
             // With a number after the name, the server chooses some of them for each player,
-            // and the client does not offer the list by itself. That is not supported yet.
+            // and the client does not offer the list by itself.
             QuestsGiven = given.TryGetValue(ReadInt32(r, 760), out byte[]? giver) && ReadInt32(giver, 68) == 0
-                ? ReadNumbers(giver, 104) : new HashSet<int>(),
+                ? ReadNumbers(giver, 104, 8) : new HashSet<int>(),
+            Pool = giver != null && ReadInt32(giver, 68) is > 0 and <= 32 ? ReadPool(giver) : null,
             QuestsTaken = taken.TryGetValue(ReadInt32(r, 764), out byte[]? taker) ? ReadNumbers(taker, 68) : new HashSet<int>()
         });
 
         // From there to the end of the record. The empty places have 0.
-        static HashSet<int> ReadNumbers(byte[] record, int start)
+        static HashSet<int> ReadNumbers(byte[] record, int start, int step = 4)
         {
-            return Enumerable.Range(0, (record.Length - start) / 4).Select(i => ReadInt32(record, start + 4 * i)).Where(id => id > 0).ToHashSet();
+            return Enumerable.Range(0, (record.Length - start) / step).Select(i => ReadInt32(record, start + step * i)).Where(id => id > 0).ToHashSet();
         }
+
+        // The number of quests is there twice, with the same value except in one of them.
+        static QuestPool ReadPool(byte[] record) => new(ReadInt32(record, 68), ReadNumbers(record, 104, 8), ReadInt32(record, 92))
+        {
+            Item = ReadInt32(record, 72),
+            RedrawItem = ReadInt32(record, 76),
+            RedrawPrice = ReadInt32(record, 80),
+            MaxRedraws = ReadInt32(record, 84),
+            MaxAccepted = ReadInt32(record, 96)
+        };
 
         Dictionary<int, byte[]> Find(TableType type, int field)
         {

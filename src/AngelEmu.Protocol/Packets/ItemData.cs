@@ -299,6 +299,14 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
 
     public int ParseNumber() => new PacketReader(Content).ReadInt32LittleEndian();
 
+    /// <returns>The quest, and the pool that it was drawn from or 0. Without a quest, it asks to draw others from the pool.</returns>
+    public (int Quest, int Pool) ParseAccept()
+    {
+        // Then what the client thinks that drawing costs: an item and an amount of money.
+        PacketReader reader = new(Content);
+        return (reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+    }
+
     /// <returns>The quest, and which of its rewards the player chose.</returns>
     public (int Quest, int Reward) ParseHandIn()
     {

@@ -56,21 +56,80 @@ internal sealed partial class ClientSession
                     FinishQuest(chosen, request.Choice);
                 break;
 
+            case QuestRequest.Pools:
+                ShowPools();
+                break;
+
             default:
                 logger.LogInformation("Request {Kind} about quest {Quest} is not supported yet", request.Kind, request.QuestId);
                 break;
         }
     }
 
-    private void AcceptQuest(NpcServices services, int id)
+    private void AcceptQuest(NpcServices services, int id, int poolId)
     {
-        if (services.QuestsGiven.Contains(id) && catalog.FindQuest(id) is QuestInfo quest)
+        if (services.Pool is QuestPool pool && pool.Id == poolId)
+        {
+            if (id == 0)
+                DrawAgain(pool);
+            else
+                AcceptDrawn(pool, id);
+        }
+        else if (services.QuestsGiven.Contains(id) && catalog.FindQuest(id) is QuestInfo quest)
             StartQuest(quest);
         else
             logger.LogInformation("Quest {Quest} is not known, or this NPC does not give it", id);
     }
 
-    private void StartQuest(QuestInfo quest)
+    private void AcceptDrawn(QuestPool pool, int id)
+    {
+        if (_quests!.FindDrawn(pool) is not DrawnQuests drawn || !drawn.Quests.Contains((ushort)id)
+            || pool.MaxAccepted > 0 && drawn.Accepted >= pool.MaxAccepted
+            || pool.Item != 0 && !Has(new QuestItem(pool.Item, 1)) || catalog.FindQuest(id) is not QuestInfo quest)
+        {
+            logger.LogInformation("Character {Name} cannot accept quest {Quest}: it was not drawn, item {Item} is missing, or there were enough today",
+                _character!.Name, id, pool.Item);
+            return;
+        }
+        if (!StartQuest(quest))
+            return;
+        if (pool.Item != 0)
+            Take([new QuestItem(pool.Item, 1)]);
+        _quests.RemoveDrawn(pool, id);
+        Post(new GameDataPacket(_quests.DescribePools()));
+    }
+
+    private void DrawAgain(QuestPool pool)
+    {
+        CharacterInfo info = new(_character!.Info);
+        QuestItem item = new(pool.RedrawItem, 1);
+        // The client only refuses by itself when there are no more quests to accept.
+        if (_quests!.FindDrawn(pool) is not DrawnQuests drawn || drawn.Draws > pool.MaxRedraws
+            || pool.MaxAccepted > 0 && drawn.Accepted >= pool.MaxAccepted
+            || (item.Template != 0 ? !Has(item) : _character.Money < pool.RedrawPrice)
+            || !_quests.TryDraw(pool, info.Class, info.Gender, DateTimeOffset.Now))
+        {
+            logger.LogInformation("Character {Name} cannot draw the quests of pool {Pool} again: there were enough draws today, or item {Item} or {Price} coins are missing",
+                _character.Name, pool.Id, pool.RedrawItem, pool.RedrawPrice);
+            return;
+        }
+        if (item.Template != 0)
+            Take([item]);
+        else
+            TryPay(pool.RedrawPrice);
+        Post(new GameDataPacket(_quests.DescribePools()));
+    }
+
+    /// <summary>Also draws the quests of the day.</summary>
+    private void ShowPools()
+    {
+        CharacterInfo info = new(_character!.Info);
+        foreach (QuestPool pool in catalog.QuestPools)
+            _quests!.DrawDaily(pool, info.Class, info.Gender, DateTimeOffset.Now);
+        Post(new GameDataPacket(_quests!.DescribePools()));
+    }
+
+    private bool StartQuest(QuestInfo quest)
     {
         Character character = _character!;
         CharacterInfo info = new(character.Info);
@@ -80,12 +139,13 @@ internal sealed partial class ClientSession
         {
             logger.LogInformation("Character {Name} cannot start quest {Quest}, {Title}{Reason}", character.Name, quest.Id, quest.Name,
                 quest.IsSupported ? "" : ", which needs something that is not supported yet");
-            return;
+            return false;
         }
         _quests.Start(quest, now);
         logger.LogInformation("Character {Name} started quest {Quest}, {Title}", character.Name, quest.Id, quest.Name);
         Post(new GameDataPacket(new QuestStartedData((ushort)quest.Id, now)));
         Give(quest.GivenItems.Where(i => Random.Shared.NextDouble() < i.Chance));
+        return true;
     }
 
     private void AbandonQuest(int id)

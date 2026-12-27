@@ -260,6 +260,12 @@ internal sealed partial class ClientSession
 
             case GameDataRequest.Greet:
                 world.Greet(_character!.Id, this, new PacketReader(request.Data).ReadInt32LittleEndian());
+                // The day or the level may have changed since the last time.
+                if (world.FindServices(_character.Id, this)?.Pool != null)
+                {
+                    lock (_stateLock)
+                        ShowPools();
+                }
                 break;
 
             case GameDataRequest.OwnProperties:

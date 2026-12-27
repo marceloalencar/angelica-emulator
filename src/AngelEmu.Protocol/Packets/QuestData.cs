@@ -228,6 +228,41 @@ public sealed record QuestReadyData(ushort QuestId) : QuestChangedData(QuestId)
     private protected override byte Kind => 5;
 }
 
+/// <summary>Quests of a pool that the server chose for the character.</summary>
+/// <param name="Pool">From 1 to 32.</param>
+/// <param name="Draws">How many times it was done in that day, with the free one.</param>
+/// <param name="Time">Of the last draw.</param>
+/// <param name="Accepted">How many of them were accepted in that day.</param>
+public sealed record DrawnQuests(int Pool, IReadOnlyList<ushort> Quests, int Draws, DateTimeOffset Time, int Accepted)
+{
+    /// <summary>What the client has room for.</summary>
+    public const int MaxQuests = 10;
+}
+
+/// <summary>All the pools at the same time. The client ignores it when the size is another one.</summary>
+public sealed record QuestPoolsData(IReadOnlyCollection<DrawnQuests> Pools) : QuestChangedData(0)
+{
+    private const int PoolCount = 32;
+
+    private protected override byte Kind => 11;
+
+    private protected override void WriteChange(PacketWriter writer)
+    {
+        DrawnQuests?[] pools = [.. Enumerable.Range(1, PoolCount).Select(id => Pools.FirstOrDefault(p => p.Pool == id))];
+        foreach (DrawnQuests? pool in pools)
+        {
+            for (int i = 0; i < DrawnQuests.MaxQuests; i++)
+                writer.WriteUInt16LittleEndian(i < pool?.Quests.Count ? pool.Quests[i] : (ushort)0);
+        }
+        foreach (DrawnQuests? pool in pools)
+            writer.WriteUInt16LittleEndian((ushort)(pool?.Draws ?? 0));
+        foreach (DrawnQuests? pool in pools)
+            writer.WriteInt32LittleEndian((int)(pool?.Time.ToUnixTimeSeconds() ?? 0));
+        foreach (DrawnQuests? pool in pools)
+            writer.WriteByte((byte)Math.Min(pool?.Accepted ?? 0, byte.MaxValue));
+    }
+}
+
 /// <summary>
 /// The client shows it as a part of the reward. The messages that really give it
 /// are <see cref="QuestExperienceData"/> and <see cref="QuestItemReceivedData"/>.
@@ -303,6 +338,9 @@ public sealed record QuestRequest(byte Kind, ushort QuestId, byte Choice = 0)
 
     /// <summary>To start one that no NPC gives.</summary>
     public const byte Start = 4;
+
+    /// <summary>For <see cref="QuestPoolsData"/>.</summary>
+    public const byte Pools = 12;
 
     /// <summary>Ends a quest that no NPC has to receive, with the reward that the player chose.</summary>
     public const byte ChooseReward = 18;

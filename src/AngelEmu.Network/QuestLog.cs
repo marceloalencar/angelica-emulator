@@ -58,6 +58,7 @@ internal sealed class QuestLog
     private readonly List<StoredQuest> _unknown = [];
     private readonly Dictionary<int, bool> _finished = [];
     private readonly Dictionary<int, DateTimeOffset> _times = [];
+    private readonly Dictionary<int, DrawnQuests> _pools = [];
 
     public QuestLog(Character character, GameCatalog catalog)
     {
@@ -74,6 +75,7 @@ internal sealed class QuestLog
         }
         _finished = stored.Finished;
         _times = stored.Times;
+        _pools = stored.Pools ?? [];
     }
 
     /// <summary>Also the parts.</summary>
@@ -99,6 +101,44 @@ internal sealed class QuestLog
             && (!_times.TryGetValue(quest.Id, out DateTimeOffset last) || !IsSamePeriod(quest.Period, last, now))
             && quest.RequiredQuests.Count(IsCompleted) >= (quest.RequiredQuestCount == 0 ? quest.RequiredQuests.Count : quest.RequiredQuestCount)
             && !quest.ExcludedQuests.Any(id => Find(id) != null || _catalog.FindQuest(id) is QuestInfo other && IsDoneFor(other));
+    }
+
+    public QuestPoolsData DescribePools() => new([.. _pools.Values]);
+
+    public DrawnQuests? FindDrawn(QuestPool pool) => _pools.GetValueOrDefault(pool.Id);
+
+    /// <summary>The first draw of the day, unless it was already done.</summary>
+    public void DrawDaily(QuestPool pool, byte characterClass, byte gender, DateTimeOffset now)
+    {
+        // Without any quest it did not count, as the character may be able to do some of them later.
+        if (_pools.TryGetValue(pool.Id, out DrawnQuests? drawn) && IsSamePeriod(QuestPeriod.Day, drawn.Time, now))
+            return;
+        _pools.Remove(pool.Id);
+        TryDraw(pool, characterClass, gender, now);
+        Store();
+    }
+
+    /// <summary>Replaces what was drawn before. Only draws quests that the character can start now.</summary>
+    public bool TryDraw(QuestPool pool, byte characterClass, byte gender, DateTimeOffset now)
+    {
+        QuestInfo[] quests = [.. pool.Quests.Select(_catalog.FindQuest).OfType<QuestInfo>().Where(q => CanStart(q, characterClass, gender, now))];
+        if (quests.Length == 0)
+            return false;
+        Random.Shared.Shuffle(quests);
+        DrawnQuests? last = FindDrawn(pool);
+        _pools[pool.Id] = new DrawnQuests(pool.Id, [.. quests.Take(Math.Min(pool.Size, DrawnQuests.MaxQuests)).Select(q => (ushort)q.Id)],
+            (last?.Draws ?? 0) + 1, now, last?.Accepted ?? 0);
+        Store();
+        return true;
+    }
+
+    /// <summary>After starting a quest that was drawn.</summary>
+    public void RemoveDrawn(QuestPool pool, int id)
+    {
+        if (FindDrawn(pool) is not DrawnQuests drawn)
+            return;
+        _pools[pool.Id] = drawn with { Quests = [.. drawn.Quests.Where(q => q != id)], Accepted = drawn.Accepted + 1 };
+        Store();
     }
 
     public QuestEntry Start(QuestInfo quest, DateTimeOffset now)
@@ -161,7 +201,7 @@ internal sealed class QuestLog
     /// <summary>Also has to be called after changing an entry.</summary>
     public void Store()
     {
-        _character.Quests = JsonSerializer.Serialize(new StoredQuests([.. _active.Select(ToStored), .. _unknown], _finished, _times));
+        _character.Quests = JsonSerializer.Serialize(new StoredQuests([.. _active.Select(ToStored), .. _unknown], _finished, _times, _pools));
 
         static StoredQuest ToStored(QuestEntry entry) =>
             new(entry.Info.Id, entry.StartedAt, entry.Kills, entry.IsReady, [.. entry.Parts.Select(ToStored)]);
@@ -225,7 +265,8 @@ internal sealed class QuestLog
         static DateTime Monday(DateTime date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
     }
 
-    private sealed record StoredQuests(List<StoredQuest> Active, Dictionary<int, bool> Finished, Dictionary<int, DateTimeOffset> Times);
+    private sealed record StoredQuests(List<StoredQuest> Active, Dictionary<int, bool> Finished, Dictionary<int, DateTimeOffset> Times,
+        Dictionary<int, DrawnQuests>? Pools = null);
 
     private sealed record StoredQuest(int Id, DateTimeOffset StartedAt, ushort[] Kills, bool IsReady, List<StoredQuest> Parts);
 }

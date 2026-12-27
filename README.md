@@ -32,7 +32,7 @@ characters, and starts entering the world.
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Not confirmed |
 | Refusing moves that are too fast | Normal moves are not refused. The rest is not confirmed |
-| Quests: accepting, killing, handing in, giving up | Works, but only part of the quests, see below |
+| Quests: accepting, killing, handing in, giving up, and drawing the ones of the day | Works, but only part of the quests, see below |
 | Quests: collecting, reaching places | Not confirmed |
 | Other skills, other items, refining | Not started |
 
@@ -134,6 +134,10 @@ An NPC offers the quests that the client lists for it. The server refuses, with 
 message in the log, the ones that need something it does not have yet, such as
 reputation, a faction, a time of the day, or one of several parts chosen at
 random. Rewards of an unknown kind are skipped, also with a message in the log.
+
+Some NPCs, such as the ones of the "Contrato Divino", offer a few quests that the
+server draws for each character every day, among the ones that it can start. Drawing
+again and accepting may cost an item or money, as the client's data says.
 
 ## Code
 

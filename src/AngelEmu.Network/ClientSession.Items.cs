@@ -302,7 +302,8 @@ internal sealed partial class ClientSession
                 break;
 
             case NpcServiceRequest.AcceptQuest:
-                AcceptQuest(services, request.ParseNumber());
+                (int accepted, int pool) = request.ParseAccept();
+                AcceptQuest(services, accepted, pool);
                 break;
 
             case NpcServiceRequest.HandInQuest:

@@ -981,6 +981,97 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task QuestsAreDrawnForEachCharacter()
+    {
+        // The last one is for a higher level, so it is never drawn.
+        Dictionary<int, QuestInfo> quests = Enumerable.Range(300, 4).ToDictionary(id => id, id => new QuestInfo(id, "Drawn", QuestGoal.Talk) { MinLevel = id == 303 ? 50 : 1 });
+        NpcServices emissary = new(new Dictionary<int, int>(), [], new HashSet<int>(), false)
+        {
+            Pool = new QuestPool(2, quests.Keys, 2) { Item = 1, RedrawItem = 3, MaxRedraws = 1, MaxAccepted = 1 }
+        };
+        GameCatalog catalog = new(CharacterRules.Default,
+            Enumerable.Range(1, 3).ToDictionary(id => id, id => new ItemInfo(id, ItemKind.Other, 10, 0, 0)), new Dictionary<int, MonsterInfo>(),
+            new Dictionary<int, NpcServices> { [20] = emissary }, [], quests: quests.GetValueOrDefault);
+        NpcSpawn[] npcs = [new(20, 1286, 219.6f, 1130)];
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        using (TestClient first = await EnterWorldAsync("test", "Fighter", 1, port: server.Port))
+        {
+            await first.SendAsync(first.Encrypt(GameMessage("5A02" + "01000000")));
+            await WaitForAsync(first, "A500");
+        }
+        Character character = _characters.Find(1)!;
+        character.Items = """[{"Bag":0,"Slot":0,"Template":1,"Count":2},{"Bag":0,"Slot":1,"Template":3,"Count":2}]""";
+        _characters.Update(character);
+
+        using TestClient client = await EnterAgainAsync();
+        (ushort[] drawn, int draws, int accepted) = ReadPool(await WaitForAsync(client, "6A00"));
+        await client.SendAsync(client.Encrypt(GameMessage("7C02")));
+        await WaitForAsync(client, "2B00"); // The items were stored without their data
+        Assert.Equal((2, 1, 0), (drawn.Distinct().Count(), draws, accepted));
+        Assert.All(drawn, id => Assert.InRange(id, 300, 302));
+
+        // The same ones in the conversation, and then others for an item, only once.
+        await client.SendAsync(client.Encrypt(GameMessage("7802" + "01001084")));
+        Assert.Equal(drawn, ReadPool(await WaitForAsync(client, "6A00")).Quests);
+        await client.SendAsync(client.Encrypt(GameMessage(Accept(0))));
+        Assert.StartsWith("2E00" + "00" + "01" + "01000000" + "03000000", await WaitForAsync(client, "2E00"));
+        (drawn, draws, accepted) = ReadPool(await WaitForAsync(client, "6A00"));
+        Assert.Equal((2, 2, 0), (drawn.Distinct().Count(), draws, accepted));
+        await client.SendAsync(client.Encrypt(GameMessage(Accept(0))));
+
+        // Only what was drawn, and not more than one in a day.
+        await client.SendAsync(client.Encrypt(GameMessage(Accept(Enumerable.Range(300, 3).First(id => !drawn.Contains((ushort)id))))));
+        await client.SendAsync(client.Encrypt(GameMessage(Accept(drawn[1]))));
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + Convert.ToHexString(BitConverter.GetBytes(drawn[1])), await WaitForAsync(client, "6A00"));
+        Assert.StartsWith("2E00" + "00" + "00" + "01000000" + "01000000", await WaitForAsync(client, "2E00"));
+        (ushort[] rest, draws, accepted) = ReadPool(await WaitForAsync(client, "6A00"));
+        Assert.Equal([drawn[0], 0], rest);
+        Assert.Equal((2, 1), (draws, accepted));
+        await client.SendAsync(client.Encrypt(GameMessage(Accept(drawn[0]))));
+        await client.SendAsync(client.Encrypt(GameMessage("6A02" + "04000000" + "0C" + "00" + "0000")));
+        Assert.Equal(rest, ReadPool(await WaitForAsync(client, "6A00")).Quests);
+
+        // The next day.
+        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
+        await WaitForAsync(client, "A500");
+        character = _characters.Find(1)!;
+        string today = DateTime.Now.ToString("yyyy-MM-dd"), pools = character.Quests![character.Quests!.IndexOf("Pools")..];
+        Assert.Contains(today, pools);
+        character.Quests = character.Quests!.Replace(pools, pools.Replace(today, "2020-01-01"));
+        _characters.Update(character);
+        using TestClient again = await EnterAgainAsync();
+        (ushort[] next, draws, accepted) = ReadPool(await WaitForAsync(again, "6A00"));
+        Assert.Equal((2, 1, 0), (next.Distinct().Count(), draws, accepted));
+        Assert.DoesNotContain(drawn[1], next); // Still doing it
+
+        async Task<TestClient> EnterAgainAsync()
+        {
+            TestClient client = await ConnectAsync(port: server.Port);
+            await client.SendAsync(await client.LoginAsync("test", "secret"));
+            await client.ReceiveAsync();
+            await client.SendAsync(client.Encrypt(Convert.FromHexString("46050000000100")));
+            await client.ReceiveAsync();
+            await client.SendAsync(client.Encrypt(EnterWorld(1)));
+            await client.ReceiveAsync();
+            await client.SendAsync(client.Encrypt(GameMessage("6A02" + "04000000" + "0C" + "00" + "0000")));
+            return client;
+        }
+
+        static string Accept(int quest) => "7E02" + "07000000" + "10000000" + Convert.ToHexString(BitConverter.GetBytes(quest)) + "02000000" + new string('0', 16);
+
+        // The second pool, in the format of a recorded message.
+        static (ushort[] Quests, int Draws, int Accepted) ReadPool(string message)
+        {
+            byte[] data = Convert.FromHexString(message);
+            Assert.StartsWith("6A00" + "64030000" + "0B", message);
+            Assert.Equal(6 + 868, data.Length);
+            byte[] pools = data[10..];
+            Assert.Equal(0, BitConverter.ToUInt16(pools, 0));
+            return ([BitConverter.ToUInt16(pools, 20), BitConverter.ToUInt16(pools, 22)], BitConverter.ToUInt16(pools, 0x282), pools[0x341]);
+        }
+    }
+
+    [Fact]
     public async Task CharactersAreInspectedAndPutBackWhenTooFast()
     {
         GameCatalog catalog = new(CharacterRules.Default,
