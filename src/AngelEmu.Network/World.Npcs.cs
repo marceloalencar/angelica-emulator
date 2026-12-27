@@ -147,9 +147,10 @@ internal sealed partial class World
     }
 
     /// <summary>Hits with a skill, whose animation already ended.</summary>
-    /// <param name="power">Multiplies the character's damage, the physical or the magic one, whichever is higher.</param>
+    /// <param name="effect">Null when it is not known what the skill does.</param>
+    /// <param name="power">Used without the effect. Multiplies the character's damage, the physical or the magic one, whichever is higher.</param>
     /// <returns>Null when it can't be done anymore.</returns>
-    public Strike? CastAt(int characterId, ClientSession session, int targetId, int skillId, int mana, float power)
+    public Strike? CastAt(int characterId, ClientSession session, int targetId, int skillId, int mana, AttackEffect? effect, float power)
     {
         lock (_lock)
         {
@@ -158,9 +159,20 @@ internal sealed partial class World
                 return null;
             CharacterStats stats = caster.Fighter.Stats;
             caster.Fighter.Mana -= mana;
-            int damage = (int)(power * (stats.MaxMagicDamage > stats.MaxDamage
-                ? Roll(stats.MagicDamage, stats.MaxMagicDamage) : Roll(stats.Damage, stats.MaxDamage)));
-            return HitNpc(caster, npc, damage, dealt => new GameDataPacket(new SkillResultData(npc.Id, skillId, dealt, stats.AttackInterval)));
+            bool isMagic = effect?.IsMagic ?? stats.MaxMagicDamage > stats.MaxDamage;
+            double damage = isMagic ? Roll(stats.MagicDamage, stats.MaxMagicDamage) : Roll(stats.Damage, stats.MaxDamage);
+            damage = effect == null ? damage * power : damage * effect.Base / 100 + effect.Extra + effect.Equipment / 100
+                * (isMagic ? Roll(stats.EquipmentMagicDamage, stats.MaxEquipmentMagicDamage) : Roll(stats.EquipmentDamage, stats.MaxEquipmentDamage));
+            Strike strike = HitNpc(caster, npc, (int)Math.Min(damage, int.MaxValue), dealt =>
+            {
+                GameDataPacket seen = new(new SkillHitSeenData(characterId, npc.Id, skillId, dealt));
+                foreach (Presence other in caster.Visible)
+                    other.Session.Post(seen);
+                return new GameDataPacket(new SkillResultData(npc.Id, skillId, dealt, stats.AttackInterval));
+            });
+            if (effect != null)
+                AddLaterDamage(caster, npc, skillId, effect, npc.Info?.Defense ?? 0);
+            return strike;
         }
     }
 
@@ -173,17 +185,23 @@ internal sealed partial class World
         if (npc.Info is { MaxDamage: > 0 })
             npc.TargetId ??= attacker.Id;
         damage = Reduce(damage, npc.Info?.Defense ?? 0, attacker.Fighter.Level);
-        npc.Health = Math.Max(0, npc.Health - damage);
         attacker.Session.Post(describe(damage));
+        return new Strike(Wound(npc, damage, attacker.Id));
+    }
+
+    /// <returns>Null when it is still alive.</returns>
+    private Kill? Wound(Npc npc, int damage, int attackerId)
+    {
+        npc.Health = Math.Max(0, npc.Health - damage);
         foreach (Presence player in _characters.Values)
         {
             if (player.TargetId == npc.Id)
                 player.Session.Post(new GameDataPacket(npc.DescribeStatus()));
         }
         if (npc.Health > 0)
-            return new Strike(null);
-        return new Strike(new Kill(
-            npc.Spawn.Template, npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, attacker.Id)));
+            return null;
+        _laterDamage.RemoveAll(d => d.Npc == npc);
+        return new Kill(npc.Spawn.Template, npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, attackerId));
     }
 
     // The client only casts from the skill's own range, which the server does not know.

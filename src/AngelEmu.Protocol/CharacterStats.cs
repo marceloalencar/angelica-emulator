@@ -28,4 +28,10 @@ public sealed record CharacterStats(
     public int MaxMagicDamage { get; init; } = 1;
     public int Defense { get; init; } = 1;
     public int MagicDefense { get; init; }
+
+    // The part of the damage that comes from the equipment, which some skills use again.
+    public int EquipmentDamage { get; init; }
+    public int MaxEquipmentDamage { get; init; }
+    public int EquipmentMagicDamage { get; init; }
+    public int MaxEquipmentMagicDamage { get; init; }
 }

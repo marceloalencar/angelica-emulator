@@ -54,6 +54,7 @@ internal sealed partial class World
             if (npc.Spawn.IdleAnimation is string animation && now >= npc.NextAnimation)
                 Animate(npc, animation, now);
         }
+        AdvanceLaterDamage(now);
         RemoveOldItems(now);
         _evenTick = !_evenTick;
         if (_evenTick)

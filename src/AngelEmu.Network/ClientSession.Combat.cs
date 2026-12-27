@@ -84,6 +84,23 @@ internal sealed partial class ClientSession
             PostInWorld(character, new GameDataPacket(new AttackStoppedData(reason), StatusOf(character, fighter)));
     }
 
+    /// <summary>For a monster that fell without a hit, such as from bleeding. Does not wait for anything.</summary>
+    public void Receive(int characterId, World.Kill kill)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (_inWorld && _character is Character character && character.Id == characterId)
+                    await ReceiveAsync(character, kill);
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "What character {Id} gained was lost", characterId);
+            }
+        });
+    }
+
     /// <summary>What a kill gives. Completes after the monster fell.</summary>
     private async Task ReceiveAsync(Character character, World.Kill kill)
     {

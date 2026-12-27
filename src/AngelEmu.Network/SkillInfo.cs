@@ -28,6 +28,28 @@ public sealed record SkillLevel(int RequiredLevel, int Spirit, int Money, int Ma
 {
     /// <summary>Null when it does not help anyone, or when what it does is not supported yet.</summary>
     public SupportEffect? Support { get; init; }
+
+    /// <summary>Null when it does not attack, or when its damage is not known.</summary>
+    public AttackEffect? Attack { get; init; }
+}
+
+/// <summary>The damage of a skill. The defense of who receives it takes away from all of it.</summary>
+/// <param name="IsMagic">Uses the magic damage of the character and of its equipment, instead of the physical one.</param>
+public sealed record AttackEffect(bool IsMagic)
+{
+    /// <summary>In percent of the damage of the character.</summary>
+    public double Base { get; init; } = 100;
+
+    /// <summary>In percent of the damage of the equipment, added to the other.</summary>
+    public double Equipment { get; init; }
+    public double Extra { get; init; }
+
+    /// <summary>In total, little by little during the next <see cref="Seconds"/>.</summary>
+    public double Later { get; init; }
+    public int Seconds { get; init; }
+
+    /// <summary>Of the bleeding, poison or other, as in <see cref="BuffInfo.Icon"/>. 0 when it is not known.</summary>
+    public int Icon { get; init; }
 }
 
 /// <summary>What the client says about a skill.</summary>

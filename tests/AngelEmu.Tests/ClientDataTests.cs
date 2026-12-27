@@ -242,7 +242,7 @@ public sealed class ClientDataTests : IDisposable
         {
             SkillInfo tiger = skills.Find(54)!;
             Assert.Equal((0, SkillType.Attack, 10), (tiger.Class, tiger.Type, tiger.Levels.Count));
-            Assert.Equal(new SkillLevel(9, 1000, 0, 12, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1)), tiger.Levels[0]);
+            Assert.Equal(new SkillLevel(9, 1000, 0, 12, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1)), tiger.Levels[0] with { Attack = null });
             Assert.Equal((54, 64000, 75), (tiger.Levels[9].RequiredLevel, tiger.Levels[9].Spirit, tiger.Levels[9].Mana));
             Assert.Equal((4, SkillType.Passive), (skills.Find(82)!.Class, skills.Find(6)!.Type));
             Assert.Null(skills.Find(65000));
@@ -257,6 +257,31 @@ public sealed class ClientDataTests : IDisposable
             foreach (int id in new[] { 15, 77, 82, 83, 89, 90, 91, 96, 111, 114, 115, 120, 121, 122, 124, 155, 176, 177, 178, 179, 180, 181, 191, 192, 193, 194,
                 244, 254, 307, 308, 762, 1124, 1139, 1360, 1379, 1381, 1382, 4944 })
                 Assert.All(skills.Find(id)!.Levels, l => Assert.NotNull(l.Support));
+
+            // A recorded character did between 199 and 269 with the first one, and 45 each time with the bleeding.
+            Assert.Equal(new AttackEffect(false) { Extra = 174.4 }, Round(skills.Find(102)!.Levels[1].Attack!));
+            Assert.Equal(new AttackEffect(false) { Later = 297.7, Seconds = 15, Icon = 17 }, Round(skills.Find(195)!.Levels[1].Attack!));
+            Assert.Equal(new AttackEffect(true) { Base = 90, Equipment = 70.2, Extra = 269.1 }, Round(skills.Find(2571)!.Levels[2].Attack!));
+            Assert.Equal(new AttackEffect(false) { Equipment = 65, Extra = 3871.3 }, Round(skills.Find(63)!.Levels[2].Attack!));
+            List<string> wrong = [];
+            foreach (SkillInfo skill in Enumerable.Range(1, 5200).Select(skills.Find).OfType<SkillInfo>().Where(s => s.Levels.Any(l => l.Attack != null)))
+            {
+                Assert.Equal(SkillType.Attack, skill.Type);
+                for (int i = 0; i < skill.Levels.Count; i++)
+                {
+                    AttackEffect attack = skill.Levels[i].Attack!;
+                    if (!(attack is { Base: >= 0 and <= 300, Equipment: >= 0 and <= 1000, Extra: >= 0 and < 100_000, Later: >= 0 and < 100_000 }
+                        && attack.Base + attack.Equipment >= 40 && attack.Extra + attack.Later + attack.Equipment + (attack.Base - 100) > 1))
+                        wrong.Add($"{skill.Id} level {i + 1}: {attack}");
+                }
+                if (Sum(skill.Levels[^1]) < Sum(skill.Levels[0]))
+                    wrong.Add($"{skill.Id} gets weaker");
+            }
+            Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+            Assert.Equal((110, 642.7), (skills.Find(126)!.Levels[0].Attack!.Equipment, Math.Round(skills.Find(126)!.Levels[0].Attack!.Extra, 1)));
+
+            static double Sum(SkillLevel level) => level.Attack!.Equipment + level.Attack.Extra + level.Attack.Later;
+            static AttackEffect Round(AttackEffect e) => e with { Equipment = Math.Round(e.Equipment, 1), Extra = Math.Round(e.Extra, 1), Later = Math.Round(e.Later, 1) };
             SkillInfo first = skills.Find(1)!;
             Assert.Equal((0, SkillType.Attack), (first.Class, first.Type));
             Assert.InRange(first.Levels[0].RequiredLevel, 0, 6);

@@ -237,6 +237,42 @@ public sealed record CharacterRevivedData(int CharacterId, Position Position) : 
     }
 }
 
+/// <summary>For those who see someone else's skill hit. The player who used it receives <see cref="SkillResultData"/>.</summary>
+public sealed record SkillHitSeenData(int AttackerId, int TargetId, int SkillId, long Damage) : GameData(0x8F)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(AttackerId);
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt32LittleEndian(SkillId);
+        writer.WriteInt64LittleEndian(Damage);
+        writer.WriteInt32LittleEndian(0);           // Critical and others
+        writer.WriteBytes([5, 0]);                  // As recorded
+    }
+}
+
+/// <summary>What bleeding, poison and others take, a little at a time.</summary>
+public sealed record EffectDamageData(int TargetId, long Damage) : GameData(0x7A)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt64LittleEndian(Damage);
+    }
+}
+
+/// <summary>Comes with <see cref="EffectDamageData"/> and says which skill caused it.</summary>
+public sealed record EffectSourceData(int CharacterId, int TargetId, long Damage, int SkillId) : GameData(0x25B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt64LittleEndian(Damage);
+        writer.WriteInt32LittleEndian(SkillId);
+    }
+}
+
 /// <summary>The player took money from a monster. The total is in <see cref="MoneyData"/>.</summary>
 public sealed record MoneyPickedUpData(int Amount) : GameData(0x1E)
 {

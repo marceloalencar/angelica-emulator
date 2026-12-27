@@ -26,7 +26,7 @@ internal sealed partial class ClientSession
     // Between casting a skill and the end of its animation. It depends on the skill, and this is the average of the recorded ones.
     private static readonly TimeSpan AnimationTime = TimeSpan.FromSeconds(0.8);
 
-    // TODO: find the damage of each skill. The client only has it inside the descriptions.
+    // Not from the official server. Only for the skills whose damage is not known.
     private const float SkillDamage = 1.5f;
     private const float SkillDamagePerLevel = 0.1f;
 
@@ -122,7 +122,8 @@ internal sealed partial class ClientSession
                 world.Show(character.Id, this, new InstantSkillCastData(character.Id, target, skill.Id, (byte)level));
             if (numbers.Support is SupportEffect support)
                 world.Support(character.Id, this, target, skill.Id, level, numbers.Mana, support);
-            else if (world.CastAt(character.Id, this, target, skill.Id, numbers.Mana, SkillDamage + SkillDamagePerLevel * level) is World.Strike strike)
+            else if (world.CastAt(character.Id, this, target, skill.Id, numbers.Mana, numbers.Attack,
+                SkillDamage + SkillDamagePerLevel * level) is World.Strike strike)
             {
                 PostStatus();
                 if (strike.Kill is World.Kill kill)

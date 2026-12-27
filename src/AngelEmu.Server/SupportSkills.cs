@@ -22,6 +22,13 @@ namespace AngelEmu.Server;
 /// </summary>
 public readonly struct SkillNumbers(long[] values)
 {
+    /// <summary>For the ones that are floating-point numbers. The others can't be read like this.</summary>
+    public double Fraction(int place)
+    {
+        double value = BitConverter.Int64BitsToDouble(values[place]);
+        return double.IsFinite(value) ? Math.Max(0, value) : 0;
+    }
+
     // The upper half may have anything.
     public int this[int place] => (int)values[place];
 

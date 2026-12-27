@@ -77,7 +77,11 @@ public sealed class CharacterRules(IReadOnlyDictionary<byte, CharacterClass> cla
             MagicDamage = 1 + (int)(items.Sum(i => i.MagicDamage) * magicBonus),
             MaxMagicDamage = 1 + (int)(items.Sum(i => i.MaxMagicDamage) * magicBonus),
             Defense = 1 + items.Sum(i => i.Defense),
-            MagicDefense = items.Sum(i => i.MagicDefense)
+            MagicDefense = items.Sum(i => i.MagicDefense),
+            EquipmentDamage = items.Sum(i => i.Damage),
+            MaxEquipmentDamage = items.Sum(i => i.MaxDamage),
+            EquipmentMagicDamage = items.Sum(i => i.MagicDamage),
+            MaxEquipmentMagicDamage = items.Sum(i => i.MaxMagicDamage)
         };
     }
 

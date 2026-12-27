@@ -141,7 +141,8 @@ public sealed class ClientSkills
                 Math.Max(0, Call(skill, _mana)), TimeSpan.FromMilliseconds(Math.Max(0, Call(skill, _cooldown))),
                 TimeSpan.FromMilliseconds(Math.Max(0, Call(skill, _castTime))))
             {
-                Support = SupportSkills.Contains(id) ? SupportSkills.Describe(id, ReadDescription(id, i + 1)) : null
+                Support = SupportSkills.Contains(id) ? SupportSkills.Describe(id, ReadDescription(id, i + 1)) : null,
+                Attack = AttackSkills.Contains(id) ? AttackSkills.Describe(id, ReadDescription(id, i + 1)) : null
             };
         }
         return new SkillInfo(id, Marshal.ReadInt32(data, ClassOffset), (SkillType)Marshal.ReadByte(data, TypeOffset), levels);

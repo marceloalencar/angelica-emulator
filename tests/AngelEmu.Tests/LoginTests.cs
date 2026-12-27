@@ -1103,14 +1103,63 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.StartsWith("2300" + "01000000" + "0080A244", await WaitForAsync(second, "2300", "0D00"));
     }
 
+    [Fact]
+    public async Task SkillsDoTheirDamage()
+    {
+        SkillInfo[] skills =
+        [
+            new(5, 8, SkillType.Attack, [new SkillLevel(1, 3, 0, 10, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(50))
+                { Attack = new AttackEffect(false) { Base = 200, Equipment = 50, Extra = 5, Later = 1000, Seconds = 3, Icon = 17 } }])
+        ];
+        NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 200, Experience: 7, RespawnSeconds: 60)];
+        GameCatalog catalog = new(CharacterRules.Default,
+            new Dictionary<int, ItemInfo> { [2] = new(2, ItemKind.Weapon, 1, 10, 50, 1) { Damage = 30, MaxDamage = 30, AttackInterval = 1, AttackRange = 3 } },
+            new Dictionary<int, MonsterInfo>
+            {
+                [10] = new(10, 25, 1, 1) { Damage = 4, MaxDamage = 4, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 4 }
+            }, new Dictionary<int, NpcServices>(), [], id => Array.Find(skills, s => s.Id == id));
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
+        using TestClient client = await EnterWorldAsync("test", "Fighter", 1, port: server.Port, prepare: character =>
+        {
+            character.Spirit = 3;
+            character.Items = """[{"Bag":1,"Slot":0,"Template":2,"Count":1}]""";
+        });
+        using TestClient other = await EnterWorldAsync("other", "Watcher", 2, port: server.Port);
+        const string monster = "01001084", one = "01000000", skill = "05000000";
+        await client.SendAsync(client.Encrypt(GameMessage("1A03" + skill)));
+        Assert.Equal("5E00" + "03000000", await WaitForAsync(client, "5E00"));
+
+        // The weapon gives 30 * (1 + 5 / 150) = 31, so 2 * 31 + 30 / 2 + 5 = 82.
+        await client.SendAsync(client.Encrypt(GameMessage("7202" + skill + "00" + "01" + monster)));
+        Assert.StartsWith("8E00" + monster + skill + "5200000000000000", await WaitForAsync(client, "8E00"));
+        Assert.StartsWith("8F00" + one + monster + skill + "5200000000000000", await WaitForAsync(other, "8F00"));
+        Assert.Equal("7C00" + monster + "0040" + new string('0', 68), await WaitForAsync(client, "7C00"));
+        Assert.StartsWith("7D00" + monster + "0100" + "1100" + "0000" + "0100", await WaitForAsync(other, "7D00"));
+        Assert.Equal("7B00", await WaitForAsync(client, "7B00"));
+
+        // Bleeding ends it.
+        Assert.Equal("7A00" + monster + "E803000000000000", await WaitForAsync(client, "7A00"));
+        Assert.Equal("5B02" + one + monster + "E803000000000000" + skill, await WaitForAsync(client, "5B02"));
+        Assert.Equal("1400" + monster + one, await WaitForAsync(client, "1400"));
+        Assert.Equal("2400" + "07000000" + "00000000", await WaitForAsync(client, "2400"));
+    }
+
     /// <summary>Logs in, creates the character and enters the world.</summary>
-    private async Task<TestClient> EnterWorldAsync(string user, string character, int id, bool withNpcs = false, int? port = null)
+    /// <param name="prepare">Changes the character before it enters.</param>
+    private async Task<TestClient> EnterWorldAsync(string user, string character, int id, bool withNpcs = false, int? port = null, Action<Character>? prepare = null)
     {
         TestClient client = await ConnectAsync(withNpcs: withNpcs, port: port);
         await client.SendAsync(await client.LoginAsync(user, "secret"));
         await client.ReceiveAsync();
         await client.SendAsync(client.Encrypt(CreateRole(character)));
         await client.ReceiveAsync();
+        if (prepare != null)
+        {
+            Character created = _characters.Find(id)!;
+            prepare(created);
+            _characters.Update(created);
+        }
         await client.SendAsync(client.Encrypt(Convert.FromHexString("4605" + id.ToString("X8") + "00")));
         await client.ReceiveAsync();
         await client.SendAsync(client.Encrypt(EnterWorld(id)));

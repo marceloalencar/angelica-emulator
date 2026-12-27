@@ -6,7 +6,7 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 80 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 83 |
 | [Game messages from the client](#game-messages-from-the-client) | 319 | 36 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
@@ -825,7 +825,7 @@ does something with the message.
 | 0x77 | 4 | yes |  |  |  |
 | 0x78 | 21 | yes |  |  |  |
 | 0x79 | 13 | yes |  |  |  |
-| 0x7A | 12 | yes | yes |  |  |
+| 0x7A | 12 | yes | yes | `EffectDamageData` | **Sends, not confirmed** |
 | 0x7B | varies | yes | yes | `OwnSkillFinishedData` | **Sends, not confirmed** |
 | 0x7C | 40 | yes | yes | `VisibleEffectsData` | **Sends** |
 | 0x7D | varies | yes | yes | `BuffsData` | **Sends** |
@@ -846,7 +846,7 @@ does something with the message.
 | 0x8C | 13 | yes |  |  |  |
 | 0x8D | 5 | yes | yes |  |  |
 | 0x8E | 22 | yes | yes | `SkillResultData` | **Sends, not confirmed** |
-| 0x8F | 26 | yes | yes |  |  |
+| 0x8F | 26 | yes | yes | `SkillHitSeenData` | **Sends, not confirmed** |
 | 0x90 | 23 | yes | yes |  |  |
 | 0x91 | 12 | yes |  |  |  |
 | 0x92 | 4 | yes |  |  |  |
@@ -1306,7 +1306,7 @@ does something with the message.
 | 0x258 | varies | yes |  |  |  |
 | 0x259 | 4 | yes |  |  |  |
 | 0x25A | 20 | yes |  |  |  |
-| 0x25B | 20 | yes | yes |  |  |
+| 0x25B | 20 | yes | yes | `EffectSourceData` | **Sends, not confirmed** |
 | 0x25C | 176 | yes |  |  |  |
 | 0x25D | 20 | yes |  |  |  |
 | 0x25E | varies | yes | yes |  |  |

@@ -29,7 +29,7 @@ characters, and starts entering the world.
 | Monsters fighting back, dying, reviving in a town | Works |
 | NPCs: teleporting, teaching skills | Works |
 | NPCs: buying, selling, healing | Not confirmed |
-| Attack skills | Works, but their damage is an approximation |
+| Attack skills | Works. The damage of the main ones up to level 59 is not confirmed, and the one of the others is an approximation |
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Not confirmed |
