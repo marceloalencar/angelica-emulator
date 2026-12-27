@@ -47,7 +47,10 @@ internal sealed partial class World
         RemoveOldItems(now);
         _evenTick = !_evenTick;
         if (_evenTick)
+        {
+            AdvanceBuffs(now);
             Recover();
+        }
     }
 
     /// <returns>True when it moved.</returns>
@@ -112,16 +115,18 @@ internal sealed partial class World
         return true;
     }
 
-    private static void Hit(Npc npc, MonsterInfo info, Presence target, long now)
+    private void Hit(Npc npc, MonsterInfo info, Presence target, long now)
     {
         Fighter fighter = target.Fighter;
         int damage = Reduce(Roll(info.Damage, info.MaxDamage), fighter.Stats.Defense, info.Level);
         fighter.Health = Math.Max(0, fighter.Health - damage);
         fighter.LastFight = now;
         target.Session.Post(new GameDataPacket(new OwnDamageData(npc.Id, damage, (byte)Math.Clamp(info.AttackInterval * 20, 1, 255))));
-        target.Session.PostStatus();
+        ShowStatus(target);
         if (!fighter.IsDead)
             return;
+        if (fighter.RemoveBuffs(_ => true))
+            ShowBuffs(target);
 
         npc.TargetId = null;
         target.Session.Post(new GameDataPacket(new OwnDeathData(npc.Id, target.Position)));
@@ -146,7 +151,7 @@ internal sealed partial class World
                 continue;
             fighter.Health = Math.Min(fighter.Stats.Health, fighter.Health + fighter.Stats.HealthRecovery);
             fighter.Mana = Math.Min(fighter.Stats.Mana, fighter.Mana + fighter.Stats.ManaRecovery);
-            player.Session.PostStatus();
+            ShowStatus(player);
         }
     }
 

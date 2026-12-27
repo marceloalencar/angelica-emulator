@@ -114,6 +114,7 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.CastSkill:
+            case GameDataRequest.CastInstantSkill:
                 Cast(CastSkillRequest.Parse(request.Data));
                 break;
 
@@ -199,7 +200,7 @@ internal sealed partial class ClientSession
             fighter.Update(stats, character.Level);
             fighter.EquipmentChecksum = _inventory.EquipmentChecksum;
         });
-        PostInWorld(character, new GameDataPacket(new OwnPropertiesData(stats, _fighter!.Health)));
+        PostInWorld(character, new GameDataPacket(new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats)));
     }
 
     private static EquipmentData DescribeEquipment(int characterId, Inventory inventory)

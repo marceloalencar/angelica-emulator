@@ -108,6 +108,11 @@ internal sealed partial class World
         }
         if (nearby.Count > 0)
             entering.Session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
+        foreach (Presence other in entering.Visible)
+        {
+            ShowEffects(other, entering);
+            ShowEffects(entering, other);
+        }
         UpdateVisibleNpcs(entering);
         UpdateVisibleItems(entering);
     }
@@ -146,6 +151,8 @@ internal sealed partial class World
                     See(moving, other);
                     moving.Session.Post(new GameDataPacket(new CharacterAppearedData(other.Describe())));
                     other.Session.Post(new GameDataPacket(new CharacterAppearedData(moving.Describe())));
+                    ShowEffects(other, moving);
+                    ShowEffects(moving, other);
                 }
                 else if (distance > DisappearDistance)
                 {

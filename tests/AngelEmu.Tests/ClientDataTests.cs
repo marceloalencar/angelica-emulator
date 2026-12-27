@@ -225,6 +225,17 @@ public sealed class ClientDataTests : IDisposable
             Assert.Equal((54, 64000, 75), (tiger.Levels[9].RequiredLevel, tiger.Levels[9].Spirit, tiger.Levels[9].Mana));
             Assert.Equal((4, SkillType.Passive), (skills.Find(82)!.Class, skills.Find(6)!.Type));
             Assert.Null(skills.Find(65000));
+
+            // The numbers of the descriptions that the client shows.
+            Assert.Null(tiger.Levels[0].Support);
+            Assert.Equal(new Healing(665, 40), skills.Find(113)!.Levels[9].Support!.Healing);
+            Assert.Equal(new Healing(1230), Assert.Single(skills.Find(116)!.Levels[9].Support!.Buffs).Healing);
+            BuffInfo speed = Assert.Single(skills.Find(76)!.Levels[9].Support!.Buffs);
+            Assert.Equal((44, 90, TimeSpan.FromSeconds(15)), (speed.Icon, speed.Changes[BuffStat.Speed], speed.Duration));
+            Assert.Equal(TimeSpan.FromSeconds(10), skills.Find(2596)!.Levels[9].Support!.Buffs[0].Duration);
+            foreach (int id in new[] { 15, 77, 82, 83, 89, 90, 91, 96, 111, 114, 115, 120, 121, 122, 124, 155, 176, 177, 178, 179, 180, 181, 191, 192, 193, 194,
+                244, 254, 307, 308, 762, 1124, 1139, 1360, 1379, 1381, 1382, 4944 })
+                Assert.All(skills.Find(id)!.Levels, l => Assert.NotNull(l.Support));
             SkillInfo first = skills.Find(1)!;
             Assert.Equal((0, SkillType.Attack), (first.Class, first.Type));
             Assert.InRange(first.Levels[0].RequiredLevel, 0, 6);

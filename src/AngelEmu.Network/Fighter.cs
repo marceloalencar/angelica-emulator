@@ -25,9 +25,17 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     // Not from the official server, where it is not known.
     private const long ProtectionTime = 30_000;
 
+    private readonly List<Buff> _buffs = [];
     private long _protectedUntil = long.MinValue;
 
+    /// <summary>With the temporary effects.</summary>
     public CharacterStats Stats { get; private set; } = stats;
+
+    /// <summary>Without the temporary effects.</summary>
+    public CharacterStats BaseStats { get; private set; } = stats;
+
+    public IReadOnlyList<Buff> Buffs => _buffs;
+    public int ExtraDamage => _buffs.Sum(b => b.ExtraDamage);
     public int Level { get; private set; } = level;
 
     // Someone who left while dead comes back with a little health.
@@ -53,14 +61,92 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     public bool IsFighting => Environment.TickCount64 - LastFight < RecoveryDelay;
 
     /// <summary>After changing the level, the attributes or the equipment. Who was complete remains so.</summary>
-    public void Update(CharacterStats stats, int level)
+    public void Update(CharacterStats baseStats, int level)
     {
+        CharacterStats stats = ApplyBuffs(baseStats);
         if (!IsDead)
         {
             Health = Health >= Stats.Health || level > Level ? stats.Health : Math.Min(Health, stats.Health);
             Mana = Mana >= Stats.Mana || level > Level ? stats.Mana : Math.Min(Mana, stats.Mana);
         }
+        BaseStats = baseStats;
         Stats = stats;
         Level = level;
+    }
+
+    /// <summary>Restores up to the maximum. The dead stay dead.</summary>
+    public void Restore(int health, int mana)
+    {
+        if (IsDead)
+            return;
+        Health = (int)Math.Clamp((long)Health + health, 1, Stats.Health);
+        Mana = (int)Math.Clamp((long)Mana + mana, 0, Stats.Mana);
+    }
+
+    /// <summary>For who comes back to the world, before anything else.</summary>
+    /// <param name="health">With the effects, which may allow more than without them. Null when complete.</param>
+    public void Resume(IEnumerable<Buff> buffs, int? health, int? mana)
+    {
+        _buffs.AddRange(buffs);
+        if (_buffs.Count == 0)
+            return;
+        Stats = ApplyBuffs(BaseStats);
+        Health = Math.Clamp(health ?? Stats.Health, Math.Min(Health, Stats.Health), Stats.Health);
+        Mana = Math.Clamp(mana ?? Stats.Mana, 0, Stats.Mana);
+    }
+
+    public void Add(Buff buff)
+    {
+        _buffs.RemoveAll(buff.Replaces);
+        _buffs.Add(buff);
+        UpdateBuffs();
+    }
+
+    /// <returns>True when there was any.</returns>
+    public bool RemoveBuffs(Predicate<Buff> match)
+    {
+        if (_buffs.RemoveAll(match) == 0)
+            return false;
+        UpdateBuffs();
+        return true;
+    }
+
+    private void UpdateBuffs()
+    {
+        Stats = ApplyBuffs(BaseStats);
+        Health = Math.Min(Health, Stats.Health);
+        Mana = Math.Min(Mana, Stats.Mana);
+    }
+
+    // The official server only counts the equipment for some of them, but the character has little without it.
+    private CharacterStats ApplyBuffs(CharacterStats stats)
+    {
+        if (_buffs.Count == 0)
+            return stats;
+        float speed = Factor(BuffStat.Speed);
+        return stats with
+        {
+            Health = Math.Max(1, Change(stats.Health, BuffStat.Health)),
+            Mana = Change(stats.Mana, BuffStat.Mana),
+            Damage = Change(stats.Damage, BuffStat.Damage),
+            MaxDamage = Change(stats.MaxDamage, BuffStat.Damage),
+            MagicDamage = Change(stats.MagicDamage, BuffStat.MagicDamage),
+            MaxMagicDamage = Change(stats.MaxMagicDamage, BuffStat.MagicDamage),
+            Defense = Change(stats.Defense, BuffStat.Defense),
+            MagicDefense = Change(stats.MagicDefense, BuffStat.MagicDefense),
+            Accuracy = Change(stats.Accuracy, BuffStat.Accuracy),
+            Evasion = Change(stats.Evasion, BuffStat.Evasion),
+            WalkSpeed = stats.WalkSpeed * speed,
+            RunSpeed = stats.RunSpeed * speed
+        };
+
+        int Change(int value, BuffStat stat) => (int)Math.Min(int.MaxValue, value * (double)Factor(stat));
+
+        float Factor(BuffStat stat)
+        {
+            IEnumerable<int> changes = _buffs.Select(b => b.Info.Changes.GetValueOrDefault(stat));
+            // Of the speed, only the best one counts.
+            return Math.Max(0, 1 + (stat == BuffStat.Speed ? changes.Max() : changes.Sum()) / 100f);
+        }
     }
 }

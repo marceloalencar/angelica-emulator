@@ -64,6 +64,7 @@ internal sealed partial class ClientSession
         {
             EquipmentChecksum = _inventory.EquipmentChecksum
         };
+        _fighter.Resume(Buff.Read(_character.Buffs, Environment.TickCount64), _character.Health, _character.Mana);
         await SendAsync(new PlayerFactionInfo(_character.Id, _character.Name), cancellation);
         await SendAsync(new GameDataPacket(
             new OwnPlaceData(position),
@@ -93,6 +94,7 @@ internal sealed partial class ClientSession
         world.Leave(_character!.Id, this);
         _character.Health = _fighter!.Health;
         _character.Mana = _fighter.Mana;
+        _character.Buffs = Buff.Store(_fighter.Buffs, Environment.TickCount64);
         characters.Update(_character);
         logger.LogInformation("Character {Name} left the world", _character.Name);
         _character = null;
@@ -194,7 +196,7 @@ internal sealed partial class ClientSession
             case GameDataRequest.AllData:
                 // TODO: quests.
                 await SendAsync(new GameDataPacket(
-                    new OwnPropertiesData(_fighter!.Stats, _fighter.Health),
+                    new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats),
                     _inventory!.Describe(Bag.Inventory),
                     _inventory.Describe(Bag.Equipment),
                     _inventory.Describe(Bag.Quest),
@@ -205,7 +207,8 @@ internal sealed partial class ClientSession
                     new ServerTimeData(DateTimeOffset.Now),
                     new NoQuestsData(),
                     new AllDataSent()), cancellation);
-                logger.LogInformation("Sent the data of character {Name}, level {Level}", _character!.Name, _character.Level);
+                world.ShowOwnBuffs(_character!.Id, this);
+                logger.LogInformation("Sent the data of character {Name}, level {Level}", _character.Name, _character.Level);
                 break;
 
             case GameDataRequest.AllDataReceived:
@@ -261,7 +264,7 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.OwnProperties:
-                await SendAsync(new GameDataPacket(new OwnPropertiesData(_fighter!.Stats, _fighter.Health)), cancellation);
+                await SendAsync(new GameDataPacket(new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats)), cancellation);
                 break;
 
             case GameDataRequest.AddAttributes:

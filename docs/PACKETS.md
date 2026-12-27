@@ -6,8 +6,8 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 63 |
-| [Game messages from the client](#game-messages-from-the-client) | 319 | 33 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 68 |
+| [Game messages from the client](#game-messages-from-the-client) | 319 | 34 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
 complete. In the tables:
@@ -757,7 +757,7 @@ does something with the message.
 | 0x33 | 20 | yes |  | `AttributesAddedData` | **Sends, not confirmed** |
 | 0x34 | 4 | yes | yes | `TargetSelectedData` | **Sends, not confirmed** |
 | 0x35 | 40 | yes |  |  |  |
-| 0x36 | 20 | yes | yes |  |  |
+| 0x36 | 20 | yes | yes | `OwnSpeedData` | **Sends** |
 | 0x37 | 72 | yes |  |  |  |
 | 0x38 | 32 | yes |  |  |  |
 | 0x39 | 10 | yes |  |  |  |
@@ -827,8 +827,8 @@ does something with the message.
 | 0x79 | 13 | yes |  |  |  |
 | 0x7A | 12 | yes |  |  |  |
 | 0x7B | varies | yes |  |  |  |
-| 0x7C | 40 | yes | yes |  |  |
-| 0x7D | varies | yes | yes |  |  |
+| 0x7C | 40 | yes | yes | `VisibleEffectsData` | **Sends** |
+| 0x7D | varies | yes | yes | `BuffsData` | **Sends** |
 | 0x7E | 9 | yes |  |  |  |
 | 0x7F | 4 | yes |  |  |  |
 | 0x80 | 1 | yes |  |  |  |
@@ -842,7 +842,7 @@ does something with the message.
 | 0x88 | 7 | yes |  |  |  |
 | 0x89 | 7 | yes |  |  |  |
 | 0x8A | 9 | yes |  |  |  |
-| 0x8B | 19 | yes | yes |  |  |
+| 0x8B | 19 | yes | yes | `SupportResultData` | **Sends** |
 | 0x8C | 13 | yes |  |  |  |
 | 0x8D | 5 | yes | yes |  |  |
 | 0x8E | 22 | yes |  | `SkillResultData` | **Sends, not confirmed** |
@@ -881,7 +881,7 @@ does something with the message.
 | 0xAF | 1 | yes |  |  |  |
 | 0xB0 | 1 | yes |  |  |  |
 | 0xB1 | 14 | yes | yes |  |  |
-| 0xB2 | 13 | yes | yes |  |  |
+| 0xB2 | 13 | yes | yes | `InstantSkillCastData` | **Sends** |
 | 0xB3 | 2 | yes |  |  |  |
 | 0xB4 | varies | yes | yes | `TeleportPointsData` | **Sends** |
 | 0xB5 | 3 | yes |  | `SlotUnlockedData` | **Sends, not confirmed** |
@@ -1439,7 +1439,7 @@ without the message number.
 | 0x4C | 0x217 | varies |  |  |  |
 | 0x4D | 0x216 | 0 |  |  |  |
 | 0x4E | 0x215 | varies | yes |  |  |
-| 0x50 | 0x20B | varies | yes |  |  |
+| 0x50 | 0x20B | varies | yes | `CastInstantSkill` | **Receives** |
 | 0x52 | 0x209 | 0 |  |  |  |
 | 0x53 | 0x208 | 0 |  |  |  |
 | 0x54 | 0x20F | 0 |  |  |  |

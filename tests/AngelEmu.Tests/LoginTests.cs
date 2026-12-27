@@ -615,6 +615,79 @@ public sealed class LoginTests : IAsyncLifetime
         await WaitForAsync(client, "1A00" + monster);
     }
 
+    [Fact]
+    public async Task SkillsHealAndStrengthen()
+    {
+        SkillInfo Skill(int id, SupportEffect support, int castTime = 0) => new(id, 8, SkillType.Blessing,
+            [new SkillLevel(1, 0, 0, 10, TimeSpan.Zero, TimeSpan.FromMilliseconds(castTime)) { Support = support }]);
+        SkillInfo[] skills =
+        [
+            Skill(1, new SupportEffect(SupportScope.Target, new BuffInfo(28, TimeSpan.FromMinutes(1)) { Changes = new Dictionary<BuffStat, int> { [BuffStat.Health] = 50 } })
+                { Healing = new Healing(20) }, 50),
+            Skill(2, new SupportEffect(SupportScope.Self, new BuffInfo(44, TimeSpan.FromSeconds(2)) { VisibleEffect = 1, Changes = new Dictionary<BuffStat, int> { [BuffStat.Speed] = 90 } }))
+        ];
+        GameCatalog catalog = new(CharacterRules.Default, new Dictionary<int, ItemInfo>(), new Dictionary<int, MonsterInfo>(),
+            new Dictionary<int, NpcServices>(), [], id => Array.Find(skills, s => s.Id == id));
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, [], catalog, NullLoggerFactory.Instance));
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
+        using TestClient healer = await EnterWorldAsync("test", "Healer", 1, port: server.Port);
+        using TestClient patient = await EnterWorldAsync("other", "Patient", 2, port: server.Port);
+        const string one = "01000000", two = "02000000", once = "01000000";
+        string nothing = new('0', 72), strong = "02" + new string('0', 70);
+        foreach (string skill in new[] { one, two })
+        {
+            await healer.SendAsync(healer.Encrypt(GameMessage("1A03" + skill)));
+            Assert.Equal("5F00" + skill + "01000000", await WaitForAsync(healer, "5F00"));
+        }
+
+        // The one who selected the character also knows its effects.
+        await healer.SendAsync(healer.Encrypt(GameMessage("5902" + two)));
+        Assert.Equal("7D00" + two + "0000" + "0000" + "0000", await WaitForAsync(healer, "7D00"));
+
+        // Heals another character, whose maximum health also grows from 100 to 150.
+        await healer.SendAsync(healer.Encrypt(GameMessage("7202" + one + "00" + "01" + two)));
+        Assert.Equal("5500" + one + two + one + "3200" + "01", await WaitForAsync(healer, "5500"));
+        Assert.Equal("5800", await WaitForAsync(healer, "5800"));
+        Assert.Equal("8B00" + one + two + one + "01" + "000000000000", await WaitForAsync(healer, "8B00"));
+        Assert.Equal("7C00" + two + nothing, await WaitForAsync(healer, "7C00"));
+        string buff = await WaitForAsync(healer, "7D00");
+        Assert.StartsWith("7D00" + two + "0100" + "1C00" + "0000" + "0100", buff);
+        Assert.EndsWith(once, buff);
+        int end = BitConverter.ToInt32(Convert.FromHexString(buff[^16..^8]));
+        Assert.InRange(end - DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 50, 60);
+        Assert.StartsWith("2000" + two + "0100" + "0000" + "7800000000000000" + "9600000000000000", await WaitForAsync(healer, "2000"));
+        Assert.StartsWith("2600" + "0100" + "0000" + "7800000000000000" + "9600000000000000", await WaitForAsync(patient, "2600"));
+
+        // Without cast time. It runs faster for 2 seconds, and then as before.
+        await healer.SendAsync(healer.Encrypt(GameMessage("0B02" + two + "00" + "01" + one)));
+        Assert.Equal("5800", await WaitForAsync(healer, "5800", "5500"));
+        Assert.Equal("B200" + one + one + two + "01", await WaitForAsync(healer, "B200"));
+        Assert.Equal("3600" + one + Speeds(3.8f, 9.5f), await WaitForAsync(healer, "3600"));
+        Assert.Equal("7C00" + one + strong, await WaitForAsync(healer, "7C00"));
+        Assert.StartsWith("7D00" + one + "0100" + "2C00" + "0000" + "0100", await WaitForAsync(healer, "7D00"));
+        Assert.Equal("7C00" + one + strong, await WaitForAsync(patient, "7C00" + one));
+        Assert.Equal("3600" + one + Speeds(2, 5), await WaitForAsync(healer, "3600"));
+        Assert.Equal("7D00" + one + "0000" + "0000" + "0000", await WaitForAsync(healer, "7D00"));
+        Assert.Equal("7C00" + one + nothing, await WaitForAsync(patient, "7C00" + one));
+
+        // The other effect is still there when the patient comes back.
+        await patient.SendAsync(patient.Encrypt(GameMessage("5A02" + "01000000")));
+        await WaitForAsync(patient, "A500");
+        await patient.ReceiveAsync();
+        await patient.SendAsync(patient.Encrypt(Convert.FromHexString("46050000000200")));
+        await patient.ReceiveAsync();
+        await patient.SendAsync(patient.Encrypt(EnterWorld(2)));
+        await patient.ReceiveAsync();
+        Assert.Contains("9600000000000000", await WaitForAsync(patient, "2600"));
+        await patient.SendAsync(patient.Encrypt(GameMessage("7C02")));
+        buff = await WaitForAsync(patient, "7D00");
+        Assert.StartsWith("7D00" + two + "0100" + "1C00" + "0000" + "0100", buff);
+        Assert.InRange(BitConverter.ToInt32(Convert.FromHexString(buff[^16..^8])) - end, 0, 5);
+
+        static string Speeds(float walk, float run) =>
+            string.Concat(new[] { walk, run, 3, 5 }.Select(s => Convert.ToHexString(BitConverter.GetBytes(s))));
+    }
+
     /// <summary>Skips the messages until one that starts with any of these.</summary>
     private static async Task<string> WaitForAsync(TestClient client, params string[] starts)
     {

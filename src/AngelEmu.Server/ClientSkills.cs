@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using System.Globalization;
 using System.Runtime.InteropServices;
 using AngelEmu.Network;
 
@@ -28,6 +29,9 @@ public sealed class ClientSkills
     // Of the table of virtual functions of a skill. It has 72.
     private const int VirtualFunctions = 72;
 
+    // More than any of the supported ones has. The rest is garbage, which nobody uses.
+    private const int DescriptionNumbers = 8;
+
     // Of the constant data of a skill, whose address is the second field of the object.
     private const int IdOffset = 0x08;
     private const int ClassOffset = 0x0C;
@@ -39,6 +43,11 @@ public sealed class ClientSkills
     private readonly Create _create;
     private readonly GetNumber _getRequiredLevel, _getSpirit, _getMoney;
     private readonly int _mana, _cooldown, _castTime;
+    private readonly GetDescription _getDescription;
+
+    // Kept here so that they are not collected while the library has them.
+    private readonly FindText _findText;
+    private readonly nint _texts;
 
     private ClientSkills(nint library)
     {
@@ -49,6 +58,18 @@ public sealed class ClientSkills
         _mana = FindVirtual("?GetMpCost@ElementSkill@GNET@@UEAAHXZ");
         _cooldown = FindVirtual("?GetCoolingTime@ElementSkill@GNET@@UEAAHXZ");
         _castTime = FindVirtual("?GetExecuteTime@ElementSkill@GNET@@UEAAHXZ");
+        _getDescription = GetFunction<GetDescription>("?GetIntroduction@ElementSkill@GNET@@SAPEB_WIHPEA_WIAEBVSkillStr@2@@Z");
+
+        // The library asks an object of the game for the text of the description, and puts the numbers in it.
+        // This one always answers with a text that has only numbers. It has a table with one virtual function.
+        nint text = Marshal.StringToHGlobalUni(string.Concat(Enumerable.Repeat("%016I64x", DescriptionNumbers)));
+        _findText = (_, _) => text;
+        _texts = Marshal.AllocHGlobal(2 * nint.Size);
+        Marshal.WriteIntPtr(_texts, _texts + nint.Size);
+        Marshal.WriteIntPtr(_texts, nint.Size, Marshal.GetFunctionPointerForDelegate(_findText));
+        const int anySkill = 76, anyLevel = 2;
+        if (ReadDescription(anySkill, anyLevel)[0] != anyLevel)
+            throw new InvalidDataException("elementskill_64.dll is of another version.");
 
         T GetFunction<T>(string name) => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
 
@@ -67,6 +88,10 @@ public sealed class ClientSkills
     private delegate int GetNumber(uint id, int level);
 
     private delegate int GetOwnNumber(nint skill);
+
+    private delegate nint GetDescription(uint id, int level, nint buffer, uint length, nint texts);
+
+    private delegate nint FindText(nint texts, int number);
 
     /// <param name="clientPath">The same as for <see cref="ClientSignatureReader"/>.</param>
     /// <returns>Null when the library does not exist or can't be used here.</returns>
@@ -114,9 +139,32 @@ public sealed class ClientSkills
             levels[i] = new SkillLevel(
                 _getRequiredLevel((uint)id, i + 1), Math.Max(0, _getSpirit((uint)id, i + 1)), Math.Max(0, _getMoney((uint)id, i + 1)),
                 Math.Max(0, Call(skill, _mana)), TimeSpan.FromMilliseconds(Math.Max(0, Call(skill, _cooldown))),
-                TimeSpan.FromMilliseconds(Math.Max(0, Call(skill, _castTime))));
+                TimeSpan.FromMilliseconds(Math.Max(0, Call(skill, _castTime))))
+            {
+                Support = SupportSkills.Contains(id) ? SupportSkills.Describe(id, ReadDescription(id, i + 1)) : null
+            };
         }
         return new SkillInfo(id, Marshal.ReadInt32(data, ClassOffset), (SkillType)Marshal.ReadByte(data, TypeOffset), levels);
+    }
+
+    private SkillNumbers ReadDescription(int id, int level)
+    {
+        const int digits = 16;
+        const int length = DescriptionNumbers * digits + 1;
+        nint buffer = Marshal.AllocHGlobal(length * sizeof(char));
+        try
+        {
+            Marshal.WriteInt16(buffer, 0);
+            _getDescription((uint)id, level, buffer, length, _texts);
+            string text = Marshal.PtrToStringUni(buffer) ?? "";
+            if (text.Length != length - 1)
+                throw new InvalidDataException("elementskill_64.dll is of another version.");
+            return new SkillNumbers([.. text.Chunk(digits).Select(number => long.Parse(number, NumberStyles.HexNumber, CultureInfo.InvariantCulture))]);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
     }
 
     private static int Call(nint skill, int place)

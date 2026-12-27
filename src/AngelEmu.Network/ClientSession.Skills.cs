@@ -67,13 +67,21 @@ internal sealed partial class ClientSession
         if (!_skills.TryGetValue(request.SkillId, out int level)
             || catalog.FindSkill(request.SkillId) is not SkillInfo skill || level > skill.Levels.Count)
             return;
-        if (skill.Type != SkillType.Attack)
+        SkillLevel numbers = skill.Levels[level - 1];
+        if (skill.Type != SkillType.Attack && numbers.Support == null)
         {
-            logger.LogInformation("Skill {Skill} is of a kind that is not supported yet: {Type}", skill.Id, skill.Type);
+            logger.LogInformation("What skill {Skill} does is not supported yet. Its kind is {Type}", skill.Id, skill.Type);
             return;
         }
-        if (request.Targets is not [int target, ..] || Environment.TickCount64 < _nextCast.GetValueOrDefault(skill.Id)
-            || _fighter!.Mana < skill.Levels[level - 1].Mana || !world.CanCast(_character!.Id, this, target))
+        if (Environment.TickCount64 < _nextCast.GetValueOrDefault(skill.Id) || _fighter!.Mana < numbers.Mana)
+            return;
+
+        int? selected = request.Targets is [int first, ..] ? first : null;
+        if (numbers.Support is SupportEffect support)
+            selected = world.FindSupportTarget(_character!.Id, this, selected, support.Scope);
+        else if (selected is int enemy && !world.CanCast(_character!.Id, this, enemy))
+            selected = null;
+        if (selected is not int target)
             return;
 
         StopAttack();
@@ -86,13 +94,21 @@ internal sealed partial class ClientSession
         SkillLevel numbers = skill.Levels[level - 1];
         try
         {
-            world.Show(character.Id, this, new SkillCastData(
-                character.Id, target, skill.Id, (ushort)Math.Min(numbers.CastTime.TotalMilliseconds, ushort.MaxValue), (byte)level));
-            await Task.Delay(numbers.CastTime, cancellation);
+            bool instant = numbers.CastTime <= TimeSpan.Zero;
+            if (!instant)
+            {
+                world.Show(character.Id, this, new SkillCastData(
+                    character.Id, target, skill.Id, (ushort)Math.Min(numbers.CastTime.TotalMilliseconds, ushort.MaxValue), (byte)level));
+                await Task.Delay(numbers.CastTime, cancellation);
+            }
 
             _nextCast[skill.Id] = Environment.TickCount64 + (long)numbers.Cooldown.TotalMilliseconds;
             PostInWorld(character, new GameDataPacket(new OwnSkillCompletedData(), new CooldownData(CooldownData.FirstSkill + skill.Id, numbers.Cooldown)));
-            if (world.CastAt(character.Id, this, target, skill.Id, numbers.Mana, SkillDamage + SkillDamagePerLevel * level) is World.Strike strike)
+            if (instant)
+                world.Show(character.Id, this, new InstantSkillCastData(character.Id, target, skill.Id, (byte)level));
+            if (numbers.Support is SupportEffect support)
+                world.Support(character.Id, this, target, skill.Id, level, numbers.Mana, support);
+            else if (world.CastAt(character.Id, this, target, skill.Id, numbers.Mana, SkillDamage + SkillDamagePerLevel * level) is World.Strike strike)
             {
                 PostStatus();
                 if (strike.Kill is World.Kill kill)

@@ -90,6 +90,80 @@ public sealed record SkillResultData(int TargetId, int SkillId, long Damage, byt
     }
 }
 
+/// <summary>A character used a skill that has no cast time. Those who see it also receive it.</summary>
+public sealed record InstantSkillCastData(int CharacterId, int TargetId, int SkillId, byte Level) : GameData(0xB2)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt32LittleEndian(SkillId);
+        writer.WriteByte(Level);
+    }
+}
+
+/// <summary>A skill that helps reached someone. Those who see it also receive it.</summary>
+public sealed record SupportResultData(int CharacterId, int TargetId, int SkillId, byte Level) : GameData(0x8B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt32LittleEndian(SkillId);
+        writer.WriteByte(Level);
+        writer.WriteBytes(new byte[6]);         // Always 0 when recorded
+    }
+}
+
+/// <param name="Icon">Number of the effect in the client's buff_str.txt.</param>
+public readonly record struct ActiveBuff(int Icon, DateTimeOffset End);
+
+/// <summary>The temporary effects of a character, with their icons and remaining time.</summary>
+public sealed record BuffsData(int CharacterId, IReadOnlyList<ActiveBuff> Buffs) : GameData(0x7D)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteUInt16LittleEndian((ushort)Buffs.Count);
+        foreach (ActiveBuff buff in Buffs)
+            writer.WriteUInt16LittleEndian((ushort)buff.Icon);
+        writer.WriteUInt16LittleEndian(0);      // Size of another list
+        writer.WriteUInt16LittleEndian((ushort)Buffs.Count);
+        foreach (ActiveBuff buff in Buffs)
+        {
+            writer.WriteInt32LittleEndian((int)buff.End.ToUnixTimeSeconds());
+            writer.WriteInt32LittleEndian(1);   // Always 1 when recorded. How many times it was added?
+        }
+    }
+}
+
+/// <summary>What is seen around a character because of its temporary effects.</summary>
+/// <param name="Effects">Numbers below 288, from the client's elementskill_64.dll.</param>
+public sealed record VisibleEffectsData(int CharacterId, IReadOnlyCollection<int> Effects) : GameData(0x7C)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        byte[] bits = new byte[36];
+        foreach (int effect in Effects)
+            bits[effect / 8] |= (byte)(1 << effect % 8);
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteBytes(bits);
+    }
+}
+
+/// <summary>For the player whose speed changed.</summary>
+public sealed record OwnSpeedData(int CharacterId, CharacterStats Stats) : GameData(0x36)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteSingleLittleEndian(Stats.WalkSpeed);
+        writer.WriteSingleLittleEndian(Stats.RunSpeed);
+        writer.WriteSingleLittleEndian(Stats.SwimSpeed);
+        writer.WriteSingleLittleEndian(Stats.FlySpeed);
+    }
+}
+
 /// <param name="Targets">The first one is the selected.</param>
 public sealed record CastSkillRequest(int SkillId, int[] Targets)
 {

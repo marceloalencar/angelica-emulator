@@ -28,6 +28,8 @@ characters, and starts entering the world.
 | Monsters fighting back, dying, reviving in a town | Not confirmed |
 | NPCs: buying, selling, healing, teleporting, teaching skills | Not confirmed |
 | Attack skills | Not confirmed, and their damage is an approximation |
+| Healing and strengthening skills | Works, but only the main ones up to level 59 |
+| Keeping the effects of skills after leaving the world | Works |
 | Other skills, other items, refining, quests | Not started |
 
 The target client is version 1.8.7. The real client creates

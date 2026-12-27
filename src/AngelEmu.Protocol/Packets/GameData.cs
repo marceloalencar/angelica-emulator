@@ -98,14 +98,14 @@ public sealed record OwnStatusData(
 /// comes from recorded packets, where many of the fields are still unknown.
 /// </summary>
 /// <param name="Health">The current one, or null when complete.</param>
-public sealed record OwnPropertiesData(CharacterStats Stats, long? Health = null) : GameData(0x32)
+public sealed record OwnPropertiesData(CharacterStats Stats, long? Health = null, CharacterStats? BaseStats = null) : GameData(0x32)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Stats.FreePoints);
         writer.WriteBytes(new byte[44]);        // Criticals and others
-        WriteProperties(writer);                // With equipment and effects
-        WriteProperties(writer);                // Without them
+        WriteProperties(writer, Stats);         // With equipment and effects
+        WriteProperties(writer, BaseStats ?? Stats); // Without the effects
         writer.WriteBytes(new byte[40]);        // Unknown
         writer.WriteInt64LittleEndian(Health ?? Stats.Health); // Current. It replaces the one in OwnStatusData
         writer.WriteInt64LittleEndian(Stats.Health); // Maximum
@@ -113,32 +113,32 @@ public sealed record OwnPropertiesData(CharacterStats Stats, long? Health = null
         writer.WriteBytes(new byte[40]);        // Unknown
     }
 
-    private void WriteProperties(PacketWriter writer)
+    private static void WriteProperties(PacketWriter writer, CharacterStats stats)
     {
-        writer.WriteInt32LittleEndian(Stats.Vitality);
-        writer.WriteInt32LittleEndian(Stats.Magic);
-        writer.WriteInt32LittleEndian(Stats.Strength);
-        writer.WriteInt32LittleEndian(Stats.Dexterity);
-        writer.WriteInt64LittleEndian(Stats.Health);
-        writer.WriteInt32LittleEndian(Stats.Mana);
-        writer.WriteInt32LittleEndian(Stats.HealthRecovery);
-        writer.WriteInt32LittleEndian(Stats.ManaRecovery);
-        writer.WriteSingleLittleEndian(Stats.WalkSpeed);
-        writer.WriteSingleLittleEndian(Stats.RunSpeed);
-        writer.WriteSingleLittleEndian(Stats.SwimSpeed);
-        writer.WriteSingleLittleEndian(Stats.FlySpeed);
-        writer.WriteInt32LittleEndian(Stats.Accuracy);
-        writer.WriteInt32LittleEndian(Stats.Damage);    // Minimum
-        writer.WriteInt32LittleEndian(Stats.MaxDamage);
-        writer.WriteInt32LittleEndian(Stats.AttackInterval);
-        writer.WriteSingleLittleEndian(Stats.AttackRange);
+        writer.WriteInt32LittleEndian(stats.Vitality);
+        writer.WriteInt32LittleEndian(stats.Magic);
+        writer.WriteInt32LittleEndian(stats.Strength);
+        writer.WriteInt32LittleEndian(stats.Dexterity);
+        writer.WriteInt64LittleEndian(stats.Health);
+        writer.WriteInt32LittleEndian(stats.Mana);
+        writer.WriteInt32LittleEndian(stats.HealthRecovery);
+        writer.WriteInt32LittleEndian(stats.ManaRecovery);
+        writer.WriteSingleLittleEndian(stats.WalkSpeed);
+        writer.WriteSingleLittleEndian(stats.RunSpeed);
+        writer.WriteSingleLittleEndian(stats.SwimSpeed);
+        writer.WriteSingleLittleEndian(stats.FlySpeed);
+        writer.WriteInt32LittleEndian(stats.Accuracy);
+        writer.WriteInt32LittleEndian(stats.Damage);    // Minimum
+        writer.WriteInt32LittleEndian(stats.MaxDamage);
+        writer.WriteInt32LittleEndian(stats.AttackInterval);
+        writer.WriteSingleLittleEndian(stats.AttackRange);
         writer.WriteBytes(new byte[40]);        // Damage of the elements
-        writer.WriteInt32LittleEndian(Stats.MagicDamage);
-        writer.WriteInt32LittleEndian(Stats.MaxMagicDamage);
+        writer.WriteInt32LittleEndian(stats.MagicDamage);
+        writer.WriteInt32LittleEndian(stats.MaxMagicDamage);
         for (int i = 0; i < 5; i++)
-            writer.WriteInt32LittleEndian(Stats.MagicDefense);  // One for each element
-        writer.WriteInt32LittleEndian(Stats.Defense);
-        writer.WriteInt32LittleEndian(Stats.Evasion);
+            writer.WriteInt32LittleEndian(stats.MagicDefense);  // One for each element
+        writer.WriteInt32LittleEndian(stats.Defense);
+        writer.WriteInt32LittleEndian(stats.Evasion);
         writer.WriteInt64LittleEndian(0);       // Maximum chi and unknown
     }
 }

@@ -24,7 +24,11 @@ public enum SkillType
 
 /// <param name="RequiredLevel">Of the character, to learn it.</param>
 /// <param name="Spirit">What it costs to learn, like the money.</param>
-public sealed record SkillLevel(int RequiredLevel, int Spirit, int Money, int Mana, TimeSpan Cooldown, TimeSpan CastTime);
+public sealed record SkillLevel(int RequiredLevel, int Spirit, int Money, int Mana, TimeSpan Cooldown, TimeSpan CastTime)
+{
+    /// <summary>Null when it does not help anyone, or when what it does is not supported yet.</summary>
+    public SupportEffect? Support { get; init; }
+}
 
 /// <summary>What the client says about a skill.</summary>
 /// <param name="Class">The one that can learn it, or <see cref="AnyClass"/>.</param>

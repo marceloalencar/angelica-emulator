@@ -57,6 +57,10 @@ internal sealed partial class World
 
             player.TargetId = targetId;
             session.Post(new GameDataPacket(new TargetSelectedData(targetId), status));
+
+            // The effects may have ended while the player looked at something else.
+            if (player.Visible.FirstOrDefault(c => c.Id == targetId) is Presence selected)
+                session.Post(new GameDataPacket(DescribeBuffs(selected)));
         }
     }
 
@@ -128,7 +132,7 @@ internal sealed partial class World
                 return null;
 
             Fighter fighter = attacker.Fighter;
-            int damage = Roll(fighter.Stats.Damage, fighter.Stats.MaxDamage);
+            int damage = Roll(fighter.Stats.Damage, fighter.Stats.MaxDamage) + fighter.ExtraDamage;
             return HitNpc(attacker, npc, damage, dealt =>
                 new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, dealt, fighter.Stats.AttackInterval)));
         }

@@ -125,7 +125,7 @@ internal sealed partial class ClientSession
         world.Change(character.Id, this, fighter => fighter.Update(stats, character.Level));
         await SendAsync(new GameDataPacket(
             new AttributesAddedData(request, stats.FreePoints),
-            new OwnPropertiesData(stats, _fighter!.Health),
+            new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats),
             StatusOf(character, _fighter)), cancellation);
     }
 
