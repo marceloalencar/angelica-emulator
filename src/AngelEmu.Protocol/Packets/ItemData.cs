@@ -25,9 +25,17 @@ public sealed record BagData(Bag Bag, byte Slots, IReadOnlyList<BagItem> Items) 
 {
     protected override void WriteBody(PacketWriter writer)
     {
+        writer.WriteByte((byte)Bag);
+        writer.WriteByte(Slots);
+        WriteItems(writer, Items);
+    }
+
+    /// <summary>All the items, after their size.</summary>
+    internal static void WriteItems(PacketWriter writer, IReadOnlyList<BagItem> items)
+    {
         PacketWriter content = new();
-        content.WriteInt32LittleEndian(Items.Count);
-        foreach (BagItem item in Items)
+        content.WriteInt32LittleEndian(items.Count);
+        foreach (BagItem item in items)
         {
             content.WriteInt32LittleEndian(item.Slot);
             content.WriteInt32LittleEndian(item.Template);
@@ -39,10 +47,19 @@ public sealed record BagData(Bag Bag, byte Slots, IReadOnlyList<BagItem> Items) 
             content.WriteBytes(item.Data);
         }
 
-        writer.WriteByte((byte)Bag);
-        writer.WriteByte(Slots);
         writer.WriteInt32LittleEndian(content.Written.Length);
         writer.WriteBytes(content.Written);
+    }
+}
+
+/// <summary>What another character wears, with the details. The client opens a window with it.</summary>
+public sealed record InspectedCharacterData(int CharacterId, IReadOnlyList<BagItem> Equipment) : GameData(0xE4)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(0);               // A time in the recorded one, meaning unknown
+        BagData.WriteItems(writer, Equipment);
     }
 }
 
@@ -140,6 +157,9 @@ public sealed record ItemSoldData(ushort Slot, int Template, int Count, int Amou
 public sealed record CooldownData(int Number, TimeSpan Duration) : GameData(0xC6)
 {
     public const int FirstSkill = 1024;
+
+    /// <summary>Of seeing what other characters wear.</summary>
+    public const int Inspect = 17;
 
     protected override void WriteBody(PacketWriter writer)
     {

@@ -6,8 +6,8 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 71 |
-| [Game messages from the client](#game-messages-from-the-client) | 319 | 34 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 72 |
+| [Game messages from the client](#game-messages-from-the-client) | 319 | 35 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
 complete. In the tables:
@@ -931,7 +931,7 @@ does something with the message.
 | 0xE1 | 44 | yes |  |  |  |
 | 0xE2 | 4 | yes |  |  |  |
 | 0xE3 | 10 | yes |  |  |  |
-| 0xE4 | varies | yes | yes |  |  |
+| 0xE4 | varies | yes | yes | `InspectedCharacterData` | **Sends, not confirmed** |
 | 0xE5 | 4 | yes |  |  |  |
 | 0xE6 | 4 | yes |  |  |  |
 | 0xE7 | 196 | yes |  |  |  |
@@ -1457,7 +1457,7 @@ without the message number.
 | 0x60 | 0x23B | 12 |  |  |  |
 | 0x61 | 0x23A | 12 |  |  |  |
 | 0x62 | 0x239 | 0 |  |  |  |
-| 0x63 | 0x238 | 4 | yes |  |  |
+| 0x63 | 0x238 | 4 | yes | `Inspect` | **Receives, not confirmed** |
 | 0x64 | 0x23F | 4 |  |  |  |
 | 0x65 | 0x23E | 0 |  |  |  |
 | 0x66 | 0x23D | 4 |  |  |  |

@@ -232,6 +232,15 @@ internal sealed partial class World
         }
     }
 
+    /// <returns>True for another character that is near.</returns>
+    public bool CanSee(int characterId, ClientSession session, int otherId)
+    {
+        lock (_lock)
+        {
+            return Find(characterId, session)?.Visible.Any(c => c.Id == otherId) == true;
+        }
+    }
+
     private Presence? Find(int characterId, ClientSession session)
     {
         return _characters.TryGetValue(characterId, out Presence? found) && found.Session == session ? found : null;

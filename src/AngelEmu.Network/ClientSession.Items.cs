@@ -23,6 +23,7 @@ namespace AngelEmu.Network;
 internal sealed partial class ClientSession
 {
     private readonly Lock _moneyLock = new();
+    private static readonly TimeSpan InspectCooldown = TimeSpan.FromSeconds(5);
     private Inventory? _inventory;
     private readonly Dictionary<int, long> _nextPotion = [];
 
@@ -122,6 +123,10 @@ internal sealed partial class ClientSession
                 Serve(NpcServiceRequest.Parse(request.Data));
                 break;
 
+            case GameDataRequest.Inspect:
+                Inspect(reader.ReadInt32LittleEndian());
+                break;
+
             case GameDataRequest.ReviveInTown:
                 Position town = catalog.FindTown(PositionOf(character)) ?? StartPosition;
                 if (world.Revive(character.Id, this, town))
@@ -133,6 +138,16 @@ internal sealed partial class ClientSession
         }
         characters.Update(character);
         return true;
+    }
+
+    /// <summary>Shows what another character wears.</summary>
+    private void Inspect(int id)
+    {
+        if (!world.CanSee(_character!.Id, this, id) || characters.Find(id) is not Character other)
+            return;
+        Post(new GameDataPacket(
+            new CooldownData(CooldownData.Inspect, InspectCooldown),
+            new InspectedCharacterData(id, [.. new Inventory(other, catalog)[Bag.Equipment]])));
     }
 
     private void ShowDetails(Bag bag, byte[] slots)
