@@ -6,8 +6,8 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 73 |
-| [Game messages from the client](#game-messages-from-the-client) | 319 | 35 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 77 |
+| [Game messages from the client](#game-messages-from-the-client) | 319 | 36 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
 complete. In the tables:
@@ -808,8 +808,8 @@ does something with the message.
 | 0x66 | varies | yes |  |  |  |
 | 0x67 | 6 | yes |  |  |  |
 | 0x68 | varies | yes |  |  |  |
-| 0x69 | varies | yes | yes | `QuestsData` | **Sends, always empty** |
-| 0x6A | varies | yes | yes |  |  |
+| 0x69 | varies | yes | yes | `QuestsData` | **Sends** |
+| 0x6A | varies | yes | yes | `QuestChangedData` | **Sends** |
 | 0x6B | 10 | yes |  |  |  |
 | 0x6C | 4 | yes |  |  |  |
 | 0x6D | 8 | yes |  |  |  |
@@ -859,10 +859,10 @@ does something with the message.
 | 0x99 | 17 | yes |  |  |  |
 | 0x9A | varies | yes |  |  |  |
 | 0x9B | varies | yes |  |  |  |
-| 0x9C | 18 | yes |  |  |  |
-| 0x9D | 8 | yes |  |  |  |
-| 0x9E | 8 | yes |  |  |  |
-| 0x9F | 12 | yes |  |  |  |
+| 0x9C | 18 | yes | yes | `QuestItemReceivedData` | **Sends, not confirmed** |
+| 0x9D | 8 | yes | yes |  |  |
+| 0x9E | 8 | yes | yes | `QuestExperienceData` | **Sends** |
+| 0x9F | 12 | yes | yes | `QuestMoneyData` | **Sends** |
 | 0xA0 | 8 | yes |  |  |  |
 | 0xA1 | 4 | yes | yes |  |  |
 | 0xA2 | 2 | yes |  |  |  |
@@ -1414,7 +1414,7 @@ without the message number.
 | 0x2E | 0x275 | 0 | yes | `SitDown` | **Receives, not confirmed** |
 | 0x2F | 0x274 | 0 | yes | `StandUp` | **Receives, not confirmed** |
 | 0x30 | 0x26B | 2 |  | `Emote` | **Receives, not confirmed** |
-| 0x31 | 0x26A | varies | yes |  |  |
+| 0x31 | 0x26A | varies | yes | `Quest` | **Receives, not confirmed** |
 | 0x32 | 0x269 | 4 |  |  |  |
 | 0x33 | 0x268 | 0 |  |  |  |
 | 0x35 | 0x26E | varies |  | `ItemsDetails` | **Receives, not confirmed** |
@@ -1694,7 +1694,7 @@ without the message number.
 ### NPC services
 
 Message 0x25 asks an NPC for a service. The service number comes first in its
-data. None is implemented. At least these 109 exist, and a few more may be
+data. Only 1, 2, 4, 5, 6, 7 and 9 are implemented. At least these 109 exist, and a few more may be
 missing:
 
 0x01, 0x02, 0x03, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0F, 0x11, 0x13, 0x15, 0x16, 0x17, 0x18, 0x1B, 0x1C, 0x1D, 0x1F, 0x21, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x3D, 0x3E, 0x3F, 0x42, 0x43, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4D, 0x50, 0x51, 0x52, 0x54, 0x58, 0x59, 0x5A, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6E, 0x70, 0x71, 0x72, 0x73, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0x8F

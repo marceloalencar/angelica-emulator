@@ -64,6 +64,7 @@ internal sealed partial class ClientSession
         Position position = PositionOf(_character);
         _inventory = new Inventory(_character, catalog);
         _skills = ReadSkills(_character);
+        _quests = new QuestLog(_character, catalog);
         _fighter = new Fighter(
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
@@ -76,7 +77,7 @@ internal sealed partial class ClientSession
             new OwnPlaceData(position),
             StatusOf(_character, _fighter),
             new OwnCharacterData(_character.Id, position, _character.Direction ?? 0,
-                _character.Experience, _character.Spirit, _fighter.EquipmentChecksum)), cancellation);
+                _character.Experience, _character.Spirit, _fighter.EquipmentChecksum, (byte)_character.Cultivation)), cancellation);
 
         // After the client knows its own character.
         world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter);
@@ -95,15 +96,18 @@ internal sealed partial class ClientSession
     {
         if (!_inWorld)
             return;
-        _inWorld = false;
-        StopAttack();
-        world.Leave(_character!.Id, this);
-        _character.Health = _fighter!.Health;
-        _character.Mana = _fighter.Mana;
-        _character.Buffs = Buff.Store(_fighter.Buffs, Environment.TickCount64);
-        characters.Update(_character);
-        logger.LogInformation("Character {Name} left the world", _character.Name);
-        _character = null;
+        lock (_stateLock)
+        {
+            _inWorld = false;
+            StopAttack();
+            world.Leave(_character!.Id, this);
+            _character.Health = _fighter!.Health;
+            _character.Mana = _fighter.Mana;
+            _character.Buffs = Buff.Store(_fighter.Buffs, Environment.TickCount64);
+            characters.Update(_character);
+            logger.LogInformation("Character {Name} left the world", _character.Name);
+            _character = null;
+        }
     }
 
     private Task HandleInWorldAsync(RawPacket packet, CancellationToken cancellation)
@@ -200,21 +204,7 @@ internal sealed partial class ClientSession
         switch (request.Id)
         {
             case GameDataRequest.AllData:
-                // TODO: quests.
-                await SendAsync(new GameDataPacket(
-                    new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats),
-                    _inventory!.Describe(Bag.Inventory),
-                    _inventory.Describe(Bag.Equipment),
-                    _inventory.Describe(Bag.Quest),
-                    new MoneyData(_character!.Money),
-                    new SkillsData(_skills),
-                    // TODO: the official server gives them with quests.
-                    new TeleportPointsData(catalog.TeleportPoints),
-                    new ServerTimeData(DateTimeOffset.Now),
-                    // The same version as the official server.
-                    new WorldValuesData((WorldValuesData.Version, 32)),
-                    new QuestsData([], [], []),
-                    new AllDataSent()), cancellation);
+                await SendAsync(DescribeAll(), cancellation);
                 world.ShowOwnBuffs(_character!.Id, this);
                 logger.LogInformation("Sent the data of character {Name}, level {Level}", _character.Name, _character.Level);
                 break;
@@ -310,6 +300,28 @@ internal sealed partial class ClientSession
                     logger.LogWarning("Game message 0x{Id:X2} is not supported yet, ignoring: {Data}",
                         request.Id, Convert.ToHexString(request.Data));
                 break;
+        }
+    }
+
+    private GameDataPacket DescribeAll()
+    {
+        lock (_stateLock)
+        {
+            UpdateReadyQuests();
+            return new GameDataPacket(
+                new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats),
+                _inventory!.Describe(Bag.Inventory),
+                _inventory.Describe(Bag.Equipment),
+                _inventory.Describe(Bag.Quest),
+                new MoneyData(_character!.Money),
+                new SkillsData(_skills),
+                // TODO: the official server gives them with quests.
+                new TeleportPointsData(catalog.TeleportPoints),
+                new ServerTimeData(DateTimeOffset.Now),
+                // The same version as the official server.
+                new WorldValuesData((WorldValuesData.Version, 32)),
+                _quests!.Describe(),
+                new AllDataSent());
         }
     }
 

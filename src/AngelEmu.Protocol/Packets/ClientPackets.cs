@@ -111,6 +111,9 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Asks for <see cref="InspectedCharacterData"/>.</summary>
     public const ushort Inspect = 0x238;
 
+    /// <summary>See <see cref="QuestRequest"/>.</summary>
+    public const ushort Quest = 0x26A;
+
     /// <summary>The player chose a character or an NPC. <see cref="ClearTarget"/> undoes it.</summary>
     public const ushort SelectTarget = 0x259;
     public const ushort ClearTarget = 0x253;

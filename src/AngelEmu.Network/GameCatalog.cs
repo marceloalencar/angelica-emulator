@@ -175,11 +175,18 @@ public sealed record Destination(int Id, Position Position, int Price, int Level
 /// <param name="Destinations">By their position in the list.</param>
 /// <param name="Skills">The ones that it teaches.</param>
 public sealed record NpcServices(
-    IReadOnlyDictionary<int, int> Shop, IReadOnlyList<Destination> Destinations, IReadOnlySet<int> Skills, bool Heals);
+    IReadOnlyDictionary<int, int> Shop, IReadOnlyList<Destination> Destinations, IReadOnlySet<int> Skills, bool Heals)
+{
+    public IReadOnlySet<int> QuestsGiven { get; init; } = new HashSet<int>();
+
+    /// <summary>The ones that are handed in to it, and also the parts of quests.</summary>
+    public IReadOnlySet<int> QuestsTaken { get; init; } = new HashSet<int>();
+}
 
 /// <summary>The numbers of the game, which come from the client's data.</summary>
 /// <param name="towns">Where the characters appear after dying.</param>
 /// <param name="skills">Finds a skill by its number.</param>
+/// <param name="quests">Finds a quest by its number. Not the parts.</param>
 /// <param name="teleportPoints">All the places where the NPCs teleport to.</param>
 public sealed class GameCatalog(
     CharacterRules rules,
@@ -188,7 +195,8 @@ public sealed class GameCatalog(
     IReadOnlyDictionary<int, NpcServices> services,
     IReadOnlyList<Position> towns,
     Func<int, SkillInfo?>? skills = null,
-    IReadOnlyCollection<int>? teleportPoints = null)
+    IReadOnlyCollection<int>? teleportPoints = null,
+    Func<int, QuestInfo?>? quests = null)
 {
     /// <summary>For when the client's data is not available.</summary>
     public static GameCatalog Empty { get; } = Create(CharacterRules.Default);
@@ -209,6 +217,8 @@ public sealed class GameCatalog(
     public NpcServices? FindServices(int template) => services.GetValueOrDefault(template);
 
     public SkillInfo? FindSkill(int id) => skills?.Invoke(id);
+
+    public QuestInfo? FindQuest(int id) => quests?.Invoke(id);
 
     /// <returns>Null when no town is known.</returns>
     public Position? FindTown(Position from) => towns.Count == 0 ? null : towns.MinBy(from.DistanceTo);

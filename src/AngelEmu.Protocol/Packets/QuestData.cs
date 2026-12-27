@@ -23,6 +23,9 @@ public sealed record ActiveQuest(ushort Id, DateTimeOffset StartedAt, byte Weigh
 
     /// <summary>For quests of killing monsters, how many of each kind were killed. At most 5 kinds.</summary>
     public IReadOnlyList<ushort> Progress { get; init; } = [];
+
+    /// <summary>Everything is done.</summary>
+    public bool CanHandIn { get; init; }
 }
 
 /// <summary>A quest that the character is done with.</summary>
@@ -85,7 +88,7 @@ public sealed record QuestsData(IReadOnlyList<ActiveQuest> Active, IReadOnlyColl
             writer.WriteByte(entry.Previous);
             writer.WriteByte(entry.Next);
             writer.WriteByte(entry.FirstPart);
-            writer.WriteByte(2);                // Not failed. 1 is added when it can be handed in
+            writer.WriteByte((byte)(entry.Quest.CanHandIn ? 3 : 2)); // 2 means that it did not fail
             writer.WriteInt32LittleEndian((int)entry.Quest.StartedAt.ToUnixTimeSeconds());
             writer.WriteUInt16LittleEndian(0);  // Another quest related to it
             writer.WriteInt64LittleEndian(0);   // The client fills it
@@ -150,5 +153,169 @@ public sealed record QuestsData(IReadOnlyList<ActiveQuest> Active, IReadOnlyColl
         public byte Previous { get; set; } = None;
         public byte Next { get; set; } = None;
         public byte FirstPart { get; set; } = None;
+    }
+}
+
+/// <summary>
+/// Something changed in one quest. The client then changes its own list, including
+/// the other parts of the same quest. Found in the client's code.
+/// </summary>
+public abstract record QuestChangedData(ushort QuestId) : GameData(0x6A)
+{
+    private protected abstract byte Kind { get; }
+
+    protected sealed override void WriteBody(PacketWriter writer)
+    {
+        PacketWriter content = new();
+        content.WriteByte(Kind);
+        content.WriteByte(0);                           // The list of quests. The others are not known
+        content.WriteUInt16LittleEndian(QuestId);
+        WriteChange(content);
+        writer.WriteInt32LittleEndian(content.Written.Length);
+        writer.WriteBytes(content.Written);
+    }
+
+    private protected virtual void WriteChange(PacketWriter writer)
+    {
+    }
+}
+
+public sealed record QuestStartedData(ushort QuestId, DateTimeOffset Time) : QuestChangedData(QuestId)
+{
+    private protected override byte Kind => 1;
+
+    private protected override void WriteChange(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian((int)Time.ToUnixTimeSeconds());
+        writer.WriteInt32LittleEndian(0);               // Another quest related to it
+        writer.WriteBytes([0, 0, 0]);                   // For the quests with random parts
+    }
+}
+
+/// <summary>The quest was handed in, or one of its parts.</summary>
+public sealed record QuestCompletedData(ushort QuestId, DateTimeOffset Time) : QuestChangedData(QuestId)
+{
+    private protected override byte Kind => 2;
+
+    private protected override void WriteChange(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian((int)Time.ToUnixTimeSeconds());
+        writer.WriteBytes([3, 0, 0]);                   // The state, without failing, and nothing else
+    }
+}
+
+public sealed record QuestAbandonedData(ushort QuestId) : QuestChangedData(QuestId)
+{
+    private protected override byte Kind => 3;
+}
+
+/// <param name="Count">How many of them until now.</param>
+public sealed record QuestMonsterKilledData(ushort QuestId, int Monster, ushort Count) : QuestChangedData(QuestId)
+{
+    private protected override byte Kind => 4;
+
+    private protected override void WriteChange(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Monster);
+        writer.WriteUInt16LittleEndian(Count);
+        writer.WriteInt64LittleEndian(0);               // Damage, for the quests that measure it
+    }
+}
+
+/// <summary>Everything is done, so it can be handed in.</summary>
+public sealed record QuestReadyData(ushort QuestId) : QuestChangedData(QuestId)
+{
+    private protected override byte Kind => 5;
+}
+
+/// <summary>
+/// The client shows it as a part of the reward. The messages that really give it
+/// are <see cref="QuestExperienceData"/> and <see cref="QuestItemReceivedData"/>.
+/// </summary>
+/// <param name="Template">The item, or 0.</param>
+public sealed record QuestRewardData(ushort QuestId, QuestRewardData.Type Reward, int Amount, int Template = 0) : QuestChangedData(QuestId)
+{
+    public enum Type
+    {
+        Item,
+        Experience,
+
+        /// <summary>The recorded server puts the amount of experience in this one too, probably by mistake.</summary>
+        Spirit
+    }
+
+    private protected override byte Kind => 20;
+
+    private protected override void WriteChange(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt32LittleEndian(Amount);
+        writer.WriteInt32LittleEndian((int)Reward);
+    }
+}
+
+/// <summary>Money that a quest gives.</summary>
+/// <param name="Total">What the character has now.</param>
+public sealed record QuestMoneyData(int Amount, long Total) : GameData(0x9F)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Amount);
+        writer.WriteInt64LittleEndian(Total);
+    }
+}
+
+/// <summary>What a quest gives. The recorded server sends one message for each of them.</summary>
+public sealed record QuestExperienceData(int Experience, int Spirit) : GameData(0x9E)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Experience);
+        writer.WriteInt32LittleEndian(Spirit);
+    }
+}
+
+/// <summary>Like <see cref="ItemReceivedData"/>, for what comes from a quest.</summary>
+/// <param name="SlotCount">How many are in that slot now.</param>
+public sealed record QuestItemReceivedData(int Template, int Count, int SlotCount, Bag Bag, byte Slot) : GameData(0x9C)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt32LittleEndian(0);               // Expires: never
+        writer.WriteInt32LittleEndian(Count);
+        writer.WriteInt32LittleEndian(SlotCount);
+        writer.WriteByte((byte)Bag);
+        writer.WriteByte(Slot);
+    }
+}
+
+/// <summary>What the client asks about a quest, outside of the conversations with NPCs.</summary>
+/// <param name="Choice">Which reward, for <see cref="ChooseReward"/>.</param>
+public sealed record QuestRequest(byte Kind, ushort QuestId, byte Choice = 0)
+{
+    /// <summary>It thinks that everything is done, in a quest that no NPC has to receive.</summary>
+    public const byte Finish = 1;
+    public const byte Abandon = 2;
+
+    /// <summary>The character is in the place that the quest wants.</summary>
+    public const byte PlaceReached = 3;
+
+    /// <summary>To start one that no NPC gives.</summary>
+    public const byte Start = 4;
+
+    /// <summary>Ends a quest that no NPC has to receive, with the reward that the player chose.</summary>
+    public const byte ChooseReward = 18;
+
+    /// <returns>Null for the kinds that have more data, which are about other things.</returns>
+    public static QuestRequest? Parse(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        int size = reader.ReadInt32LittleEndian();
+        byte kind = reader.ReadByte();
+        if (size != (kind == ChooseReward ? 5 : 4))
+            return null;
+        reader.ReadByte();                              // The list of quests, always 0
+        return new QuestRequest(kind, reader.ReadUInt16LittleEndian(), kind == ChooseReward ? reader.ReadByte() : (byte)0);
     }
 }

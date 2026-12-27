@@ -183,7 +183,7 @@ internal sealed partial class World
         if (npc.Health > 0)
             return new Strike(null);
         return new Strike(new Kill(
-            npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, attacker.Id)));
+            npc.Spawn.Template, npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, attacker.Id)));
     }
 
     // The client only casts from the skill's own range, which the server does not know.
@@ -278,7 +278,7 @@ internal sealed partial class World
     public sealed record Strike(Kill? Kill);
 
     /// <param name="Death">Completes when the players know about it.</param>
-    public sealed record Kill(int Experience, int Spirit, int Money, Task Death);
+    public sealed record Kill(int Template, int Experience, int Spirit, int Money, Task Death);
 
     private sealed class Npc(int id, NpcSpawn spawn, MonsterInfo? info)
     {

@@ -41,12 +41,16 @@ public sealed class ClientElements
     private static readonly TableType Potions = new(376, 1796);
     private static readonly TableType Materials = new(368, 399);
     private static readonly TableType Stones = new(352, 5634);
+    private static readonly TableType OtherItems = new(344, 2590);
+    private static readonly TableType QuestItems = new(208, 2106);
     private static readonly TableType Ammunition = new(892, 410);
     private static readonly TableType Monsters = new(1852, 13641);
     private static readonly TableType Npcs = new(1092, 2109);
     private static readonly TableType Shops = new(5448, 2241);
     private static readonly TableType Teachers = new(1096, 2252);
     private static readonly TableType Teleports = new(460, 2918);
+    private static readonly TableType QuestsGiven = new(2152, 2309);
+    private static readonly TableType QuestsTaken = new(2116, 2312);
     private static readonly TableType Classes = new(208, 2);
     private static readonly TableType Curves = new(668, PlayerCurveId);
 
@@ -85,13 +89,13 @@ public sealed class ClientElements
     /// <summary>Everything that the server uses, for the NPCs that it has.</summary>
     /// <param name="clientPath">Also has the places where the NPCs teleport to.</param>
     /// <param name="templates">The NPCs and monsters to look for. The ones that don't exist are left out.</param>
-    public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates, Func<int, SkillInfo?>? skills = null)
+    public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates, Func<int, SkillInfo?>? skills = null, Func<int, QuestInfo?>? quests = null)
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
             ReadRules(), ReadItems(), ReadMonsters(templates), ReadServices(templates, places),
             [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)], skills,
-            [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()]);
+            [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()], quests);
     }
 
     public Dictionary<int, MonsterInfo> ReadMonsters(IReadOnlySet<int> ids)
@@ -194,8 +198,13 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> ammunition = ReadRecords(Ammunition).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 880), 0, 0, 1 << 11));
 
+        IEnumerable<ItemInfo> others = ReadRecords(OtherItems).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)));
+        IEnumerable<ItemInfo> questItems = ReadRecords(QuestItems).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 196), 0, 0));
+
         Dictionary<int, ItemInfo> items = [];
-        foreach (ItemInfo item in weapons.Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition))
+        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition))
             items[item.Id] = item;
         return items;
 
@@ -206,12 +215,26 @@ public sealed class ClientElements
     {
         List<byte[]> npcs = [.. ReadRecords(Npcs, templates.Contains)];
         Dictionary<int, byte[]> shops = Find(Shops, 740), teachers = Find(Teachers, 772), teleports = Find(Teleports, 780);
+        Dictionary<int, byte[]> given = Find(QuestsGiven, 760), taken = Find(QuestsTaken, 764);
         return npcs.ToDictionary(r => ReadInt32(r, 0), r => new NpcServices(
             shops.TryGetValue(ReadInt32(r, 740), out byte[]? shop) ? ReadShop(shop) : [],
             teleports.TryGetValue(ReadInt32(r, 780), out byte[]? teleport) ? ReadDestinations(teleport, places) : [],
             teachers.TryGetValue(ReadInt32(r, 772), out byte[]? teacher)
-                ? Enumerable.Range(0, (teacher.Length - 68) / 4).Select(i => ReadInt32(teacher, 68 + 4 * i)).Where(id => id > 0).ToHashSet() : [],
-            ReadInt32(r, 776) != 0));
+                ? ReadNumbers(teacher, 68) : new HashSet<int>(),
+            ReadInt32(r, 776) != 0)
+        {
+            // With a number after the name, the server chooses some of them for each player,
+            // and the client does not offer the list by itself. That is not supported yet.
+            QuestsGiven = given.TryGetValue(ReadInt32(r, 760), out byte[]? giver) && ReadInt32(giver, 68) == 0
+                ? ReadNumbers(giver, 104) : new HashSet<int>(),
+            QuestsTaken = taken.TryGetValue(ReadInt32(r, 764), out byte[]? taker) ? ReadNumbers(taker, 68) : new HashSet<int>()
+        });
+
+        // From there to the end of the record. The empty places have 0.
+        static HashSet<int> ReadNumbers(byte[] record, int start)
+        {
+            return Enumerable.Range(0, (record.Length - start) / 4).Select(i => ReadInt32(record, start + 4 * i)).Where(id => id > 0).ToHashSet();
+        }
 
         Dictionary<int, byte[]> Find(TableType type, int field)
         {

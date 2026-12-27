@@ -22,6 +22,8 @@ namespace AngelEmu.Network;
 /// <summary>Items, equipment and what the NPCs offer.</summary>
 internal sealed partial class ClientSession
 {
+    // The attacks run in the background, and also change the bags and the quests.
+    private readonly Lock _stateLock = new();
     private readonly Lock _moneyLock = new();
     private static readonly TimeSpan InspectCooldown = TimeSpan.FromSeconds(5);
     private Inventory? _inventory;
@@ -29,6 +31,12 @@ internal sealed partial class ClientSession
 
     /// <returns>False when it is not one of these requests.</returns>
     private bool TryHandleItems(GameDataRequest request)
+    {
+        lock (_stateLock)
+            return TryHandleLocked(request);
+    }
+
+    private bool TryHandleLocked(GameDataRequest request)
     {
         PacketReader reader = new(request.Data);
         Character character = _character!;
@@ -121,6 +129,11 @@ internal sealed partial class ClientSession
 
             case GameDataRequest.NpcService:
                 Serve(NpcServiceRequest.Parse(request.Data));
+                break;
+
+            case GameDataRequest.Quest:
+                if (QuestRequest.Parse(request.Data) is QuestRequest quest)
+                    HandleQuest(quest);
                 break;
 
             case GameDataRequest.Inspect:
@@ -286,6 +299,15 @@ internal sealed partial class ClientSession
                     break;
                 }
                 Teleport(destination.Position);
+                break;
+
+            case NpcServiceRequest.AcceptQuest:
+                AcceptQuest(services, request.ParseNumber());
+                break;
+
+            case NpcServiceRequest.HandInQuest:
+                (int quest, int reward) = request.ParseHandIn();
+                HandIn(services, quest, reward);
                 break;
 
             case NpcServiceRequest.LearnSkill:

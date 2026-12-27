@@ -50,6 +50,9 @@ public sealed class Character
     public int Experience { get; set; }
     public int Spirit { get; set; }
 
+    /// <summary>The second level, which only quests give. From 20 to 29 it is one path, and from 30 to 39 another.</summary>
+    public int Cultivation { get; set; }
+
     public int Money { get; set; }
 
     /// <summary>Null when complete, as for new characters.</summary>
@@ -60,7 +63,8 @@ public sealed class Character
     public string? Items { get; set; }
     public string? Skills { get; set; }
 
-    /// <summary>In JSON. The temporary effects continue when the character comes back.</summary>
+    /// <summary>Also in JSON. The temporary effects continue when the character comes back.</summary>
+    public string? Quests { get; set; }
     public string? Buffs { get; set; }
 
     // Points that the player added to the attributes.

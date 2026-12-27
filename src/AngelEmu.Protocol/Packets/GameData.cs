@@ -52,7 +52,7 @@ public sealed record GameDataPacket(params GameData[] Items) : ServerPacket(Pack
 /// fields at the end, so other values change the size.
 /// </summary>
 public sealed record OwnCharacterData(int CharacterId, Position Position, byte Direction = 0, int Experience = 0, int Spirit = 0,
-    ushort EquipmentChecksum = 0) : GameData(0x08)
+    ushort EquipmentChecksum = 0, byte Cultivation = 0) : GameData(0x08)
 {
     protected override void WriteBody(PacketWriter writer)
     {
@@ -63,7 +63,7 @@ public sealed record OwnCharacterData(int CharacterId, Position Position, byte D
         writer.WriteUInt16LittleEndian(EquipmentChecksum);
         writer.WriteUInt16LittleEndian(0);      // Checksum of the appearance
         writer.WriteByte(Direction);
-        writer.WriteByte(0);                    // Second level
+        writer.WriteByte(Cultivation);
         writer.WriteInt32LittleEndian(0);       // State flags: none
         writer.WriteInt32LittleEndian(0);       // More state flags, not present in older versions
         writer.WriteInt32LittleEndian(0);       // Zero in a recorded packet, meaning unknown
@@ -75,13 +75,14 @@ public sealed record OwnCharacterData(int CharacterId, Position Position, byte D
 /// server. Health has 8 bytes there, instead of the 4 of older versions.
 /// </summary>
 public sealed record OwnStatusData(
-    ushort Level, long Health, long MaxHealth, int Mana, int MaxMana, int Experience, int Spirit, bool InCombat = false) : GameData(0x26)
+    ushort Level, long Health, long MaxHealth, int Mana, int MaxMana, int Experience, int Spirit, bool InCombat = false,
+    byte Cultivation = 0) : GameData(0x26)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteUInt16LittleEndian(Level);
         writer.WriteByte(InCombat ? (byte)1 : (byte)0);
-        writer.WriteByte(0);                    // Second level
+        writer.WriteByte(Cultivation);
         writer.WriteInt64LittleEndian(Health);
         writer.WriteInt64LittleEndian(MaxHealth);
         writer.WriteInt32LittleEndian(Mana);

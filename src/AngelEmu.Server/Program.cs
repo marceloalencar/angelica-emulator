@@ -93,7 +93,18 @@ else
             Console.Error.WriteLine($"Skills: {e.Message}");
         }
         Console.WriteLine(skills == null ? "Skills: not available" : "Skills: from the client");
-        catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet(), skills == null ? null : skills.Find);
+        ClientQuests? quests = null;
+        try
+        {
+            quests = ClientQuests.Load(options.ClientPath);
+        }
+        catch (InvalidDataException e)
+        {
+            Console.Error.WriteLine($"Quests: {e.Message}");
+        }
+        Console.WriteLine(quests == null ? "Quests: not available" : "Quests: from the client");
+        catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet(), skills == null ? null : skills.Find,
+            quests == null ? null : quests.Find);
         npcs = NpcFile.Complete(npcs, catalog);
         Console.WriteLine("Classes, items and monsters: from the client");
     }

@@ -57,15 +57,27 @@ public sealed class Inventory
 
     public BagItem? Find(Bag bag, int slot) => _bags[(int)bag].GetValueOrDefault(slot);
 
-    public BagData Describe(Bag bag)
+    public BagData Describe(Bag bag) => new(bag, SlotsOf(bag), [.. this[bag]]);
+
+    private static byte SlotsOf(Bag bag)
     {
-        byte slots = bag switch { Bag.Inventory => InventorySlots, Bag.Equipment => EquipmentSlots, _ => QuestSlots };
-        return new BagData(bag, slots, [.. this[bag]]);
+        return bag switch { Bag.Inventory => InventorySlots, Bag.Equipment => EquipmentSlots, _ => QuestSlots };
+    }
+
+    /// <returns>How many of an item there are, in all the slots.</returns>
+    public int Count(Bag bag, int template) => this[bag].Where(i => i.Template == template).Sum(i => i.Count);
+
+    /// <summary>Counts a new slot for each stack. The items that the client's data does not have are left out.</summary>
+    public bool HasRoomFor(IEnumerable<QuestItem> items)
+    {
+        return items.Select(i => (Bag: i.IsCommon ? Bag.Inventory : Bag.Quest, i.Count, Info: _catalog.FindItem(i.Template)))
+            .Where(i => i.Info != null).GroupBy(i => i.Bag)
+            .All(g => g.Sum(i => (i.Count + i.Info!.StackLimit - 1) / i.Info.StackLimit) <= SlotsOf(g.Key) - this[g.Key].Count);
     }
 
     /// <summary>Puts them with others of the same kind, or in the first empty slots.</summary>
     /// <returns>The slots that changed and how many each one received, or null when they don't fit.</returns>
-    public List<ItemReceivedData>? TryAdd(int template, int count)
+    public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory)
     {
         if (count <= 0 || _catalog.FindItem(template) is not ItemInfo info)
             return null;
@@ -74,15 +86,15 @@ public sealed class Inventory
         int missing = count;
         for (int pass = 0; pass < 2; pass++)
         {
-            for (byte slot = 0; slot < InventorySlots && missing > 0; slot++)
+            for (byte slot = 0; slot < SlotsOf(bag) && missing > 0; slot++)
             {
-                BagItem? item = Find(Bag.Inventory, slot);
+                BagItem? item = Find(bag, slot);
                 if (pass == 0 ? item?.Template != template : item != null)
                     continue;
                 int added = Math.Min(missing, info.StackLimit - (item?.Count ?? 0));
                 if (added <= 0)
                     continue;
-                received.Add(new ItemReceivedData(template, added, (item?.Count ?? 0) + added, Bag.Inventory, slot));
+                received.Add(new ItemReceivedData(template, added, (item?.Count ?? 0) + added, bag, slot));
                 missing -= added;
             }
         }
@@ -91,8 +103,8 @@ public sealed class Inventory
 
         foreach (ItemReceivedData change in received)
         {
-            byte[] data = Find(Bag.Inventory, change.Slot)?.Data ?? info.CreateData();
-            Set(Bag.Inventory, change.Slot, new BagItem(change.Slot, template, change.SlotCount, data));
+            byte[] data = Find(bag, change.Slot)?.Data ?? info.CreateData();
+            Set(bag, change.Slot, new BagItem(change.Slot, template, change.SlotCount, data));
         }
         Store();
         return received;
@@ -106,6 +118,24 @@ public sealed class Inventory
         Set(bag, slot, item with { Count = item.Count - count });
         Store();
         return item with { Count = count };
+    }
+
+    /// <summary>From any slot, up to that many.</summary>
+    /// <returns>What was removed from each slot.</returns>
+    public List<BagItem> RemoveAll(Bag bag, int template, int count)
+    {
+        List<BagItem> removed = [];
+        foreach (BagItem item in this[bag].Where(i => i.Template == template).ToList())
+        {
+            int part = Math.Min(count, item.Count);
+            if (part <= 0)
+                break;
+            count -= part;
+            Set(bag, item.Slot, item with { Count = item.Count - part });
+            removed.Add(item with { Count = part });
+        }
+        Store();
+        return removed;
     }
 
     /// <summary>The slots change places. Any of them may be empty.</summary>

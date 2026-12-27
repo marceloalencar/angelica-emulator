@@ -195,6 +195,15 @@ public sealed class ClientDataTests : IDisposable
         Assert.Contains(snowman.Drops, d => d.Template == 5634); // Taken in a recorded session
         Assert.Equal(2, monsters.Count);
 
+        using (ClientQuests quests = ClientQuests.Load(client)!)
+        {
+            QuestInfo hunt = quests.Find(2460)!;
+            Assert.Equal((102, 150, 63750, 637500, 127500), (hunt.MinLevel, hunt.MaxLevel, hunt.Reward.Money, hunt.Reward.Experience, hunt.Reward.Spirit));
+            Assert.Equal(new QuestKill(7016, 20), Assert.Single(hunt.Kills));
+            Assert.True(hunt.IsSupported && Assert.Single(hunt.Reward.Choices).OnlyOne);
+            Assert.InRange(quests.Ids.Count(id => quests.Find(id) == null), 0, 1);
+        }
+
         // Recorded items. Only what refining and extra attributes change is different.
         Dictionary<int, ItemInfo> items = elements.ReadItems();
         ItemInfo axe = items[50203];
@@ -207,7 +216,14 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
         Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
 
-        GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 13641, 44674 });
+        GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 13641, 44674, 2974, 9305, 29029 });
+        // The first NPC gives this quest, and the other one receives it, as seen in the client.
+        NpcServices giver = catalog.FindServices(2974)!, taker = catalog.FindServices(9305)!;
+        Assert.True(giver.QuestsGiven.Contains(31883) && !giver.QuestsTaken.Contains(31883));
+        Assert.True(taker.QuestsTaken.Contains(31883) && !taker.QuestsGiven.Contains(31883));
+        // The server has to choose from this one's list, so the client does not offer it by itself.
+        NpcServices emissary = catalog.FindServices(29029)!;
+        Assert.True(emissary.QuestsTaken.Contains(22631) && emissary.QuestsGiven.Count == 0);
         Assert.Equal(36, catalog.FindServices(2161)!.Shop[0]);
         Assert.NotNull(catalog.FindItem(36));
         Destination destination = catalog.FindServices(2171)!.Destinations[3]; // Vila dos Eremitas
@@ -270,12 +286,52 @@ public sealed class ClientDataTests : IDisposable
     }
 
     // A header, a table of something else and the ones that the server uses.
+    [Fact]
+    public void QuestsAreReadWithTheirParts()
+    {
+        byte[] quest = Quest(0x1234, [Quest(0x1235, [], (0x591, 1), (0x59D, 1), (0x595, 0))],
+            (0x1B4, 20), (0x1B8, 40), (0x1D8, 0), (0x5A1, 1), (0x591, 0), (0x595, 1));
+        byte[] file = [1, 2, 3, 4, 237, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, .. quest];
+        File.WriteAllBytes(_folder.File("tasks.data"), file);
+        File.WriteAllBytes(_folder.File("elements.data"), []);
+        using (ClientQuests quests = ClientQuests.Load(_folder.File(""))!)
+        {
+            Assert.Null(quests.Find(0x1235));
+            QuestInfo read = quests.Find(0x1234)!;
+            Assert.Equal(("Name", 20, 40, QuestGoal.None, true, true), (read.Name, read.MinLevel, read.MaxLevel, read.Goal, read.EndsAtNpc, read.IsSupported));
+            Assert.Equal(new QuestItem(7, 3, true, 0.5f), Assert.Single(read.Items));
+            QuestInfo part = Assert.Single(read.Parts);
+            Assert.Equal((0x1235, QuestGoal.Kill, false), (part.Id, part.Goal, part.EndsAtNpc));
+            Assert.Equal(new QuestKill(7, 3), Assert.Single(part.Kills) with { Drop = null });
+        }
+
+        // It ends too early, or is of another version.
+        File.WriteAllBytes(_folder.File("tasks.data"), file[..^4]);
+        using (ClientQuests damaged = ClientQuests.Load(_folder.File(""))!)
+            Assert.Null(damaged.Find(0x1234));
+        file[4] = 1;
+        File.WriteAllBytes(_folder.File("tasks.data"), file);
+        Assert.Throws<InvalidDataException>(() => ClientQuests.Load(_folder.File("")));
+    }
+
+    /// <summary>With one item, or one monster, of number 7 when there is a count for it.</summary>
+    private static byte[] Quest(int id, byte[][] parts, params (int Offset, object Value)[] fields)
+    {
+        byte[] start = Record(0x7FB, [(2, id), .. fields]);
+        for (int i = 0; i < 30; i++)
+            BitConverter.GetBytes((ushort)((i < 4 ? "Name"[i] : 0) ^ id)).CopyTo(start, 6 + 2 * i);
+        byte[] kill = BitConverter.ToInt32(start, 0x59D) == 1 ? Record(34, (0, 7), (4, 3)) : [];
+        byte[] item = BitConverter.ToInt32(start, 0x5A1) == 1 ? Record(21, (0, 7), (4, 1), (5, 3), (9, 0.5f)) : [];
+        const int rewards = 2 * 0x15E + 10 * 4 + 24 * 4 + 28 * 2 + 20 * 2 + 128 * 2, texts = 4 * 4 + 5 * 136;
+        return [.. start, .. kill, .. item, .. new byte[rewards + texts], .. BitConverter.GetBytes(parts.Length), .. parts.SelectMany(p => p)];
+    }
+
     private ClientElements LoadClient()
     {
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
         byte[] first = Record(1852, (0, 13641));
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
-            (352, 5634), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918)];
+            (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),

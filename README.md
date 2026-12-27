@@ -32,11 +32,13 @@ characters, and starts entering the world.
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Not confirmed |
 | Refusing moves that are too fast | Normal moves are not refused. The rest is not confirmed |
-| Other skills, other items, refining, quests | Not started |
+| Quests: accepting, killing, handing in, giving up | Works, but only part of the quests, see below |
+| Quests: collecting, reaching places | Not confirmed |
+| Other skills, other items, refining | Not started |
 
 The target client is version 1.8.7. The real client creates
 and selects characters, and enters the world. A new character starts
-without items, skills or quests. "Not confirmed" means that it follows the client's
+without items or skills. "Not confirmed" means that it follows the client's
 code or a recorded session, but was not tried with the real client.
 
 [docs/PACKETS.md](docs/PACKETS.md) lists every packet type of the client and which
@@ -97,8 +99,8 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 
 Setting `ClientPath` is recommended. The server reads from there the signature,
 which must match the data files of the client that connects, and the numbers of
-the classes, levels, items, monsters and shops. Without it, every class has the
-same health, nobody levels up, and there are no items.
+the classes, levels, items, monsters, shops and quests. Without it, every class has the
+same health, nobody levels up, and there are no items or quests.
 
 The numbers of the skills are only in the client's `elementskill_64.dll`, so the
 server loads that library to ask for them. This needs 64-bit Windows, and without
@@ -125,6 +127,13 @@ The client does not say where they are, so the world is empty until you write
 | `Health`, `Experience`, `Spirit` | from the client | Without `ClientPath`, a monster with no `Health` can't be attacked |
 | `RespawnSeconds` | `60` | Time to appear again after dying |
 | `IdleAnimation` | none | Name, in the client, of an animation to repeat from time to time |
+
+### Quests
+
+An NPC offers the quests that the client lists for it. The server refuses, with a
+message in the log, the ones that need something it does not have yet, such as
+reputation, a faction, a time of the day, or one of several parts chosen at
+random. Rewards of an unknown kind are skipped, also with a message in the log.
 
 ## Code
 

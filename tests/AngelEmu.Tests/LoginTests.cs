@@ -798,6 +798,189 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task QuestsAreDoneInPartsAndRewarded()
+    {
+        QuestInfo first = new(300, "First", QuestGoal.None)
+        {
+            PartsInOrder = true,
+            GivenItems = [new QuestItem(2, 1, false)],
+            Parts =
+            [
+                new QuestInfo(301, "Kill", QuestGoal.Kill) { EndsAtNpc = false, Kills = [new QuestKill(10, 1, new QuestItem(3, 1, false))] },
+                new QuestInfo(302, "Go", QuestGoal.Reach) { EndsAtNpc = false, Areas = [new QuestArea(1, new Position(1290, 0, 1100), new Position(1295, 500, 1150))] },
+                new QuestInfo(303, "Talk", QuestGoal.Talk) { Reward = new QuestReward { Experience = 5 } }
+            ],
+            Reward = new QuestReward { Money = 50, Experience = 7, Spirit = 3, Cultivation = 1, NextQuest = 400, Choices = [new(false, [new(1, 1)]), new(true, [new(1, 2)])] }
+        };
+        QuestInfo[] quests = [first, new(400, "Next", QuestGoal.Collect) { Items = [new QuestItem(1, 5)], RequiredQuests = [300], Cultivation = 1 },
+            new(500, "Too soon", QuestGoal.Talk) { MinLevel = 2 },
+            new(600, "Prize", QuestGoal.Wait) { IsAutomatic = true, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
+            new(601, "Hidden", QuestGoal.Talk) { IsAutomatic = true, IsHidden = true },
+            new(602, "Asked by the client", QuestGoal.Talk) { IsAutomatic = true }];
+        GameCatalog catalog = new(CharacterRules.Default,
+            new Dictionary<int, ItemInfo> { [1] = new(1, ItemKind.Other, 10, 1, 1), [2] = new(2, ItemKind.Other, 1, 0, 0), [3] = new(3, ItemKind.Other, 1, 0, 0) },
+            new Dictionary<int, MonsterInfo>(),
+            new Dictionary<int, NpcServices>
+            {
+                [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { QuestsGiven = new HashSet<int> { 300, 500 }, QuestsTaken = new HashSet<int> { 303, 300, 400 } }
+            }, [], quests: id => Array.Find(quests, q => q.Id == id));
+        NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 5), new(20, 1286, 219.6f, 1130)];
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        string started;
+        using (TestClient client = await EnterWorldAsync("test", "Fighter", 1, port: server.Port))
+        {
+            // Not before level 2, and not from nobody.
+            await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "2C010000" + new string('0', 24))));
+            await client.SendAsync(client.Encrypt(GameMessage("7802" + "02001084")));
+            await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "F4010000" + new string('0', 24))));
+            await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "2C010000" + new string('0', 24))));
+            started = await WaitForAsync(client, "6A00");
+            Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "2C01", started);
+            Assert.EndsWith("00000000" + "000000", started);
+            Assert.StartsWith("9C00" + "02000000", await WaitForAsync(client, "9C00"));
+
+            // The second part only comes after the monster dies and leaves its item.
+            await client.SendAsync(client.Encrypt(GameMessage("6A02" + "04000000" + "03" + "00" + "2E01")));
+            await client.SendAsync(client.Encrypt(GameMessage("5902" + "01001084")));
+            await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+            Assert.Equal("6A00" + "12000000" + "04" + "00" + "2D01" + "0A000000" + "0100" + "0000000000000000", await WaitForAsync(client, "6A00"));
+            Assert.Equal("9C00" + "03000000" + "00000000" + "01000000" + "01000000" + "02" + "01", await WaitForAsync(client, "9C00"));
+            string done = await WaitForAsync(client, "6A00");
+            Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "2D01", done);
+            Assert.EndsWith("030000", done);
+            Assert.StartsWith("2E00" + "02" + "01" + "01000000" + "03000000", await WaitForAsync(client, "2E00"));
+
+            // It is not there yet.
+            await client.SendAsync(client.Encrypt(GameMessage("6A02" + "04000000" + "03" + "00" + "2E01")));
+            await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
+            await WaitForAsync(client, "A500");
+        }
+
+        // Continues later from the same point.
+        using TestClient again = await ConnectAsync(port: server.Port);
+        await again.SendAsync(await again.LoginAsync("test", "secret"));
+        await again.ReceiveAsync();
+        await again.SendAsync(again.Encrypt(Convert.FromHexString("46050000000100")));
+        await again.ReceiveAsync();
+        await again.SendAsync(again.Encrypt(EnterWorld(1)));
+        await again.ReceiveAsync();
+        await again.SendAsync(again.Encrypt(GameMessage("7C02")));
+        string list = await WaitForAsync(again, "6900");
+        Assert.StartsWith("6900" + "48000000" + "02" + "02" + "0100" + "01" + "000000" + "2C01" + "FFFFFF01" + "02" + started[20..28], list);
+        Assert.Contains("2E01" + "00FFFFFF" + "02", list);
+
+        await again.SendAsync(again.Encrypt(GameMessage(StopAt(1292))));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "03" + "00" + "2E01")));
+        Assert.Equal("6A00" + "04000000" + "05" + "00" + "2E01", await WaitForAsync(again, "6A00"));
+        Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "2E01", await WaitForAsync(again, "6A00"));
+
+        // The whole quest only ends after its last part, and only with one of the rewards.
+        await again.SendAsync(again.Encrypt(GameMessage("7802" + "02001084")));
+        await again.SendAsync(again.Encrypt(GameMessage("7E02" + "06000000" + "08000000" + "2C010000" + "01000000")));
+        await again.SendAsync(again.Encrypt(GameMessage("7E02" + "06000000" + "08000000" + "2F010000" + "00000000")));
+        Assert.Equal("6A00" + "10000000" + "14" + "00" + "2F01" + "00000000" + "05000000" + "01000000", await WaitForAsync(again, "6A00"));
+        Assert.Equal("9E00" + "05000000" + "00000000", await WaitForAsync(again, "9E00", "6A00"));
+        Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "2F01", await WaitForAsync(again, "6A00"));
+        await again.SendAsync(again.Encrypt(GameMessage("7E02" + "06000000" + "08000000" + "2C010000" + "02000000")));
+        await again.SendAsync(again.Encrypt(GameMessage("7E02" + "06000000" + "08000000" + "2C010000" + "01000000")));
+        Assert.StartsWith("5200" + "32000000", await WaitForAsync(again, "5200"));
+        Assert.Equal("9F00" + "32000000" + "3200000000000000", await WaitForAsync(again, "9F00", "6A00"));
+        Assert.StartsWith("2600" + "0100" + "00" + "01", await WaitForAsync(again, "2600"));
+        Assert.EndsWith("14" + "00" + "2C01" + "00000000" + "07000000" + "01000000", await WaitForAsync(again, "6A00"));
+        Assert.EndsWith("14" + "00" + "2C01" + "00000000" + "03000000" + "02000000", await WaitForAsync(again, "6A00"));
+        Assert.Equal("9E00" + "00000000" + "03000000", await WaitForAsync(again, "9E00", "6A00"));
+        Assert.StartsWith("9C00" + "01000000" + "00000000" + "02000000" + "02000000" + "00", await WaitForAsync(again, "9C00", "6A00"));
+        Assert.EndsWith("14" + "00" + "2C01" + "01000000" + "02000000" + "00000000", await WaitForAsync(again, "6A00"));
+        Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "2C01", await WaitForAsync(again, "6A00"));
+
+        // The next one starts by itself, and the player gives it up.
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "9001", await WaitForAsync(again, "6A00"));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "02" + "00" + "9001")));
+        Assert.Equal("6A00" + "04000000" + "03" + "00" + "9001", await WaitForAsync(again, "6A00"));
+
+        // Of the ones that the client asks for, only what is not a prize or hidden.
+        foreach (string id in new[] { "5802", "5902", "5A02" })
+            await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "04" + "00" + id)));
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "5A02", await WaitForAsync(again, "6A00"));
+
+        // Done once, so not again.
+        await again.SendAsync(again.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "2C010000" + new string('0', 24))));
+        await again.SendAsync(again.Encrypt(GameMessage("DB02" + "01020304")));
+        Assert.Equal("2301" + "01020304", await WaitForAsync(again, "2301", "6A00"));
+        Character stored = _characters.Find(1)!;
+        Assert.Equal((50, 12, 3), (stored.Money, stored.Experience, stored.Spirit));
+        Assert.Equal(2, Assert.Single(new Inventory(stored, catalog)[Bag.Inventory]).Count);
+    }
+
+    [Fact]
+    public async Task KillQuestsThatAskForItemsAreReadyToHandIn()
+    {
+        QuestInfo quest = new(300, "Kill", QuestGoal.Kill)
+        {
+            Kills = [new QuestKill(10, 0, new QuestItem(3, 1, false))],
+            Reward = new QuestReward { Money = 50, NextQuest = 301 }
+        };
+        QuestInfo box = new(301, "Box", QuestGoal.Wait)
+        {
+            EndsAtNpc = false,
+            EndsWithChoice = true,
+            Reward = new QuestReward { Choices = [new(false, [new(1, 1)]), new(false, [new(2, 1)])] }
+        };
+        GameCatalog catalog = new(CharacterRules.Default,
+            Enumerable.Range(1, 3).ToDictionary(id => id, id => new ItemInfo(id, ItemKind.Other, 1, 0, 0)), new Dictionary<int, MonsterInfo>(),
+            new Dictionary<int, NpcServices>
+            {
+                [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { QuestsGiven = new HashSet<int> { 300 }, QuestsTaken = new HashSet<int> { 300 } }
+            }, [], quests: id => id == 300 ? quest : id == 301 ? box : null);
+        NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 5), new(20, 1286, 219.6f, 1130)];
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        using (TestClient client = await EnterWorldAsync("test", "Fighter", 1, port: server.Port))
+        {
+            await client.SendAsync(client.Encrypt(GameMessage("7802" + "02001084")));
+            await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "2C010000" + new string('0', 24))));
+            Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "2C01", await WaitForAsync(client, "6A00"));
+
+            // The client does not count the items of these, so it has to be told.
+            await client.SendAsync(client.Encrypt(GameMessage("5902" + "01001084")));
+            await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+            Assert.StartsWith("9C00" + "03000000", await WaitForAsync(client, "9C00", "6A00"));
+            Assert.Equal("6A00" + "04000000" + "05" + "00" + "2C01", await WaitForAsync(client, "6A00"));
+            await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
+            await WaitForAsync(client, "A500");
+        }
+
+        // As it was stored before that.
+        Character stored = _characters.Find(1)!;
+        Assert.Contains("\"IsReady\":true", stored.Quests);
+        stored.Quests = stored.Quests!.Replace("\"IsReady\":true", "\"IsReady\":false");
+        _characters.Update(stored);
+
+        using TestClient again = await ConnectAsync(port: server.Port);
+        await again.SendAsync(await again.LoginAsync("test", "secret"));
+        await again.ReceiveAsync();
+        await again.SendAsync(again.Encrypt(Convert.FromHexString("46050000000100")));
+        await again.ReceiveAsync();
+        await again.SendAsync(again.Encrypt(EnterWorld(1)));
+        await again.ReceiveAsync();
+        await again.SendAsync(again.Encrypt(GameMessage("7C02")));
+        Assert.Contains("2C01" + "FFFFFFFF" + "03", await WaitForAsync(again, "6900"));
+        await again.SendAsync(again.Encrypt(GameMessage("7802" + "02001084")));
+        await again.SendAsync(again.Encrypt(GameMessage("7E02" + "06000000" + "08000000" + "2C010000" + "00000000")));
+        Assert.StartsWith("5200" + "32000000", await WaitForAsync(again, "5200"));
+        Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "2C01", await WaitForAsync(again, "6A00"));
+        Assert.StartsWith("2E00" + "02" + "00" + "01000000" + "03000000", await WaitForAsync(again, "2E00"));
+
+        // No NPC receives the next one, and it only ends with a reward that exists.
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "2D01", await WaitForAsync(again, "6A00"));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "01" + "00" + "2D01")));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "05000000" + "12" + "00" + "2D01" + "02")));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "05000000" + "12" + "00" + "2D01" + "01")));
+        Assert.StartsWith("9C00" + "02000000", await WaitForAsync(again, "9C00", "6A00"));
+        Assert.EndsWith("14" + "00" + "2D01" + "02000000" + "01000000" + "00000000", await WaitForAsync(again, "6A00"));
+        Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "2D01", await WaitForAsync(again, "6A00"));
+    }
+
+    [Fact]
     public async Task CharactersAreInspectedAndPutBackWhenTooFast()
     {
         GameCatalog catalog = new(CharacterRules.Default,

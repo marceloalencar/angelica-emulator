@@ -94,8 +94,15 @@ internal sealed partial class ClientSession
         await kill.Death;
         PostInWorld(character, new GameDataPacket(new ExperienceGainedData(kill.Experience, kill.Spirit)));
         AddMoney(character, kill.Money);
-        if (levels > 0 && _inWorld && _character == character)
-            ShowLevelUp(character);
+        lock (_stateLock)
+        {
+            if (!_inWorld || _character != character)
+                return;
+            if (levels > 0)
+                ShowLevelUp(character);
+            CountKill(kill.Template);
+            characters.Update(character);
+        }
     }
 
     private void ShowLevelUp(Character character)
@@ -139,6 +146,6 @@ internal sealed partial class ClientSession
     private static OwnStatusData StatusOf(Character character, Fighter fighter, bool inCombat = false)
     {
         return new OwnStatusData((ushort)character.Level, fighter.Health, fighter.Stats.Health, fighter.Mana, fighter.Stats.Mana,
-            character.Experience, character.Spirit, inCombat);
+            character.Experience, character.Spirit, inCombat, (byte)character.Cultivation);
     }
 }
