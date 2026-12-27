@@ -167,3 +167,44 @@ public sealed record GenieLevelUpSeenData(int CharacterId) : GameData(0x110)
 {
     protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
 }
+
+/// <summary>Spent by the skills of the genie, and recovered with items.</summary>
+public sealed record GenieStaminaData(int Stamina) : NumbersData(0x108, Stamina);
+
+/// <summary>Temporary points of the genie, which some items give. It goes after <see cref="GenieEnergyData"/> on entering and equipping.</summary>
+public sealed record GenieEnhancementData() : BlankData(0x107, 8);
+
+/// <summary>A genie used a skill. Those who see the character also receive it.</summary>
+/// <param name="CharacterId">The one that uses the genie.</param>
+public sealed record GenieSkillCastData(int CharacterId, int TargetId, ushort SkillId, byte Level) : GameData(0x10D)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteUInt16LittleEndian(SkillId);
+        writer.WriteUInt16LittleEndian(0);      // The rest of the skill, probably
+        writer.WriteByte(Level);
+    }
+}
+
+/// <summary>The skills of the pet that just came, which a mount doesn't have.</summary>
+public sealed record PetSkillsData() : BlankData(0x21B, 68);
+
+/// <summary>Other looks for the pets. Only recorded without any.</summary>
+public sealed record PetLooksData() : BlankData(0x21E, 4);
+
+/// <summary>What the player asked its genie to do.</summary>
+public sealed record CastGenieSkillRequest(ushort SkillId, byte Flags, int[] Targets)
+{
+    public static CastGenieSkillRequest Parse(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        ushort skillId = reader.ReadUInt16LittleEndian();
+        byte flags = reader.ReadByte();         // 0 in the recorded one
+        int[] targets = new int[reader.ReadByte()];
+        for (int i = 0; i < targets.Length; i++)
+            targets[i] = reader.ReadInt32LittleEndian();
+        return new CastGenieSkillRequest(skillId, flags, targets);
+    }
+}

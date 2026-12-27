@@ -49,7 +49,7 @@ internal sealed partial class World
             player.Fighter.Ride(mount);
             ShowToAll(player, new MountedData(characterId, mount.Template));
             session.Post(new GameDataPacket(new OwnSpeedData(characterId, player.Fighter.Stats),
-                new PetSummonedData(mount.Index, mount.Template), new PetActionEndedData()));
+                new PetSummonedData(mount.Index, mount.Template), new PetSkillsData(), new PetActionEndedData()));
             return true;
         }
     }

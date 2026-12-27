@@ -376,6 +376,28 @@ public sealed record ItemUsedData(Bag Bag, byte Slot, int Template, ushort Count
     }
 }
 
+/// <summary>What a bag has, without the details. The official server uses it for the quest items.</summary>
+public sealed record BagContentData(Bag Bag, byte Slots, IReadOnlyList<BagItem> Items) : GameData(0x2A)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        PacketWriter content = new();
+        for (int slot = 0; slot < Slots; slot++)
+        {
+            BagItem? item = Items.FirstOrDefault(i => i.Slot == slot);
+            content.WriteInt32LittleEndian(item?.Template ?? -1);
+            if (item == null)
+                continue;
+            content.WriteInt32LittleEndian(0);      // Expires: never
+            content.WriteInt32LittleEndian(item.Count);
+        }
+        writer.WriteByte((byte)Bag);
+        writer.WriteByte(Slots);
+        writer.WriteInt32LittleEndian(content.Written.Length);
+        writer.WriteBytes(content.Written);
+    }
+}
+
 /// <summary>An item on the ground is no longer there, and nobody took it.</summary>
 public sealed record GroundItemGoneData(int ItemId) : NumbersData(0x15, ItemId);
 
@@ -395,5 +417,159 @@ public sealed record EquipmentChangedData(int CharacterId, ushort Checksum, IRea
             writer.WriteInt32LittleEndian(Added[slot]);
             writer.WriteUInt16LittleEndian(0);          // Refinement and others
         }
+    }
+}
+
+/// <summary>
+/// What a character wears in the slots that count for the bonus of a complete
+/// set. It goes to the player after each change, and with <see cref="InspectedCharacterData"/>.
+/// </summary>
+/// <param name="Items">Templates by slot.</param>
+public sealed record SetItemsData(int CharacterId, IReadOnlyDictionary<int, int> Items) : GameData(0x1FB)
+{
+    private const int Slots = 12;
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        // Items whose bonus the player chose instead of the one it wears.
+        writer.WriteBytes(new byte[Slots * 4]);
+        for (int slot = 0; slot < Slots; slot++)
+            writer.WriteInt32LittleEndian(Items.GetValueOrDefault(slot));
+    }
+}
+
+/// <summary>How many bonuses the player can keep to choose in <see cref="SetItemsData"/>. An old character has 3.</summary>
+public sealed record SetBonusesData() : NumbersData(0x1FC, 4, 0);
+
+/// <summary>The times that are still running when the character enters the world. See <see cref="CooldownData"/>.</summary>
+public sealed record CooldownsData(params (ushort Number, TimeSpan Left, TimeSpan Total)[] Cooldowns) : GameData(0xBA)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian((ushort)Cooldowns.Length);
+        foreach ((ushort number, TimeSpan left, TimeSpan total) in Cooldowns)
+        {
+            writer.WriteUInt16LittleEndian(number);
+            writer.WriteInt32LittleEndian((int)left.TotalMilliseconds);
+            writer.WriteInt32LittleEndian((int)total.TotalMilliseconds);
+        }
+    }
+}
+
+/// <summary>More of <see cref="CooldownsData"/>. Only recorded empty.</summary>
+public sealed record FlexibleCooldownsData() : BlankData(0x1F9, 4);
+
+/// <summary>If the player's storage has a password.</summary>
+public sealed record StoragePasswordData(bool HasPassword) : GameData(0x81)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(HasPassword ? (byte)1 : (byte)0);
+}
+
+/// <summary>Answers <see cref="GameDataRequest.CheckStoragePassword"/> when it is right.</summary>
+public sealed record StoragePasswordAcceptedData() : BlankData(0x115, 0);
+
+/// <summary>How many wrong passwords the player can still try. Only recorded in this state.</summary>
+public sealed record StoragePasswordTriesData() : NumbersData(0x1B0, 0, 5, 0);
+
+/// <summary>The size of one of the player's storages.</summary>
+/// <param name="Storage">3, 4 and 6 were recorded. The first one starts with 16 slots, and the others with none.</param>
+public sealed record StorageSizeData(byte Storage, int Slots) : GameData(0xD0)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteByte(Storage);
+        writer.WriteInt32LittleEndian(Slots);
+        writer.WriteByte(1);        // The same in the recorded ones. Unknown
+    }
+}
+
+/// <summary>Storages that the player bought. Only recorded without any.</summary>
+public sealed record ExtraStoragesData() : BlankData(0x1B7, 4);
+
+/// <summary>What came from lottery tickets and is still kept. Only recorded without anything.</summary>
+public sealed record LotteryStorageData() : BlankData(0x1B1, 4);
+public sealed record LotteryPrizesData() : BlankData(0x1B2, 17);
+
+/// <summary>The number of another lottery, probably, and what the player won.</summary>
+public sealed record SecondLotteryPrizesData() : NumbersData(0x20B, 27, 0, 0);
+
+/// <summary>What came from a machine of surprises and is still kept. Only recorded without anything.</summary>
+public sealed record SurpriseStorageData() : BlankData(0x266, 4);
+
+/// <summary>The bag of relics. Only recorded empty.</summary>
+public sealed record RelicBagData() : BlankData(0x26A, 8);
+
+/// <summary>One of the ten relics that a character can wear. The meaning of the numbers after the first one is unknown.</summary>
+public sealed record Relic(int Template, int Experience, int MainBonus, int Bonus1, int Bonus2, int Bonus3, int Bonus4)
+{
+    private const int Slots = 10;
+
+    internal static void WriteList(PacketWriter writer, IReadOnlyList<Relic> relics)
+    {
+        writer.WriteInt32LittleEndian(Slots);
+        for (int i = 0; i < Slots; i++)
+        {
+            Relic relic = i < relics.Count ? relics[i] : new Relic(0, 0, 0, 0, 0, 0, 0);
+            foreach (int number in (int[])[relic.Template, relic.Experience, relic.MainBonus, relic.Bonus1, relic.Bonus2, relic.Bonus3, relic.Bonus4])
+                writer.WriteInt32LittleEndian(number);
+        }
+    }
+}
+
+/// <summary>The relics that the player's own character wears.</summary>
+public sealed record OwnRelicsData(params Relic[] Relics) : GameData(0x26B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(0);
+        Relic.WriteList(writer, Relics);
+    }
+}
+
+/// <summary>The relics of another character, after <see cref="InspectedCharacterData"/>.</summary>
+public sealed record InspectedRelicsData(int CharacterId, params Relic[] Relics) : GameData(0x271)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        Relic.WriteList(writer, Relics);
+    }
+}
+
+/// <summary>A rune in one of the 16 slots that a character has for them. The numbers are probably the template and the skill that it changes.</summary>
+public readonly record struct Rune(int First, int Second)
+{
+    private const int Slots = 16;
+
+    internal static void WriteList(PacketWriter writer, IReadOnlyDictionary<int, Rune>? runes)
+    {
+        writer.WriteInt32LittleEndian(Slots);
+        for (int slot = 0; slot < Slots; slot++)
+        {
+            Rune rune = runes?.GetValueOrDefault(slot) ?? default;
+            writer.WriteInt32LittleEndian(slot);
+            writer.WriteInt32LittleEndian(rune.First);
+            writer.WriteInt32LittleEndian(rune.Second);
+        }
+    }
+}
+
+/// <summary>Answers <see cref="GameDataRequest.Runes"/>, before <see cref="OwnRunesData"/>. The second number is 1 in an old character.</summary>
+public sealed record RunesStateData() : BlankData(0x1BC, 12);
+
+/// <summary>The runes of the player's own character.</summary>
+public sealed record OwnRunesData(IReadOnlyDictionary<int, Rune>? Runes = null) : GameData(0x1BD)
+{
+    protected override void WriteBody(PacketWriter writer) => Rune.WriteList(writer, Runes);
+}
+
+/// <summary>The runes of another character, after <see cref="InspectedCharacterData"/>.</summary>
+public sealed record InspectedRunesData(int CharacterId, IReadOnlyDictionary<int, Rune>? Runes = null) : GameData(0x272)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        Rune.WriteList(writer, Runes);
     }
 }

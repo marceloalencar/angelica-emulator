@@ -186,19 +186,39 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("47050000000000", Convert.ToHexString(await client.ReceiveAsync()));
         await client.SendAsync(client.Encrypt(EnterWorld(2)));
         Assert.Equal(new PlayerFactionInfo(2, "Second").ToBytes(), await client.ReceiveAsync());
-        Assert.Equal(
-            "00" + "79" +
+        Assert.StartsWith(
+            "0080AB" +
             "22" + "17" + "16" + "0E00" + "0080A044" + "9A995B43" + "00408D44" + "01000000" + "00000000" +
             "22" + "2F" + "2E" + "2600" + "0100" + "0000" + "6400000000000000" + "6400000000000000" + "64000000" + "64000000" +
                 "00000000" + "00000000" + "00000000" + "00000000" +
             "22" + "2D" + "2C" + "0800" + "00000000" + "00000000" + "02000000" + "0080A044" + "9A995B43" + "00408D44" +
-                "0000" + "0000" + "00" + "00" + "00000000" + "00000000" + "00000000",
+                "0000" + "0000" + "00" + "00" + "00000000" + "00000000" + "00000000" +
+            // Not fighting other players and no other map to go back to.
+            "22" + "08" + "07" + "B800" + "02000000" + "01" +
+            "22" + "0B" + "0A" + "B900" + "00000000" + "A08C0000" +
+            "22" + "0B" + "0A" + "2001" + "FFFFFFFF" + "00000000" +
+            // No NPC to use from afar. The client would not open the window of the ones here.
+            "22" + "07" + "06" + "8601" + "00000000",
             Convert.ToHexString(await client.ReceiveAsync()));
 
         // The sizes are the ones that the client accepts.
         await client.SendAsync(client.Encrypt(Convert.FromHexString("2206057C02010100")));
         (int Id, int Size)[] expected =
-            [(0x32, 460), (0x2B, 10), (0x2B, 10), (0x2B, 10), (0x52, 16), (0xA1, 4), (0xF0, 4), (0xEF, 2), (0x5A, 12), (0xB4, 4), (0x72, 12), (0x173, 20), (0x69, 36), (0x115, 0)];
+            [
+                (0x32, 460), (0x24B, 4), (0x2B, 10), (0x2B, 10), (0x2A, 262), (0x52, 16), (0xA1, 4), (0xF0, 4), (0xEF, 2), (0x5A, 12),
+                (0xB4, 4), (0x72, 12), (0x173, 20), (0x69, 36),
+                // What a new character received in a recorded session, about features that don't exist yet.
+                (0x1FB, 100), (0x81, 1), (0x100, 1), (0xBA, 2), (0x1F9, 4), (0xB9, 8), (0xFD, 4), (0x118, 4), (0x120, 8),
+                (0xD5, 4), (0xD4, 8), (0x11E, 8), (0x11F, 17), (0x12C, 8), (0x141, 8), (0x149, 56), (0x14B, 10), (0x14D, 4),
+                (0x165, 36), (0x16E, 18), (0x17D, 56), (0x163, 5), (0x171, 9), (0x175, 12), (0x17A, 8), (0x184, 10), (0x17B, 4),
+                (0x18D, 5), (0x18F, 32), (0x1A3, 5), (0x1A4, 4), (0x1A8, 5), (0x257, 4), (0x1F8, 20), (0x1AB, 76), (0x1E7, 4),
+                (0x1B0, 12), (0x1B1, 4), (0x1B2, 17), (0x1B7, 4), (0x1B8, 9), (0x1B8, 9), (0x1BC, 12), (0x1BD, 196), (0x1C7, 1),
+                (0x1E0, 8), (0x1F7, 32), (0x1FC, 8), (0x1F4, 6), (0x202, 16), (0x20B, 12), (0x20A, 4), (0x20E, 8), (0x212, 45),
+                (0x213, 148), (0x215, 28), (0x21E, 4), (0x217, 78), (0x22E, 181), (0x240, 128), (0x243, 8), (0x244, 8), (0x246, 8),
+                (0x24E, 8), (0x24F, 5), (0x256, 12), (0x25E, 8), (0x266, 4), (0x263, 13), (0x26A, 8), (0x26B, 288), (0x279, 8),
+                (0x27A, 8), (0xD0, 6), (0xD0, 6), (0xD0, 6), (0x280, 16), (0x1A7, 8), (0x107, 8),
+                (0x27B, 0), (0x115, 0)
+            ];
         Assert.Equal(expected, ParseGameData(await client.ReceiveAsync()));
 
         async Task<(int Slot, string Name)> ListNextAsync(int slot)
@@ -356,7 +376,6 @@ public sealed class LoginTests : IAsyncLifetime
                 "6C" + "23" + "00000000" + id + "01" + "00000001" + "08" + "0A46006900720073007400" + "00" + "03" + "00000007"),
             ("76" + "10" + "0A66006900720073007400" + "00000000" + "02",
                 "77" + "18" + "00000000" + "00000000" + "0A66006900720073007400" + "00000001" + "02"),
-            ("80CE" + "08" + id, "80CF" + "0B" + "00000001" + "000000" + "00000000"),
             ("80D9" + "08" + id, "80DA" + "0A" + "0000" + id),
             ("906A" + "08" + id, "906B" + "0D" + "00000000" + id + "00"),
             ("83B7" + "08" + id, "83B8" + "12" + new string('0', 36)),
@@ -375,12 +394,75 @@ public sealed class LoginTests : IAsyncLifetime
             Assert.Equal(reply, Convert.ToHexString(await client.ReceiveAsync()));
         }
 
+        await client.SendAsync(client.Encrypt(Convert.FromHexString("80CE" + "08" + id)));
+        Assert.Equal("80CF" + "0B" + "00000001" + "000000" + "00000000", Convert.ToHexString(await client.ReceiveAsync()));
+        Assert.Equal("80E6" + "0A" + "00000001" + "0000" + "00000000", Convert.ToHexString(await client.ReceiveAsync()));
+
         await client.SendAsync(client.Encrypt(GameMessage("DB02" + "5710382C")));
         Assert.Equal("00" + "09" + "22" + "07" + "06" + "2301" + "5710382C", Convert.ToHexString(await client.ReceiveAsync()));
         await client.SendAsync(client.Encrypt(GameMessage("1903")));
         Assert.Equal([(0x282, 0)], ParseGameData(await client.ReceiveAsync()));
         await client.SendAsync(client.Encrypt(GameMessage("D102")));
         Assert.Equal([(0x72, 12)], ParseGameData(await client.ReceiveAsync()));
+    }
+
+    [Fact]
+    public async Task AnswersAboutTheFeaturesThatDoNotExistYet()
+    {
+        using TestClient client = await EnterWorldAsync("test", "First", 1);
+
+        // The client sent all of these in recorded sessions.
+        (string Request, string Reply)[] messages =
+        [
+            ("2302" + "00000000", "1501"),
+            ("9102" + "03000000" + "00000000", "BC01" + new string('0', 24)),
+            ("AB02" + "03000000" + "00000000", "1702" + new string('0', 48) + "64000000" + new string('0', 100)),
+            ("C102" + "01000000", "6B01" + "01000000" + "00000000" + "00000000"),
+            ("FA02", "6F01" + "01000000" + "01000000" + "01000000" + "00000000"),
+            ("F902", "7101" + "00000000" + "00" + "00000000"),
+            ("7303", "6902" + "00000000"),
+            ("FE02" + "02000000" + "31230000" + "00000000",
+                "7301" + "02000000" + "31230000" + "01000000" + "04000000" + "00000000" + "00000000" + "01000000" + "04000000" + "20000000"),
+            ("A902" + "01000000" + "79CC0000" + "07000000" + "01000000" + "01000000", "1A02" + "01000000" + "79CC0000" + "00"),
+            ("3502", "FD00" + "00000000"),
+            ("D702", "5A01" + "00000000" + "00"),
+            ("2D02" + "00000000", "0E01" + "0000" + "0000" + "0000"),
+            ("E002" + "00000000", "A501" + "0000" + "0000" + "0000"),
+        ];
+        foreach ((string request, string reply) in messages)
+        {
+            await client.SendAsync(client.Encrypt(GameMessage(request)));
+            Assert.Equal(reply, (await ReceiveGameMessagesAsync(client))[0]);
+        }
+
+        // These get no answer. The reply to the last one would come after theirs.
+        string[] silent = ["1002" + "01000000", "1502" + "0100" + "02000000", "F402" + "9E060000" + "00000000" + "00000000", "2202" + "0000", "D302",
+            "E902" + "01" + "57230000", "BD02" + new string('0', 16), "A102" + new string('0', 24), "2F02" + "F703" + "00" + "01" + "01001084"];
+        foreach (string request in silent)
+            await client.SendAsync(client.Encrypt(GameMessage(request)));
+
+        (string Request, string[] Replies)[] packets =
+        [
+            (GameMessageHex("2402" + "03110000" + "01000000" + "00000000"), ["9104" + "0D" + new string('0', 26)]),
+            (GameMessageHex("2402" + "FF100000" + "01000000" + "00000000"), ["9100" + "05" + "0000000000"]),
+            (GameMessageHex("FD02" + "01" + "01" + "37D10000"), ["83C3" + "12" + "00000001" + "01" + "01" + "0000D137" + new string('0', 16)]),
+            (GameMessageHex("FD02" + "01" + "00" + "37D10000"),
+                ["83C8" + "09" + "00000001" + "02" + "00000000", "83C3" + "12" + "00000001" + "01" + "00" + "0000D137" + new string('0', 16)]),
+            // About factions and from the anti-cheat. No answer, as before.
+            ("92C4" + "0D" + "00000015" + "00000001" + "04" + "00000000", []),
+            ("92CE" + "11" + "00000001" + new string('0', 16) + "01" + "0000ADC5", []),
+            ("9389" + "09" + "000000010402020100", []),
+            ("9517" + "08" + "00000001" + "00000001",
+                ["9901" + "48" + "00000001" + new string('0', 42) + "10" + new string('0', 40) + "0C" + new string('0', 32) + "08" + new string('0', 16)]),
+        ];
+        foreach ((string request, string[] replies) in packets)
+        {
+            await client.SendAsync(client.Encrypt(Convert.FromHexString(request)));
+            foreach (string reply in replies)
+                Assert.Equal(reply, Convert.ToHexString(await client.ReceiveAsync()));
+        }
+
+        static string GameMessageHex(string message) => Convert.ToHexString(GameMessage(message));
     }
 
     [Fact]
@@ -440,7 +522,9 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("2400" + "0A000000" + "02000000", await ReceiveGameMessageAsync(client));
         // The first level needs 8.
         Assert.Equal("2500" + character, await ReceiveGameMessageAsync(client));
-        Assert.StartsWith("3200" + "05000000", await ReceiveGameMessageAsync(client));
+        string[] properties = await ReceiveGameMessagesAsync(client);
+        Assert.StartsWith("3200" + "05000000", properties[0]);
+        Assert.Equal("4B02" + "00000000", properties[1]);
         Assert.Equal(["1700" + "02000000", Status(2, 2, false, level: 2)], await ReceiveGameMessagesAsync(client));
 
         // It gives 5 points. Asking for more does nothing.
@@ -449,7 +533,7 @@ public sealed class LoginTests : IAsyncLifetime
         string[] added = await ReceiveGameMessagesAsync(client);
         Assert.Equal("3300" + Hex(1) + Hex(2) + Hex(0) + Hex(0) + Hex(2), added[0]);
         Assert.StartsWith("3200" + Hex(2), added[1]);
-        Assert.Equal(Status(2, 2, false, level: 2, health: 120, mana: 140), added[2]);
+        Assert.Equal(Status(2, 2, false, level: 2, health: 120, mana: 140), added[3]);
 
         // A second later, complete again.
         Assert.StartsWith("1000" + monster, await ReceiveGameMessageAsync(client));

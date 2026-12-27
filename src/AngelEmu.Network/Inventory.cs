@@ -59,6 +59,9 @@ public sealed class Inventory
 
     public BagData Describe(Bag bag) => new(bag, SlotsOf(bag), [.. this[bag]]);
 
+    /// <summary>Without the details, as the official server does for the quest items.</summary>
+    public BagContentData DescribeContent(Bag bag) => new(bag, SlotsOf(bag), [.. this[bag]]);
+
     private static byte SlotsOf(Bag bag)
     {
         return bag switch { Bag.Inventory => InventorySlots, Bag.Equipment => EquipmentSlots, _ => QuestSlots };

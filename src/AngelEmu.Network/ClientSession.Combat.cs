@@ -154,6 +154,7 @@ internal sealed partial class ClientSession
         await SendAsync(new GameDataPacket(
             new AttributesAddedData(request, stats.FreePoints),
             new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats),
+            new ExtraSkillLevelsData(),
             StatusOf(character, _fighter)), cancellation);
     }
 

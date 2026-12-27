@@ -181,11 +181,107 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>The client measures the time until the same number comes back.</summary>
     public const ushort Ping = 0x2DB;
 
+    // Most of the next ones belong to features that don't exist yet. The answers are the ones for a new character.
+
+    /// <summary>See <see cref="CastGenieSkillRequest"/>.</summary>
+    public const ushort CastGenieSkill = 0x22F;
+
+    /// <summary>With the character. The client thinks that it is in a safe zone, such as a city.</summary>
+    public const ushort EnterSafeZone = 0x210;
+
+    /// <summary>Asks for <see cref="StallNameData"/>, after seeing characters that sell.</summary>
+    public const ushort StallNames = 0x215;
+
+    /// <summary>Asks for <see cref="StoragePasswordAcceptedData"/>. The client tries an empty one by itself.</summary>
+    public const ushort CheckStoragePassword = 0x223;
+
+    /// <summary>With the packet that would ask for the same, 0x10FF for the items or 0x1103 for the account.</summary>
+    public const ushort SystemAuction = 0x224;
+    public const int SystemAuctionItems = 0x10FF;
+    public const int SystemAuctionAccount = 0x1103;
+
+    /// <summary>Asks for <see cref="CashData"/>.</summary>
+    public const ushort Cash = 0x235;
+
+    /// <summary>Asks for <see cref="CashShopPricesData"/>.</summary>
+    public const ushort CashShopPrices = 0x22D;
+
+    /// <summary>Asks for <see cref="VipShopPricesData"/>.</summary>
+    public const ushort VipShopPrices = 0x2E0;
+
+    /// <summary>Asks for <see cref="CashExchangeRateData"/>.</summary>
+    public const ushort CashExchangeRate = 0x2D7;
+
+    /// <summary>Opening the cash shop also sends it, with a number and zeros.</summary>
+    public const ushort RandomShop = 0x2F4;
+
+    /// <summary>Asks for <see cref="TitlesData"/> of a character.</summary>
+    public const ushort Titles = 0x2C1;
+
+    /// <summary>Asks for <see cref="ParallelWorldsData"/>.</summary>
+    public const ushort ParallelWorlds = 0x2FA;
+
+    /// <summary>Asks for <see cref="ReincarnationBookData"/>.</summary>
+    public const ushort ReincarnationBook = 0x2F9;
+
+    /// <summary>Asks for <see cref="ClassChangesData"/>.</summary>
+    public const ushort ClassChanges = 0x373;
+
+    /// <summary>Asks for <see cref="WorldValuesData"/>, with the ids after their count.</summary>
+    public const ushort WorldValues = 0x2FE;
+
+    /// <summary>Asks for <see cref="RunesStateData"/> and <see cref="OwnRunesData"/> when the first number is 3.</summary>
+    public const ushort Runes = 0x291;
+
+    /// <summary>Asks for <see cref="CampData"/> when the first number is 3.</summary>
+    public const ushort Camp = 0x2AB;
+
+    /// <summary>See <see cref="QuestRankingsData.ParseRequest"/>.</summary>
+    public const ushort QuestRankings = 0x2A9;
+
+    /// <summary>See <see cref="AutoTeamGoalRequest"/>.</summary>
+    public const ushort AutoTeamGoal = 0x2FD;
+
+    // The official server did not answer these in the recorded sessions.
+
+    /// <summary>If the player wants to attack characters that are not enemies.</summary>
+    public const ushort ForceAttack = 0x222;
+    public const ushort EnterPvpProtection = 0x2D3;
+
+    /// <summary>The places of the region where the character is, after their count in one byte.</summary>
+    public const ushort RegionPlaces = 0x2E9;
+    public const ushort Quiz = 0x2BD;
+    public const ushort Wardrobe = 0x2A1;
+
     public static GameDataRequest Parse(ReadOnlySpan<byte> body)
     {
         PacketReader content = new(new PacketReader(body).ReadOctets());
         ushort id = content.ReadUInt16LittleEndian();
         return new GameDataRequest(id, content.ReadBytes((uint)content.Remaining).ToArray());
+    }
+
+    /// <summary>Numbers after their count.</summary>
+    public static int[] ParseList(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        int count = reader.ReadInt32LittleEndian();
+        // Checked before allocating, since the count comes from the client.
+        if (count < 0 || count > reader.Remaining / 4)
+            throw new InvalidDataException($"List of {count} numbers in {reader.Remaining} bytes");
+        int[] list = new int[count];
+        for (int i = 0; i < list.Length; i++)
+            list[i] = reader.ReadInt32LittleEndian();
+        return list;
+    }
+}
+
+/// <summary>The player wants a team for something, or gave up.</summary>
+public sealed record AutoTeamGoalRequest(byte Kind, bool IsActive, int Goal)
+{
+    public static AutoTeamGoalRequest Parse(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        return new AutoTeamGoalRequest(reader.ReadByte(), reader.ReadByte() != 0, reader.ReadInt32LittleEndian());
     }
 }
 

@@ -76,11 +76,12 @@ internal sealed partial class ClientSession
         _fighter.Resume(Buff.Read(_character.Buffs, Environment.TickCount64), _character.Health, _character.Mana);
         (_reach, _lastMove) = (MaxReach, Environment.TickCount64);
         await SendAsync(new PlayerFactionInfo(_character.Id, _character.Name), cancellation);
-        await SendAsync(new GameDataPacket(
+        await SendAsync(new GameDataPacket([
             new OwnPlaceData(position),
             StatusOf(_character, _fighter),
             new OwnCharacterData(_character.Id, position, _character.Direction ?? 0,
-                _character.Experience, _character.Spirit, _fighter.EquipmentChecksum, (byte)_character.Cultivation)), cancellation);
+                _character.Experience, _character.Spirit, _fighter.EquipmentChecksum, (byte)_character.Cultivation),
+            .. DescribeArrival(_character.Id)]), cancellation);
 
         // After the client knows its own character.
         world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter);
@@ -90,7 +91,7 @@ internal sealed partial class ClientSession
     {
         int id = _character!.Id;
         LeaveWorld();
-        await SendAsync(new GameDataPacket(new CharacterLeftData(id)), cancellation);
+        await SendAsync(new GameDataPacket(new SafeZoneLeftData(id)), cancellation);
         await SendAsync(new PlayerLogout(reason, id), cancellation);
     }
 
@@ -165,7 +166,7 @@ internal sealed partial class ClientSession
                 return SendAsync(new IdByNameReply(request, characters.Find(request.Name)?.Id), cancellation);
 
             case PacketId.GetFriends:
-                return SendAsync(new NoFriendsReply(character.Id), cancellation);
+                return SendFriendsAsync(character.Id, cancellation);
 
             case PacketId.GetSavedMessages:
                 return SendAsync(new NoSavedMessagesReply(character.Id), cancellation);
@@ -188,7 +189,18 @@ internal sealed partial class ClientSession
             case PacketId.GetProfile:
                 return SendAsync(new NoProfileReply(), cancellation);
 
+            case PacketId.HomeQuery:
+                // TODO: homes. This does not depend on them, but the official server sends it at this moment.
+                return SendAsync(new NoCollectionReply(HomeRequest.Parse(packet.Body).OwnerId), cancellation);
+
+            // There are no factions yet, and the official server only answers about the ones that exist.
+            case PacketId.GetFactionInfo:
+
+            // It has the state of the player's computer, and AngelEmu has no use for it.
+            case PacketId.AntiCheatReport:
+
             // The official server did not answer these in the recorded sessions.
+            case PacketId.FactionRequest:
             case PacketId.CheckNewMail:
             case PacketId.GetEnemyList:
             case PacketId.FactionSignalRequest:
@@ -200,6 +212,12 @@ internal sealed partial class ClientSession
                 LogUnsupported(packet);
                 return Task.CompletedTask;
         }
+    }
+
+    private async Task SendFriendsAsync(int characterId, CancellationToken cancellation)
+    {
+        await SendAsync(new NoFriendsReply(characterId), cancellation);
+        await SendAsync(new FriendDetailsReply(characterId), cancellation);
     }
 
     private async Task HandleGameDataAsync(GameDataRequest request, CancellationToken cancellation)
@@ -272,7 +290,8 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.OwnProperties:
-                await SendAsync(new GameDataPacket(new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats)), cancellation);
+                await SendAsync(new GameDataPacket(
+                    new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats), new ExtraSkillLevelsData()), cancellation);
                 break;
 
             case GameDataRequest.AddAttributes:
@@ -304,6 +323,12 @@ internal sealed partial class ClientSession
             default:
                 if (TryHandleItems(request))
                     break;
+                if (AnswerMissingFeature(request) is ServerPacket[] answer)
+                {
+                    foreach (ServerPacket packet in answer)
+                        await SendAsync(packet, cancellation);
+                    break;
+                }
                 // The client repeats some of them every second.
                 if (_unsupported.Add(request.Id))
                     logger.LogWarning("Game message 0x{Id:X2} is not supported yet, ignoring: {Data}",
@@ -317,11 +342,12 @@ internal sealed partial class ClientSession
         lock (_stateLock)
         {
             UpdateReadyQuests();
-            return new GameDataPacket(
+            return new GameDataPacket([
                 new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats),
+                new ExtraSkillLevelsData(),
                 _inventory!.Describe(Bag.Inventory),
                 _inventory.Describe(Bag.Equipment),
-                _inventory.Describe(Bag.Quest),
+                _inventory.DescribeContent(Bag.Quest),
                 new MoneyData(_character!.Money),
                 new ReputationData(_character.Reputation),
                 new PetCapacityData(PetList.Capacity),
@@ -330,10 +356,12 @@ internal sealed partial class ClientSession
                 // TODO: the official server gives them with quests.
                 new TeleportPointsData(catalog.TeleportPoints),
                 new ServerTimeData(DateTimeOffset.Now),
-                // The same version as the official server.
-                new WorldValuesData((WorldValuesData.Version, 32)),
+                new WorldValuesData((WorldValuesData.Version, WorldValuesData.CurrentVersion)),
                 _quests!.Describe(),
-                new AllDataSent());
+                .. DescribeMissingFeatures(_character),
+                new AllDataSent(),
+                // The official server only sends it when the client asks, but the client can't enter the world without it.
+                new StoragePasswordAcceptedData()]);
         }
     }
 

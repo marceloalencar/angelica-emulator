@@ -173,9 +173,13 @@ internal sealed partial class ClientSession
     {
         if (!world.CanSee(_character!.Id, this, id) || characters.Find(id) is not Character other)
             return;
+        Inventory equipment = new(other, catalog);
         Post(new GameDataPacket(
             new CooldownData(CooldownData.Inspect, InspectCooldown),
-            new InspectedCharacterData(id, [.. new Inventory(other, catalog)[Bag.Equipment]])));
+            new InspectedCharacterData(id, [.. equipment[Bag.Equipment]]),
+            DescribeSet(id, equipment),
+            new InspectedRelicsData(id),
+            new InspectedRunesData(id)));
     }
 
     private void ShowDetails(Bag bag, byte[] slots)
@@ -234,11 +238,17 @@ internal sealed partial class ClientSession
             world.SetFlying(_character!.Id, this, false);
         UpdateStats();
         PostStatus();
+        Post(new GameDataPacket(DescribeSet(_character!.Id, _inventory!)));
 
         Dictionary<int, int> equipment = _inventory![Bag.Equipment].ToDictionary(i => i.Slot, i => i.Template);
-        world.ShowToOthers(_character!.Id, this, new EquipmentChangedData(_character.Id, _inventory.EquipmentChecksum,
+        world.ShowToOthers(_character.Id, this, new EquipmentChangedData(_character.Id, _inventory.EquipmentChecksum,
             equipment.Except(_shownEquipment).ToDictionary(), [.. _shownEquipment.Keys.Except(equipment.Keys)]));
         _shownEquipment = equipment;
+    }
+
+    private static SetItemsData DescribeSet(int characterId, Inventory inventory)
+    {
+        return new SetItemsData(characterId, inventory[Bag.Equipment].ToDictionary(i => i.Slot, i => i.Template));
     }
 
     private void UpdateStats()
@@ -251,7 +261,8 @@ internal sealed partial class ClientSession
             fighter.EquipmentChecksum = _inventory.EquipmentChecksum;
             fighter.Genie = DescribeGenie();
         });
-        PostInWorld(character, new GameDataPacket(new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats)));
+        PostInWorld(character, new GameDataPacket(
+            new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats), new ExtraSkillLevelsData()));
     }
 
     private static EquipmentData DescribeEquipment(int characterId, Inventory inventory)

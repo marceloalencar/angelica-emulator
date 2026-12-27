@@ -377,3 +377,59 @@ public sealed record QuestRequest(byte Kind, ushort QuestId, byte Choice = 0)
 
 /// <summary>A quest gave another cultivation to the character.</summary>
 public sealed record QuestCultivationData(int CharacterId, int Cultivation) : NumbersData(0xA0, CharacterId, Cultivation);
+
+/// <summary>
+/// What the character stored and what is limited in its quests, besides
+/// <see cref="QuestsData"/>. Only the empty one is understood.
+/// </summary>
+public sealed record QuestStorageData() : GameData(0x1F8)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(8);
+        writer.WriteBytes([0, 0, 1, 0, 0, 1, 0, 0]);
+        writer.WriteInt32LittleEndian(4);
+        writer.WriteInt32LittleEndian(0);
+    }
+}
+
+/// <summary>Quests of the character's home. The first number is probably the size of the rest, without the last part.</summary>
+public sealed record HomeQuestsData() : GameData(0x1AB)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(64);
+        writer.WriteBytes(new byte[72]);
+    }
+}
+
+/// <summary>Answers <see cref="GameDataRequest.QuestRankings"/>.</summary>
+/// <param name="Quests">The same ones that the client asked for.</param>
+public sealed record QuestRankingsData(IReadOnlyList<int> Quests) : GameData(0x21A)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Quests.Count);
+        foreach (int quest in Quests)
+        {
+            writer.WriteInt32LittleEndian(quest);
+            writer.WriteByte(0);        // Nobody in the ranking
+        }
+    }
+
+    /// <returns>The quests that the client asked for.</returns>
+    public static int[] ParseRequest(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        int count = reader.ReadInt32LittleEndian();
+        if (count < 0 || count > reader.Remaining / 16)
+            return [];
+        int[] quests = new int[count];
+        for (int i = 0; i < quests.Length; i++)
+        {
+            quests[i] = reader.ReadInt32LittleEndian();
+            reader.ReadBytes(12);       // 7, 1, 1 in the recorded ones. Unknown
+        }
+        return quests;
+    }
+}

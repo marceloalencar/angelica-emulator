@@ -277,6 +277,189 @@ public sealed record NoCrossMatchesReply(int CharacterId) : ServerPacket(PacketI
     }
 }
 
+/// <summary>More about a friend than its name.</summary>
+/// <param name="LastLogin">Or when it left. The recorded ones are years apart.</param>
+/// <param name="Updated">When the server last looked.</param>
+public sealed record FriendDetails(uint AccountId, int CharacterId, int Level, DateTimeOffset LastLogin, DateTimeOffset Updated);
+
+/// <summary>Goes right after the list of friends.</summary>
+/// <param name="Contacts">Characters and a time, probably of the last message to them.</param>
+public sealed record FriendDetailsReply(int CharacterId, IReadOnlyList<FriendDetails> Friends, IReadOnlyList<(int CharacterId, DateTimeOffset Time)> Contacts)
+    : ServerPacket(PacketId.FriendDetails)
+{
+    public FriendDetailsReply(int characterId) : this(characterId, [], [])
+    {
+    }
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(CharacterId);
+        writer.WriteCompactUInt((uint)Friends.Count);
+        foreach (FriendDetails friend in Friends)
+        {
+            writer.WriteUInt32(friend.AccountId);
+            writer.WriteInt32(friend.CharacterId);
+            writer.WriteInt32(friend.Level);
+            writer.WriteInt32((int)friend.LastLogin.ToUnixTimeSeconds());
+            writer.WriteInt32((int)friend.Updated.ToUnixTimeSeconds());
+            writer.WriteBytes(new byte[12]);    // Unknown. One of the recorded ones has a 1 at the start
+        }
+        writer.WriteCompactUInt((uint)Contacts.Count);
+        foreach ((int id, DateTimeOffset time) in Contacts)
+        {
+            writer.WriteInt32(id);
+            writer.WriteInt32((int)time.ToUnixTimeSeconds());
+        }
+        writer.WriteUInt32(0);                  // Session id
+    }
+}
+
+/// <summary>Answers <see cref="GameDataRequest.AutoTeamGoal"/>.</summary>
+/// <param name="Goal">A quest or a place, to be in a team with others that want the same.</param>
+/// <param name="IsActive">False after the player gave up.</param>
+public sealed record AutoTeamGoalReply(int CharacterId, byte Kind, bool IsActive, int Goal) : ServerPacket(PacketId.AutoTeamGoalReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(CharacterId);
+        writer.WriteByte(Kind);
+        writer.WriteByte(IsActive ? (byte)1 : (byte)0);
+        writer.WriteInt32(Goal);
+        writer.WriteInt32(0);           // Unknown
+        writer.WriteUInt32(0);          // Session id
+    }
+}
+
+/// <summary>A player is no longer looking for a team.</summary>
+/// <param name="Reason">2 when it gave up.</param>
+public sealed record AutoTeamLeft(int CharacterId, byte Reason = 2) : ServerPacket(PacketId.AutoTeamLeft)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(CharacterId);
+        writer.WriteByte(Reason);
+        writer.WriteUInt32(0);          // Session id
+    }
+}
+
+/// <summary>What the server itself auctions: nothing. Answers <see cref="GameDataRequest.SystemAuction"/>.</summary>
+public sealed record NoSystemAuctionsReply() : ServerPacket(PacketId.SystemAuctionsReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteCompactUInt(0);     // Items
+        writer.WriteUInt32(0);          // Session id
+    }
+}
+
+/// <summary>What the player has to spend in <see cref="NoSystemAuctionsReply"/>. Also answers <see cref="GameDataRequest.SystemAuction"/>.</summary>
+public sealed record NoSystemAuctionAccountReply() : ServerPacket(PacketId.SystemAuctionAccountReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteBytes(new byte[9]);
+        writer.WriteUInt32(0);          // Session id
+    }
+}
+
+/// <summary>Asks for the names of factions, such as the ones of the characters nearby.</summary>
+public sealed record FactionInfoRequest(int CharacterId, int[] Factions)
+{
+    public static FactionInfoRequest Parse(ReadOnlySpan<byte> body)
+    {
+        PacketReader reader = new(body);
+        int characterId = reader.ReadInt32();
+        reader.ReadBytes(8);            // Zeros. One is the session id
+        return new FactionInfoRequest(characterId, reader.ReadInt32List());
+    }
+}
+
+/// <summary>Answers <see cref="FactionInfoRequest"/>, once for each faction.</summary>
+/// <param name="Level">From 0 to 2.</param>
+/// <param name="Unknown">Not understood. Both are 0 in a new faction.</param>
+public sealed record FactionInfoReply(int CharacterId, int FactionId, string Name, byte Level, ushort Members, (int, int) Unknown = default)
+    : ServerPacket(PacketId.GetFactionInfoReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(CharacterId);
+        writer.WriteUInt32(0);          // Session id
+        writer.WriteInt32(0);           // Result: success
+        writer.WriteInt32(FactionId);
+        writer.WriteOctets(Encoding.Unicode.GetBytes(Name));
+        writer.WriteByte(Level);
+        writer.WriteUInt16(Members);
+        writer.WriteInt32(Unknown.Item1);
+        writer.WriteInt32(Unknown.Item2);
+        writer.WriteInt32(0);           // Unknown
+    }
+}
+
+/// <summary>What the player asks about its faction, with a content that depends on the operation.</summary>
+/// <param name="Operation">0x15 and 0x32 come on entering the world, even without a faction.</param>
+public sealed record FactionRequest(int Operation, int CharacterId, byte[] Content)
+{
+    public static FactionRequest Parse(ReadOnlySpan<byte> body)
+    {
+        PacketReader reader = new(body);
+        int operation = reader.ReadInt32();
+        int characterId = reader.ReadInt32();
+        return new FactionRequest(operation, characterId, reader.ReadOctets().ToArray());
+    }
+}
+
+/// <summary>Asks about the home of a character.</summary>
+/// <param name="OwnerId">The same character on entering the world.</param>
+public sealed record HomeRequest(int CharacterId, int OwnerId)
+{
+    public static HomeRequest Parse(ReadOnlySpan<byte> body)
+    {
+        PacketReader reader = new(body);
+        return new HomeRequest(reader.ReadInt32(), reader.ReadInt32());
+    }
+}
+
+/// <summary>Something that a home has.</summary>
+public readonly record struct HomeItem(ushort Id, ushort Level, int Count);
+
+/// <summary>Answers <see cref="HomeRequest"/> for a character that has a home. The others get no answer.</summary>
+/// <param name="Rest">The buildings and others, which are still unknown. It is always 1048 bytes in the recorded ones.</param>
+public sealed record HomeReply(int CharacterId, IReadOnlyList<HomeItem> Items, byte[] Rest) : ServerPacket(PacketId.HomeReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(CharacterId);
+        writer.WriteBytes(new byte[12]);
+        writer.WriteCompactUInt((uint)Items.Count);
+        foreach (HomeItem item in Items)
+        {
+            writer.WriteUInt16(item.Id);
+            writer.WriteUInt16(item.Level);
+            writer.WriteInt32(item.Count);
+        }
+        writer.WriteBytes(Rest);
+    }
+}
+
+/// <summary>
+/// The looks and pictures that the player collected, one bit for each: none. The
+/// official server sends it when a character enters the world.
+/// </summary>
+public sealed record NoCollectionReply(int CharacterId) : ServerPacket(PacketId.CollectionReply)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32(CharacterId);
+        writer.WriteUInt32(0);          // Session id
+        writer.WriteBytes(new byte[17]);
+        writer.WriteOctets(new byte[16]);
+        writer.WriteInt32(0);
+        writer.WriteOctets(new byte[12]);
+        writer.WriteInt32(0);
+        writer.WriteOctets(new byte[8]);
+    }
+}
+
 /// <summary>The client asks for this when it sees a character for the first time.</summary>
 public sealed record BaseInfoRequest(int[] Targets)
 {

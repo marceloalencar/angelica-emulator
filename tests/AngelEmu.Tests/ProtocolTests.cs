@@ -193,6 +193,91 @@ public class ProtocolTests
         Assert.EndsWith(body, Convert.ToHexString(new GameDataPacket(quests).ToBytes()));
     }
 
+    // As recorded, with other characters, names and times. LoginTests has the sizes of the ones that only have constants.
+    [Fact]
+    public void GameMessagesKeepTheRecordedLayout()
+    {
+        DateTimeOffset time = DateTimeOffset.FromUnixTimeSeconds(0x01020304);
+        const string one = "01000000", two = "02000000", at = "04030201", zeros = "00000000";
+
+        AssertMessage("1500" + "010000C0", new GroundItemGoneData(unchecked((int)0xC0000001)));
+        AssertMessage("1900" + "10000000", new RefusedData(RefusalReason.NotEnoughMoney));
+        AssertMessage("2A00" + "02" + "03" + "14000000" + "FFFFFFFF" + two + zeros + "05000000" + "FFFFFFFF",
+            new BagContentData(Bag.Quest, 3, [new BagItem(1, 2, 5, [])]));
+        AssertMessage("4300" + "3412" + one + "1000000000000000" + "2000000000000000" + two + "0000",
+            new EquipmentChangedData(1, 0x1234, new Dictionary<int, int> { [4] = 2 }, [5]));
+        AssertMessage("A000" + one + two, new QuestCultivationData(1, 2));
+        AssertMessage("AB00" + one + "61" + "04" + "41004200", new StallNameData(1, 0x61, "AB"));
+        AssertMessage("BA00" + "0100" + "2000" + "00000000" + "30750000", new CooldownsData((32, TimeSpan.Zero, TimeSpan.FromSeconds(30))));
+        AssertMessage("CE00" + one + two + "03000000" + "04000000" + "05000000" + "06000000", new MapFilesData(1, 2, 3, 4, 5, 6));
+        AssertMessage("D000" + "03" + "10000000" + "01", new StorageSizeData(3, 16));
+        AssertMessage("0501" + "02" + at + "3C000000" + "00", new SafeLockData(2, time, TimeSpan.FromMinutes(1)));
+        AssertMessage("0D01" + one + two + "F703" + "0000" + "01", new GenieSkillCastData(1, 2, 1015, 1));
+        AssertMessage("1F01" + new string('0', 26) + "0A000000", new MultipleExperienceStateData());
+        AssertMessage("4101" + "EE030000" + one + "EE030000" + "581B0000" + "C4090000", new ForcesData(1006, new ForceStanding(1006, 7000, 2500)));
+        AssertMessage("4B01" + "0100" + "80700000" + two, new ProfitTimeData(TimeSpan.FromHours(8)));
+        AssertMessage("6B01" + one + two + zeros + "6E06" + "5D07", new TitlesData(1, [0x66E, 0x75D]));
+        AssertMessage("6E01" + new string('0', 18) + at + "0000000100", new DailyGiftData(time));
+        AssertMessage("6F01" + one + one + one + "0000003F", new ParallelWorldsData(1, 1, 1, 0.5f));
+        AssertMessage("7101" + two + "00" + one + "66000000" + at + "05000000", new ReincarnationBookData(2, false, new Reincarnation(102, time, 5)));
+        AssertMessage("8601" + one + two + "01001084", new ServiceNpcsData([(2, unchecked((int)0x84100001))]));
+        AssertMessage("F801" + "08000000" + "0000010000010000" + "04000000" + zeros, new QuestStorageData());
+        AssertMessage("FB01" + one + new string('0', 96) + zeros + two + new string('0', 80), new SetItemsData(1, new Dictionary<int, int> { [1] = 2, [30] = 9 }));
+        AssertMessage("1202" + new string('0', 42) + "F4010000" + new string('0', 16) + "F4010000" + new string('0', 16), new RedBookData());
+        AssertMessage("1A02" + one + two + "00", new QuestRankingsData([2]));
+        AssertMessage("2E02" + "00" + one + "17000000" + two, new CharacterValuesData(false, (23, 2)));
+        AssertMessage("6302" + "00" + "12000000" + new string('0', 16), new WarTokenData());
+
+        // The second item costs 1000.00, lasts 30 days and has the index and the option before its template.
+        AssertMessage("0E01" + "0000" + "0A00" + "0100" + "0504" + "01" + two + "00" + "008D2700" + "A0860100" + "09000000" + "06000000" + one + at + zeros,
+            new CashShopPricesData(0, 10, [new CashShopItem(0x405, 1, 2, 100000, 9, 6, time, Lasts: TimeSpan.FromDays(30))]));
+
+        static void AssertMessage(string expected, GameData message)
+        {
+            string packet = Convert.ToHexString(new GameDataPacket(message).ToBytes());
+            Assert.EndsWith(expected, packet);
+            // The length right before the message, which has one or two bytes.
+            int length = expected.Length / 2;
+            Assert.EndsWith((length < 0x80 ? length.ToString("X2") : (length | 0x8000).ToString("X4")) + expected, packet);
+        }
+    }
+
+    // The same, except for the session id, which is always 0 here.
+    [Fact]
+    public void PacketsAboutFriendsTeamsAndFactionsKeepTheRecordedLayout()
+    {
+        DateTimeOffset time = DateTimeOffset.FromUnixTimeSeconds(0x01020304);
+        const string one = "00000001", two = "00000002", at = "01020304", session = "00000000";
+
+        AssertPacket("80E6" + "32" + one + "01" + "00000010" + two + "00000014" + at + at + new string('0', 24) + "01" + two + at + session,
+            new FriendDetailsReply(1, [new FriendDetails(16, 2, 20, time, time)], [(2, time)]));
+        AssertPacket("83C3" + "12" + one + "01" + "01" + "0000D137" + "00000000" + session, new AutoTeamGoalReply(1, 1, true, 53559));
+        AssertPacket("83C8" + "09" + one + "02" + session, new AutoTeamLeft(1));
+        AssertPacket("9100" + "05" + "00" + session, new NoSystemAuctionsReply());
+        AssertPacket("9104" + "0D" + new string('0', 18) + session, new NoSystemAuctionAccountReply());
+        AssertPacket("92CF" + "24" + one + session + "00000000" + two + "04" + "41004200" + "02" + "00A1" + "000008AD" + "00000001" + "00000000",
+            new FactionInfoReply(1, 2, "AB", 2, 161, (2221, 1)));
+        AssertPacket("9522" + "1A" + one + new string('0', 24) + "01" + "0032" + "0001" + two + "FF", new HomeReply(1, [new HomeItem(50, 1, 2)], [0xFF]));
+        AssertPacket("9901" + "48" + one + session + new string('0', 34) + "10" + new string('0', 40) + "0C" + new string('0', 32) + "08" + new string('0', 16),
+            new NoCollectionReply(1));
+
+        FactionInfoRequest factions = FactionInfoRequest.Parse(Convert.FromHexString(one + new string('0', 16) + "02" + one + two));
+        Assert.Equal((1, "1,2"), (factions.CharacterId, string.Join(',', factions.Factions)));
+        FactionRequest faction = FactionRequest.Parse(Convert.FromHexString("00000032" + one + "04" + "00000003"));
+        Assert.Equal((0x32, 1, "00000003"), (faction.Operation, faction.CharacterId, Convert.ToHexString(faction.Content)));
+    }
+
+    [Fact]
+    public void RequestsWithListsDoNotTrustTheirCount()
+    {
+        Assert.Equal([9009, 9010], GameDataRequest.ParseList(Convert.FromHexString("02000000" + "31230000" + "32230000")));
+        Assert.Throws<InvalidDataException>(() => GameDataRequest.ParseList(Convert.FromHexString("03000000" + "31230000" + "32230000")));
+        Assert.Throws<InvalidDataException>(() => GameDataRequest.ParseList(Convert.FromHexString("FFFFFFFF")));
+        Assert.Equal([2], QuestRankingsData.ParseRequest(Convert.FromHexString("01000000" + "02000000" + "07000000" + "01000000" + "01000000")));
+        Assert.Empty(QuestRankingsData.ParseRequest(Convert.FromHexString("FFFFFF7F" + "02000000")));
+        Assert.Equal(1015, CastGenieSkillRequest.Parse(Convert.FromHexString("F7030001F91B0080")).SkillId);
+    }
+
     private static void AssertPacket(string expected, ServerPacket packet)
     {
         Assert.Equal(expected, Convert.ToHexString(packet.ToBytes()));

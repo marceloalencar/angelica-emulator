@@ -192,3 +192,6 @@ public sealed record CastSkillRequest(int SkillId, int[] Targets)
         return new CastSkillRequest(skill, targets);
     }
 }
+
+/// <summary>Levels that the equipment adds to the skills. The official server sends it after each <see cref="OwnPropertiesData"/>, and only without any was recorded.</summary>
+public sealed record ExtraSkillLevelsData() : BlankData(0x24B, 4);

@@ -46,6 +46,12 @@ public abstract record NumbersData(ushort Id, params int[] Numbers) : GameData(I
     }
 }
 
+/// <summary>One without content, or whose content was only recorded with zeros and is still unknown.</summary>
+public abstract record BlankData(ushort Id, int Size) : GameData(Id)
+{
+    protected sealed override void WriteBody(PacketWriter writer) => writer.WriteBytes(new byte[Size]);
+}
+
 /// <summary>Carries one or more <see cref="GameData"/>.</summary>
 public sealed record GameDataPacket(params GameData[] Items) : ServerPacket(PacketId.GameData)
 {
@@ -209,6 +215,12 @@ public sealed record WorldValuesData(params (int Id, int Value)[] Values) : Game
     /// <summary>Which version of the world this is, which chooses the pictures of the map.</summary>
     public const int Version = 0;
 
+    /// <summary>The same version as the official server.</summary>
+    public const int CurrentVersion = 32;
+
+    /// <returns>0 for the ones that are not known.</returns>
+    public static int Find(int id) => id == Version ? CurrentVersion : 0;
+
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Values.Length);
@@ -249,11 +261,11 @@ public sealed record PingData(byte[] Stamp) : GameData(0x123)
     protected override void WriteBody(PacketWriter writer) => writer.WriteBytes(Stamp);
 }
 
-/// <summary>A character left the world. Its own player also receives it.</summary>
-public sealed record CharacterLeftData(int CharacterId) : GameData(0xA5)
-{
-    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
-}
+/// <summary>The character is now in a safe zone, such as a city.</summary>
+public sealed record SafeZoneEnteredData(int CharacterId) : NumbersData(0xA4, CharacterId);
+
+/// <summary>Undoes <see cref="SafeZoneEnteredData"/>. The official server also sends it when the character leaves the world.</summary>
+public sealed record SafeZoneLeftData(int CharacterId) : NumbersData(0xA5, CharacterId);
 
 /// <summary>Something that the player asked for was refused. The client shows the reason.</summary>
 public sealed record RefusedData(RefusalReason Reason) : NumbersData(0x19, (int)Reason);
@@ -277,12 +289,7 @@ public enum RefusalReason
 }
 
 /// <summary>Ends the reply to <see cref="GameDataRequest.AllData"/>.</summary>
-public sealed record AllDataSent() : GameData(0x115)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-    }
-}
+public sealed record AllDataSent() : BlankData(0x27B, 0);
 
 /// <summary>
 /// Answers <see cref="GameDataRequest.AllDataReceived"/>. The client only considers
@@ -345,6 +352,16 @@ public sealed record CharacterEnteredData(NearbyCharacter Character) : GameData(
     protected override void WriteBody(PacketWriter writer) => Character.WriteTo(writer);
 }
 
+/// <summary>A character did something that others see, such as a jump. Only the action 0x48 was recorded.</summary>
+public sealed record CharacterActionData(int CharacterId, byte Action) : GameData(0x8D)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteByte(Action);
+    }
+}
+
 public sealed record CharacterDisappearedData(int CharacterId) : GameData(0x0D)
 {
     protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
@@ -401,5 +418,68 @@ public sealed record EmoteData(int CharacterId, ushort Emote) : GameData(0x71)
     {
         writer.WriteInt32LittleEndian(CharacterId);
         writer.WriteUInt16LittleEndian(Emote);
+    }
+}
+
+/// <summary>
+/// When the server's files about a map were made. The client compares them with
+/// its own, so wrong ones may do harm. The numbers must be the ones in its files.
+/// </summary>
+public sealed record MapFilesData(int Map, int Regions, int Precincts, int Shop, int Shop2, int Shop3)
+    : NumbersData(0xCE, Map, Regions, Precincts, Shop, Shop2, Shop3);
+
+/// <summary>Until when the map exists. The normal ones never end.</summary>
+public sealed record MapEndData(int Seconds = -1) : NumbersData(0x120, Seconds, 0);
+
+/// <summary>Numbers of the map that everyone in it sees. Only recorded without any.</summary>
+public sealed record MapValuesData() : BlankData(0x10B, 0);
+
+/// <summary>
+/// Answers <see cref="GameDataRequest.ParallelWorlds"/>. A crowded map has copies,
+/// and the player can choose between them.
+/// </summary>
+/// <param name="Current">Starts at 1.</param>
+/// <param name="Load">Of the current copy, from 0 to 1.</param>
+public sealed record ParallelWorldsData(int Map, int Current, int Count, float Load) : GameData(0x16F)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Map);
+        writer.WriteInt32LittleEndian(Current);
+        writer.WriteInt32LittleEndian(Count);
+        writer.WriteSingleLittleEndian(Load);
+    }
+}
+
+/// <summary>
+/// The NPCs of the map that can be used from afar. The client does not open the
+/// usual window of most of them, so the others can't be here.
+/// </summary>
+public sealed record ServiceNpcsData(IReadOnlyCollection<(int Template, int Id)> Npcs) : GameData(0x186)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Npcs.Count);
+        foreach ((int template, int id) in Npcs)
+        {
+            writer.WriteInt32LittleEndian(template);
+            writer.WriteInt32LittleEndian(id);
+        }
+    }
+}
+
+/// <summary>
+/// For some time after entering the world, the player can't sell, trade or drop
+/// anything, in case someone stole the account.
+/// </summary>
+/// <param name="State">2 for a new character and 3 for an old one. Their meaning is unknown.</param>
+public sealed record SafeLockData(byte State, DateTimeOffset Now, TimeSpan Duration, bool Unknown = false) : GameData(0x105)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteByte(State);
+        writer.WriteInt32LittleEndian((int)Now.ToUnixTimeSeconds());
+        writer.WriteInt32LittleEndian((int)Duration.TotalSeconds);
+        writer.WriteByte(Unknown ? (byte)1 : (byte)0);
     }
 }

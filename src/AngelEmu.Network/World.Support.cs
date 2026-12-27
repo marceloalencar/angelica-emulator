@@ -128,7 +128,8 @@ internal sealed partial class World
         VisibleEffectsData effects = DescribeEffects(player);
         BuffsData buffs = DescribeBuffs(player);
         player.Session.Post(new GameDataPacket(
-            new OwnPropertiesData(fighter.Stats, fighter.Health, fighter.BaseStats), new OwnSpeedData(player.Id, fighter.Stats), effects, buffs));
+            new OwnPropertiesData(fighter.Stats, fighter.Health, fighter.BaseStats), new ExtraSkillLevelsData(),
+            new OwnSpeedData(player.Id, fighter.Stats), effects, buffs));
         foreach (Presence other in player.Visible)
             other.Session.Post(other.TargetId == player.Id ? new GameDataPacket(effects, buffs) : new GameDataPacket(effects));
     }
