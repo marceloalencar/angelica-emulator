@@ -181,6 +181,17 @@ public sealed record MoneyData(int Amount) : GameData(0x52)
     }
 }
 
+/// <summary>The places that the character can teleport to. The NPCs only show these.</summary>
+public sealed record TeleportPointsData(IReadOnlyCollection<int> Places) : GameData(0xB4)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Places.Count);
+        foreach (int place in Places)
+            writer.WriteUInt16LittleEndian((ushort)place);
+    }
+}
+
 /// <summary>The quests of the character: none. The client fills empty lists with zeros.</summary>
 public sealed record NoQuestsData() : GameData(0x69)
 {

@@ -264,7 +264,11 @@ internal sealed partial class ClientSession
                 Destination? destination = services.Destinations.FirstOrDefault(d => d.Id == number)
                     ?? services.Destinations.ElementAtOrDefault(number);
                 if (destination == null || character.Level < destination.Level || !TryPay(destination.Price))
+                {
+                    logger.LogInformation("Character {Name} cannot teleport to {Number}, which needs level {Level} and {Price} coins",
+                        character.Name, number, destination?.Level, destination?.Price);
                     break;
+                }
                 Teleport(destination.Position);
                 break;
 

@@ -213,6 +213,8 @@ public sealed class ClientDataTests : IDisposable
         Destination destination = catalog.FindServices(2171)!.Destinations[3]; // Vila dos Eremitas
         Assert.Equal((2103, 200, 1, 974f), (destination.Id, destination.Price, destination.Level, MathF.Round(destination.Position.X)));
         Assert.Null(catalog.FindServices(13641));
+        Assert.Superset(new HashSet<int> { 2103, 3802 }, catalog.TeleportPoints.ToHashSet());
+        Assert.InRange(catalog.TeleportPoints.Max(), 1, ushort.MaxValue);
         Assert.Superset(new HashSet<int> { 1, 2, 54 }, catalog.FindServices(44674)!.Skills.ToHashSet());
 
         if (ClientSkills.Load(client) is ClientSkills skills)

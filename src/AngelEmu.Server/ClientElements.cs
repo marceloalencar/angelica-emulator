@@ -90,7 +90,8 @@ public sealed class ClientElements
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
             ReadRules(), ReadItems(), ReadMonsters(templates), ReadServices(templates, places),
-            [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)], skills);
+            [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)], skills,
+            [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()]);
     }
 
     public Dictionary<int, MonsterInfo> ReadMonsters(IReadOnlySet<int> ids)

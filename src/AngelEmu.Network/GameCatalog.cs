@@ -180,18 +180,22 @@ public sealed record NpcServices(
 /// <summary>The numbers of the game, which come from the client's data.</summary>
 /// <param name="towns">Where the characters appear after dying.</param>
 /// <param name="skills">Finds a skill by its number.</param>
+/// <param name="teleportPoints">All the places where the NPCs teleport to.</param>
 public sealed class GameCatalog(
     CharacterRules rules,
     IReadOnlyDictionary<int, ItemInfo> items,
     IReadOnlyDictionary<int, MonsterInfo> monsters,
     IReadOnlyDictionary<int, NpcServices> services,
     IReadOnlyList<Position> towns,
-    Func<int, SkillInfo?>? skills = null)
+    Func<int, SkillInfo?>? skills = null,
+    IReadOnlyCollection<int>? teleportPoints = null)
 {
     /// <summary>For when the client's data is not available.</summary>
     public static GameCatalog Empty { get; } = Create(CharacterRules.Default);
 
     public CharacterRules Rules => rules;
+
+    public IReadOnlyCollection<int> TeleportPoints => teleportPoints ?? [];
 
     public static GameCatalog Create(CharacterRules rules)
     {

@@ -200,6 +200,8 @@ internal sealed partial class ClientSession
                     _inventory.Describe(Bag.Quest),
                     new MoneyData(_character!.Money),
                     new SkillsData(_skills),
+                    // TODO: the official server gives them with quests.
+                    new TeleportPointsData(catalog.TeleportPoints),
                     new ServerTimeData(DateTimeOffset.Now),
                     new NoQuestsData(),
                     new AllDataSent()), cancellation);
