@@ -249,7 +249,10 @@ internal sealed partial class World
             npc.StopFight();
             npc.IsPresent = true;
             foreach (Presence player in _characters.Values)
-                UpdateVisibleNpcs(player);
+            {
+                if (player.Position.DistanceTo(npc.Position) <= AppearDistance && player.VisibleNpcs.Add(npc))
+                    player.Session.Post(new GameDataPacket(new NpcRespawnedData(npc.Describe())));
+            }
         }
     }
 

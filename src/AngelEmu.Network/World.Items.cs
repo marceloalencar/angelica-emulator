@@ -107,8 +107,15 @@ internal sealed partial class World
         if (_items.Count == 0 && player.VisibleItems.Count == 0)
             return;
 
+        GameData[] expired = [.. player.VisibleItems.Where(i => !_items.Contains(i)).Select(i => new GroundItemGoneData(i.Item.Id))];
+        if (expired.Length > 0)
+        {
+            player.VisibleItems.RemoveWhere(i => !_items.Contains(i));
+            player.Session.Post(new GameDataPacket(expired));
+        }
+
         int[] gone = [.. player.VisibleItems
-            .Where(i => !_items.Contains(i) || player.Position.DistanceTo(i.Item.Position) > DisappearDistance).Select(i => i.Item.Id)];
+            .Where(i => player.Position.DistanceTo(i.Item.Position) > DisappearDistance).Select(i => i.Item.Id)];
         player.VisibleItems.RemoveWhere(i => gone.Contains(i.Item.Id));
         if (gone.Length > 0)
         {

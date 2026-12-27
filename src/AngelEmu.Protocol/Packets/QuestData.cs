@@ -374,3 +374,6 @@ public sealed record QuestRequest(byte Kind, ushort QuestId, byte Choice = 0)
         return new QuestRequest(kind, reader.ReadUInt16LittleEndian(), kind == ChooseReward ? reader.ReadByte() : (byte)0);
     }
 }
+
+/// <summary>A quest gave another cultivation to the character.</summary>
+public sealed record QuestCultivationData(int CharacterId, int Cultivation) : NumbersData(0xA0, CharacterId, Cultivation);

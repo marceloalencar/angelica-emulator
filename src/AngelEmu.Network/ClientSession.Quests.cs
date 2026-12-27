@@ -237,6 +237,7 @@ internal sealed partial class ClientSession
         if (reward.Cultivation > character.Cultivation)
         {
             character.Cultivation = reward.Cultivation;
+            Post(new GameDataPacket(new QuestCultivationData(character.Id, character.Cultivation)));
             PostStatus();
         }
         if (reward.Experience > 0 || reward.Spirit > 0)

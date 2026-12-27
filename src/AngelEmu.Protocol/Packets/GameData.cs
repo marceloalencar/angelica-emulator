@@ -339,6 +339,12 @@ public sealed record CharacterAppearedData(NearbyCharacter Character) : GameData
     protected override void WriteBody(PacketWriter writer) => Character.WriteTo(writer);
 }
 
+/// <summary>The same as <see cref="CharacterAppearedData"/>, for one that entered the world instead of coming near.</summary>
+public sealed record CharacterEnteredData(NearbyCharacter Character) : GameData(0x11)
+{
+    protected override void WriteBody(PacketWriter writer) => Character.WriteTo(writer);
+}
+
 public sealed record CharacterDisappearedData(int CharacterId) : GameData(0x0D)
 {
     protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);

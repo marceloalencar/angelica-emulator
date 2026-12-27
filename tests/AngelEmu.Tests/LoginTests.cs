@@ -231,7 +231,7 @@ public sealed class LoginTests : IAsyncLifetime
         using TestClient first = await EnterWorldAsync("test", "First", 1);
         using TestClient second = await EnterWorldAsync("other", "Second", 2);
 
-        Assert.Equal([(0x0C, 34)], ParseGameData(await first.ReceiveAsync()));
+        Assert.Equal([(0x11, 34)], ParseGameData(await first.ReceiveAsync()));
         Assert.Equal([(0x04, 36)], ParseGameData(await second.ReceiveAsync()));
 
         // Both see the world chat and what is said nearby.
@@ -283,7 +283,7 @@ public sealed class LoginTests : IAsyncLifetime
         const string start = "0080A044" + "9A995B43" + "00408D44"; // 1284, 219.6, 1130
         const string noState = "00000000" + "00" + "00" + "00000000" + "00000000" + "00000000";
 
-        Assert.Equal("0C00" + "02000000" + start + noState, await ReceiveGameMessageAsync(first));
+        Assert.Equal("1100" + "02000000" + start + noState, await ReceiveGameMessageAsync(first));
         Assert.Equal("0400" + "0100" + "01000000" + start + noState, await ReceiveGameMessageAsync(second));
 
         // Who sees a character asks for its name, appearance and equipment.
@@ -452,7 +452,7 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal(Status(2, 2, false, level: 2, health: 120, mana: 140), added[2]);
 
         // A second later, complete again.
-        Assert.StartsWith("0B00" + monster, await ReceiveGameMessageAsync(client));
+        Assert.StartsWith("1000" + monster, await ReceiveGameMessageAsync(client));
         await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
         Assert.Equal(["3400" + monster, Health(15)], await ReceiveGameMessagesAsync(client));
 
@@ -522,6 +522,7 @@ public sealed class LoginTests : IAsyncLifetime
         await client.SendAsync(client.Encrypt(GameMessage("5902" + weak)));
         await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
         string item = await WaitForAsync(client, "1200");
+        client.Skipped.Clear();
         Assert.Equal("01000000", item[12..20]);
         Assert.StartsWith("5200" + "64000000", await WaitForAsync(client, "5200"));
         await client.SendAsync(client.Encrypt(GameMessage("5D02" + item[4..12] + "01000000")));
@@ -568,7 +569,8 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("1900" + "16000000", await WaitForAsync(client, "1900", "5F00"));
         await client.SendAsync(client.Encrypt(GameMessage("1A03" + "07000000")));
         Assert.Equal("5F00" + "07000000" + "01000000", await WaitForAsync(client, "5F00"));
-        await WaitForAsync(client, "0B00" + weak);
+        if (!client.Skipped.Exists(m => m.StartsWith("1000" + weak, StringComparison.Ordinal)))
+            await WaitForAsync(client, "1000" + weak);
         await client.SendAsync(client.Encrypt(GameMessage("7202" + "05000000" + "00" + "01" + weak)));
         Assert.Equal("5500" + character + weak + "05000000" + "3200" + "01", await WaitForAsync(client, "5500"));
         Assert.Equal("5800", await WaitForAsync(client, "5800"));
@@ -751,6 +753,7 @@ public sealed class LoginTests : IAsyncLifetime
             {
                 if (starts.Any(s => message.StartsWith(s, StringComparison.Ordinal)))
                     return message;
+                client.Skipped.Add(message);
             }
             foreach (string message in await ReceiveGameMessagesAsync(client))
                 client.Pending.Enqueue(message);
@@ -1131,7 +1134,7 @@ public sealed class LoginTests : IAsyncLifetime
         wearer.Items = """[{"Bag":1,"Slot":0,"Template":2,"Count":1,"Data":"AQI="}]""";
         _characters.Update(wearer);
 
-        await WaitForAsync(first, "0C00");
+        await WaitForAsync(first, "1100");
         await first.SendAsync(first.Encrypt(GameMessage("3802" + "09000000"))); // Nobody
         await first.SendAsync(first.Encrypt(GameMessage("3802" + "02000000")));
         Assert.Equal("C600" + "11000000" + "88130000", await WaitForAsync(first, "C600"));
@@ -1503,6 +1506,9 @@ public sealed class LoginTests : IAsyncLifetime
 
         /// <summary>Messages that were received and not looked at yet.</summary>
         public Queue<string> Pending { get; } = [];
+
+        /// <summary>What <see cref="WaitForAsync"/> skipped.</summary>
+        public List<string> Skipped { get; } = [];
 
         private readonly PacketFramer _framer = new();
         private Rc4? _output;

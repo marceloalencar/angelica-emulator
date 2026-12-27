@@ -29,6 +29,9 @@ internal sealed partial class ClientSession
     private Inventory? _inventory;
     private readonly Dictionary<int, long> _nextPotion = [];
 
+    // What the others know, by slot. They ask for all of it when they see the character, and then only receive the changes.
+    private Dictionary<int, int> _shownEquipment = [];
+
     /// <returns>False when it is not one of these requests.</returns>
     private bool TryHandleItems(GameDataRequest request)
     {
@@ -231,7 +234,11 @@ internal sealed partial class ClientSession
             world.SetFlying(_character!.Id, this, false);
         UpdateStats();
         PostStatus();
-        world.ShowToOthers(_character!.Id, this, DescribeEquipment(_character.Id, _inventory!));
+
+        Dictionary<int, int> equipment = _inventory![Bag.Equipment].ToDictionary(i => i.Slot, i => i.Template);
+        world.ShowToOthers(_character!.Id, this, new EquipmentChangedData(_character.Id, _inventory.EquipmentChecksum,
+            equipment.Except(_shownEquipment).ToDictionary(), [.. _shownEquipment.Keys.Except(equipment.Keys)]));
+        _shownEquipment = equipment;
     }
 
     private void UpdateStats()

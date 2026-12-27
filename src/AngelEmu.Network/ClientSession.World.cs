@@ -63,6 +63,7 @@ internal sealed partial class ClientSession
         _inWorld = true;
         Position position = PositionOf(_character);
         _inventory = new Inventory(_character, catalog);
+        _shownEquipment = _inventory[Bag.Equipment].ToDictionary(i => i.Slot, i => i.Template);
         _skills = ReadSkills(_character);
         _quests = new QuestLog(_character, catalog);
         _pets = new PetList(_character);

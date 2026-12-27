@@ -214,7 +214,20 @@ internal sealed partial class World
                 ShowStatus(player);
             if (player.Fighter.RecoverGenie() is GenieEnergyData energy)
                 player.Session.Post(new GameDataPacket(energy));
+            ShowFighting(player);
         }
+    }
+
+    /// <summary>Tells those who see the character when it starts or stops to fight.</summary>
+    private static void ShowFighting(Presence player)
+    {
+        bool isFighting = player.Fighter.IsFighting;
+        if (player.IsShownFighting == isFighting)
+            return;
+        player.IsShownFighting = isFighting;
+        GameDataPacket packet = new(new CharacterFightingData(player.Id, isFighting));
+        foreach (Presence other in player.Visible)
+            other.Session.Post(packet);
     }
 
     /// <returns>False when it was not dead.</returns>

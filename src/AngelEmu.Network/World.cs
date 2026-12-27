@@ -71,7 +71,7 @@ internal sealed partial class World
 
             Presence entering = new(characterId, session, fighter) { Position = position, Direction = direction };
             _characters.Add(characterId, entering);
-            Appear(entering);
+            Appear(entering, true);
         }
     }
 
@@ -90,12 +90,13 @@ internal sealed partial class World
             }
             moving.Visible.Clear();
             moving.Position = position;
-            Appear(moving);
+            Appear(moving, false);
         }
     }
 
     /// <summary>Shows the character to those near it, and everything there to it.</summary>
-    private void Appear(Presence entering)
+    /// <param name="fromOutside">It was not in the world before.</param>
+    private void Appear(Presence entering, bool fromOutside)
     {
         List<NearbyCharacter> nearby = [];
         foreach (Presence other in _characters.Values)
@@ -104,7 +105,8 @@ internal sealed partial class World
                 continue;
             See(entering, other);
             nearby.Add(other.Describe());
-            other.Session.Post(new GameDataPacket(new CharacterAppearedData(entering.Describe())));
+            other.Session.Post(new GameDataPacket(
+                fromOutside ? new CharacterEnteredData(entering.Describe()) : new CharacterAppearedData(entering.Describe())));
         }
         if (nearby.Count > 0)
             entering.Session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
@@ -275,6 +277,9 @@ internal sealed partial class World
 
         public HashSet<Npc> VisibleNpcs { get; } = [];
         public HashSet<Ground> VisibleItems { get; } = [];
+
+        /// <summary>What those who see it know about <see cref="Fighter.IsFighting"/>.</summary>
+        public bool IsShownFighting { get; set; }
 
         /// <summary>The NPC that the player talks with, or null.</summary>
         public Npc? TalkingTo { get; set; }

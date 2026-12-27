@@ -375,3 +375,25 @@ public sealed record ItemUsedData(Bag Bag, byte Slot, int Template, ushort Count
         writer.WriteUInt16LittleEndian(Count);
     }
 }
+
+/// <summary>An item on the ground is no longer there, and nobody took it.</summary>
+public sealed record GroundItemGoneData(int ItemId) : NumbersData(0x15, ItemId);
+
+/// <summary>What another character put on and took off, since <see cref="EquipmentData"/>.</summary>
+/// <param name="Added">Templates by slot.</param>
+public sealed record EquipmentChangedData(int CharacterId, ushort Checksum, IReadOnlyDictionary<int, int> Added, IReadOnlyCollection<int> Removed)
+    : GameData(0x43)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian(Checksum);
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt64LittleEndian(Added.Keys.Aggregate(0L, (mask, slot) => mask | 1L << slot));
+        writer.WriteInt64LittleEndian(Removed.Aggregate(0L, (mask, slot) => mask | 1L << slot));
+        foreach (int slot in Added.Keys.Order())
+        {
+            writer.WriteInt32LittleEndian(Added[slot]);
+            writer.WriteUInt16LittleEndian(0);          // Refinement and others
+        }
+    }
+}

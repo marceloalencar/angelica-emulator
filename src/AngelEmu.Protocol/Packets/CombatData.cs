@@ -296,3 +296,19 @@ public sealed record MoneyPickedUpData(int Amount) : GameData(0x1E)
         writer.WriteByte(1);                        // Always 1 when recorded
     }
 }
+
+/// <summary>The same as <see cref="NpcAppearedData"/>, for one that came back to life instead of coming near.</summary>
+public sealed record NpcRespawnedData(NearbyNpc Npc) : GameData(0x10)
+{
+    protected override void WriteBody(PacketWriter writer) => Npc.WriteTo(writer);
+}
+
+/// <summary>Tells those who see a character when it starts or stops to fight.</summary>
+public sealed record CharacterFightingData(int CharacterId, bool IsFighting) : GameData(0x17F)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteByte(IsFighting ? (byte)1 : (byte)0);
+    }
+}
