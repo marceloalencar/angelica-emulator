@@ -118,6 +118,18 @@ internal sealed partial class ClientSession
                 Unlock(use.Bag, (ushort)use.Slot);
                 break;
 
+            case GameDataRequest.SummonPet:
+                Summon(reader.ReadInt32LittleEndian());
+                break;
+
+            case GameDataRequest.RecallPet:
+                Recall();
+                break;
+
+            case GameDataRequest.BanishPet:
+                Banish(reader.ReadInt32LittleEndian());
+                break;
+
             case GameDataRequest.LearnSkill:
                 Learn(null, reader.ReadInt32LittleEndian());
                 break;
@@ -214,6 +226,8 @@ internal sealed partial class ClientSession
     private void ShowEquipment()
     {
         StopAttack();
+        if (_fighter!.IsFlying && FindWings() == null)
+            world.SetFlying(_character!.Id, this, false);
         UpdateStats();
         PostStatus();
         world.ShowToOthers(_character!.Id, this, DescribeEquipment(_character.Id, _inventory!));
@@ -238,6 +252,11 @@ internal sealed partial class ClientSession
 
     private void UseItem(UseItemRequest request)
     {
+        if (request is { Bag: Bag.Equipment, Slot: WingsSlot } && _inventory!.Find(Bag.Equipment, WingsSlot) is BagItem wings && FindWings() != null)
+        {
+            UseWings(wings);
+            return;
+        }
         if (request.Bag == Bag.Inventory && _inventory!.Find(Bag.Inventory, request.Slot) is BagItem starter && starter.Template == request.Template
             && catalog.FindItem(starter.Template) is { Kind: ItemKind.QuestStarter } starterInfo)
         {
@@ -329,6 +348,12 @@ internal sealed partial class ClientSession
             case NpcServiceRequest.HandInQuest:
                 (int quest, int reward) = request.ParseHandIn();
                 HandIn(services, quest, reward);
+                break;
+
+            case NpcServiceRequest.HatchPet:
+                (int place, int egg) = request.ParseHatch();
+                Hatch(place, egg);
+                Unlock(Bag.Inventory, (ushort)place);
                 break;
 
             case NpcServiceRequest.LearnSkill:

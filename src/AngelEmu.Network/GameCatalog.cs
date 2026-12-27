@@ -23,10 +23,20 @@ public enum ItemKind
     Armor,
     Ornament,
     Potion,
+    Wings,
+
+    /// <summary>A pet comes from it.</summary>
+    Egg,
 
     /// <summary>Starts a quest when used.</summary>
     QuestStarter
 }
+
+/// <summary>What the client's data says about a pet that can be ridden.</summary>
+/// <param name="Level">That the character needs.</param>
+/// <param name="Classes">One bit for each class that can ride it.</param>
+/// <param name="Egg">The item that it comes from.</param>
+public sealed record MountInfo(int Template, int Egg, int Level, int Classes, float Speed);
 
 /// <summary>What the client's data says about an item.</summary>
 /// <param name="StackLimit">How many fit in a slot.</param>
@@ -65,6 +75,18 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public float AttackInterval { get; init; }
     public float AttackRange { get; init; }
 
+    // Of the wings. The speeds are added to the ones of the character, and the times are in seconds.
+    public float FlySpeed { get; init; }
+    public float FastFlySpeed { get; init; }
+    public int FlyTime { get; init; }
+
+    /// <summary>What each item that feeds the wings gives.</summary>
+    public int TimePerElement { get; init; }
+
+    /// <summary>What comes from an egg, or null when it is a kind of pet that is not supported yet.</summary>
+    public MountInfo? Mount { get; init; }
+    public int HatchPrice { get; init; }
+
     /// <summary>One of these starts when the item is used.</summary>
     public IReadOnlyList<Drop> Quests { get; init; } = [];
 
@@ -84,6 +106,13 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     /// <summary>The attributes of a new one, as the client expects them. Checked with recorded items.</summary>
     public byte[] CreateData()
     {
+        switch (Kind)
+        {
+            case ItemKind.Wings:
+                return CreateWings();
+            case ItemKind.Egg when Mount != null:
+                return CreateEgg(Mount);
+        }
         if (Kind is not (ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament))
             return [];
 
@@ -118,6 +147,36 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
             writer.WriteInt32LittleEndian(MagicDefense);    // One for each element
         writer.WriteInt32LittleEndian(0);                   // Sockets
         writer.WriteInt32LittleEndian(0);                   // Extra attributes
+        return writer.Written.ToArray();
+    }
+
+    private byte[] CreateWings()
+    {
+        PacketWriter writer = new();
+        writer.WriteInt32LittleEndian(FlyTime);
+        writer.WriteInt32LittleEndian(FlyTime);             // Maximum
+        writer.WriteUInt16LittleEndian((ushort)Level);
+        writer.WriteUInt16LittleEndian(1);                  // Grade
+        writer.WriteInt32LittleEndian(Classes);
+        writer.WriteInt32LittleEndian(TimePerElement);
+        writer.WriteSingleLittleEndian(FlySpeed);
+        writer.WriteSingleLittleEndian(FastFlySpeed);
+        writer.WriteBytes([1, 0, 3, 2]);                    // Unknown, as recorded
+        return writer.Written.ToArray();
+    }
+
+    private static byte[] CreateEgg(MountInfo mount)
+    {
+        PacketWriter writer = new();
+        writer.WriteInt32LittleEndian(mount.Level);
+        writer.WriteInt32LittleEndian(mount.Classes);
+        writer.WriteInt32LittleEndian(0);                   // Loyalty
+        writer.WriteInt32LittleEndian(mount.Template);
+        writer.WriteInt32LittleEndian(0);                   // The one to show, when it is another
+        writer.WriteInt32LittleEndian(mount.Egg);
+        writer.WriteInt32LittleEndian(0);                   // Kind: a mount
+        writer.WriteInt32LittleEndian(1);                   // Level
+        writer.WriteBytes(new byte[28]);
         return writer.Written.ToArray();
     }
 }

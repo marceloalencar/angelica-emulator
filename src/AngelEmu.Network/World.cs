@@ -282,6 +282,7 @@ internal sealed partial class World
         /// <summary>The character or NPC that the player selected, or null.</summary>
         public int? TargetId { get; set; }
 
-        public NearbyCharacter Describe() => new(Id, Position, Direction, Fighter.EquipmentChecksum);
+        public NearbyCharacter Describe() =>
+            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0);
     }
 }

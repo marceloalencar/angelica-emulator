@@ -67,6 +67,7 @@ public sealed class Character
     /// <summary>Also in JSON. The temporary effects continue when the character comes back.</summary>
     public string? Quests { get; set; }
     public string? Buffs { get; set; }
+    public string? Pets { get; set; }
 
     // Points that the player added to the attributes.
     public int AddedVitality { get; set; }

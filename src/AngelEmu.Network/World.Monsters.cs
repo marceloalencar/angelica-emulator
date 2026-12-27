@@ -173,6 +173,13 @@ internal sealed partial class World
         if (fighter.RemoveBuffs(_ => true))
             ShowBuffs(target);
 
+        Dismount(target);
+        if (fighter.IsFlying)
+        {
+            fighter.IsFlying = false;
+            ShowToAll(target, new FlightEndedData(target.Id));
+        }
+
         npc.StopFight();
         target.Session.Post(new GameDataPacket(new OwnDeathData(npc.Id, target.Position)));
         GameDataPacket death = new(new CharacterDiedData(npc.Id, target.Id));

@@ -89,6 +89,7 @@ internal sealed partial class ClientSession
             return;
 
         StopAttack();
+        Recall();
         _lastCast++;
         _attack = new CancellationTokenSource();
         _ = CastAsync(_character!, skill, level, target, _attack.Token);

@@ -1,0 +1,132 @@
+// AngelEmu - Perfect World Server Emulator
+// Copyright (C) 2018  Marcelo Alencar
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, version 3 of the License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+namespace AngelEmu.Protocol.Packets;
+
+// Flying and mounts. The layouts come from a recorded session and the client's code.
+
+/// <summary>A character opened its wings. Those who see it also receive it.</summary>
+public sealed record FlightStartedData(int CharacterId) : GameData(0x60)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+public sealed record FlightEndedData(int CharacterId) : GameData(0x61)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+/// <summary>A pet that belongs to the character. Only the mounts are supported.</summary>
+/// <param name="Index">The place where it is kept.</param>
+/// <param name="Egg">The item that it came from.</param>
+public readonly record struct OwnPet(int Index, int Template, int Egg)
+{
+    internal void WriteTo(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Index);
+        writer.WriteInt32LittleEndian(0);       // Loyalty
+        writer.WriteInt32LittleEndian(1);       // Hunger
+        writer.WriteInt32LittleEndian(0);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt32LittleEndian(0);       // The one to show, when it is another
+        writer.WriteInt32LittleEndian(Egg);
+        writer.WriteInt32LittleEndian(0);       // Kind: a mount
+        writer.WriteSingleLittleEndian(1);      // Part of the health
+        writer.WriteUInt16LittleEndian(1);      // Level
+        writer.WriteBytes(new byte[158]);       // Color, name, experience, skills and others
+    }
+}
+
+/// <summary>All the pets, when entering the world.</summary>
+public sealed record PetsData(IReadOnlyCollection<OwnPet> Pets) : GameData(0xEF)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian((ushort)Pets.Count);
+        foreach (OwnPet pet in Pets)
+            pet.WriteTo(writer);
+    }
+}
+
+/// <summary>How many pets the character can have.</summary>
+public sealed record PetCapacityData(int Capacity) : GameData(0xF0)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(Capacity);
+}
+
+public sealed record PetAddedData(OwnPet Pet) : GameData(0xE7)
+{
+    protected override void WriteBody(PacketWriter writer) => Pet.WriteTo(writer);
+}
+
+public sealed record PetRemovedData(int Index, int Template) : GameData(0xE8)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Index);
+        writer.WriteInt32LittleEndian(Template);
+    }
+}
+
+/// <summary>The player calls a pet, which takes some time.</summary>
+public sealed record PetSummoningData(int Index, int Template, TimeSpan Delay) : GameData(0xEB)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Index);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt32LittleEndian((int)(Delay.TotalMilliseconds / 50));
+        writer.WriteInt32LittleEndian(0);       // What it does. The others are not known
+    }
+}
+
+/// <summary>The action of <see cref="PetSummoningData"/> ended.</summary>
+public sealed record PetActionEndedData() : GameData(0xEC)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+    }
+}
+
+public sealed record PetSummonedData(int Index, int Template) : GameData(0xE9)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Index);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt64LittleEndian(0);       // Its number in the world, which a mount does not have
+    }
+}
+
+public sealed record PetRecalledData(int Index, int Template) : GameData(0xEA)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Index);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteByte(0);                    // Reason
+    }
+}
+
+/// <summary>A character is now on a mount, or left it. Those who see it also receive it.</summary>
+/// <param name="Template">0 for none.</param>
+public sealed record MountedData(int CharacterId, int Template) : GameData(0xE3)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteUInt16LittleEndian(0);      // Color
+    }
+}

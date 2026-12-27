@@ -6,8 +6,8 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 87 |
-| [Game messages from the client](#game-messages-from-the-client) | 319 | 36 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 98 |
+| [Game messages from the client](#game-messages-from-the-client) | 319 | 39 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
 complete. In the tables:
@@ -799,8 +799,8 @@ does something with the message.
 | 0x5D | 6 | yes |  |  |  |
 | 0x5E | 4 | yes | yes | `SpiritSpentData` | **Sends, not confirmed** |
 | 0x5F | 8 | yes | yes | `SkillLearnedData` | **Sends, not confirmed** |
-| 0x60 | 4 | yes | yes |  |  |
-| 0x61 | 4 | yes | yes |  |  |
+| 0x60 | 4 | yes | yes | `FlightStartedData` | **Sends, not confirmed** |
+| 0x61 | 4 | yes | yes | `FlightEndedData` | **Sends, not confirmed** |
 | 0x62 | 6 | yes |  |  |  |
 | 0x63 | 23 | yes |  |  |  |
 | 0x64 | 8 | yes |  |  |  |
@@ -930,20 +930,20 @@ does something with the message.
 | 0xE0 | 12 | yes |  |  |  |
 | 0xE1 | 44 | yes |  |  |  |
 | 0xE2 | 4 | yes |  |  |  |
-| 0xE3 | 10 | yes | yes |  |  |
+| 0xE3 | 10 | yes | yes | `MountedData` | **Sends, not confirmed** |
 | 0xE4 | varies | yes | yes | `InspectedCharacterData` | **Sends, not confirmed** |
 | 0xE5 | 4 | yes |  |  |  |
 | 0xE6 | 4 | yes |  |  |  |
-| 0xE7 | 196 | yes | yes |  |  |
-| 0xE8 | 8 | yes |  |  |  |
-| 0xE9 | 16 | yes | yes |  |  |
-| 0xEA | 9 | yes | yes |  |  |
-| 0xEB | 16 | yes | yes |  |  |
-| 0xEC | varies | yes | yes |  |  |
+| 0xE7 | 196 | yes | yes | `PetAddedData` | **Sends, not confirmed** |
+| 0xE8 | 8 | yes |  | `PetRemovedData` | **Sends, not confirmed** |
+| 0xE9 | 16 | yes | yes | `PetSummonedData` | **Sends, not confirmed** |
+| 0xEA | 9 | yes | yes | `PetRecalledData` | **Sends, not confirmed** |
+| 0xEB | 16 | yes | yes | `PetSummoningData` | **Sends, not confirmed** |
+| 0xEC | varies | yes | yes | `PetActionEndedData` | **Sends, not confirmed** |
 | 0xED | 12 | yes |  |  |  |
 | 0xEE | 16 | yes |  |  |  |
-| 0xEF | varies | yes | yes |  |  |
-| 0xF0 | 4 | yes | yes |  |  |
+| 0xEF | varies | yes | yes | `PetsData` | **Sends, not confirmed** |
+| 0xF0 | 4 | yes | yes | `PetCapacityData` | **Sends, not confirmed** |
 | 0xF1 | 8 | yes |  |  |  |
 | 0xF2 | 8 | yes |  |  |  |
 | 0xF3 | 12 | yes |  |  |  |
@@ -1458,9 +1458,9 @@ without the message number.
 | 0x61 | 0x23A | 12 |  |  |  |
 | 0x62 | 0x239 | 0 |  |  |  |
 | 0x63 | 0x238 | 4 | yes | `Inspect` | **Receives, not confirmed** |
-| 0x64 | 0x23F | 4 | yes |  |  |
-| 0x65 | 0x23E | 0 |  |  |  |
-| 0x66 | 0x23D | 4 |  |  |  |
+| 0x64 | 0x23F | 4 | yes | `SummonPet` | **Receives, not confirmed** |
+| 0x65 | 0x23E | 0 |  | `RecallPet` | **Receives, not confirmed** |
+| 0x66 | 0x23D | 4 |  | `BanishPet` | **Receives, not confirmed** |
 | 0x67 | 0x23C | varies |  |  |  |
 | 0x68 | 0x233 | varies |  |  |  |
 | 0x69 | 0x232 | varies |  |  |  |

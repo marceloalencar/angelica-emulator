@@ -287,6 +287,7 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     public const int HandInQuest = 6;
     public const int AcceptQuest = 7;
     public const int LearnSkill = 9;
+    public const int HatchPet = 0x1C;
 
     private const int MaxItems = 256;
 
@@ -309,6 +310,13 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
 
     /// <returns>The quest, and which of its rewards the player chose.</returns>
     public (int Quest, int Reward) ParseHandIn()
+    {
+        PacketReader reader = new(Content);
+        return (reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+    }
+
+    /// <returns>Where the egg is, and its template.</returns>
+    public (int Slot, int Egg) ParseHatch()
     {
         PacketReader reader = new(Content);
         return (reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());

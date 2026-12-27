@@ -68,7 +68,7 @@ public sealed class CharacterRules(IReadOnlyDictionary<byte, CharacterClass> cla
             vitality * type.HealthPerVitality + levels * type.HealthPerLevel + items.Sum(i => i.Health),
             magic * type.ManaPerMagic + levels * type.ManaPerLevel + items.Sum(i => i.Mana),
             type.HealthRecovery, type.ManaRecovery,
-            type.WalkSpeed, type.RunSpeed, type.SwimSpeed, type.FlySpeed,
+            type.WalkSpeed, type.RunSpeed, type.SwimSpeed, type.FlySpeed + items.Sum(i => i.FlySpeed),
             dexterity * type.AccuracyPerDexterity, dexterity * type.EvasionPerDexterity + items.Sum(i => i.Evasion),
             damage + Math.Max(StartDamage, (int)(items.Sum(i => i.Damage) * bonus)),
             (byte)Math.Clamp(MathF.Round((weapon?.AttackInterval ?? type.AttackInterval) * 20), 1, byte.MaxValue), weapon?.AttackRange ?? type.AttackRange)

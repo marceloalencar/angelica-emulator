@@ -164,6 +164,11 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     public const ushort NpcService = 0x27E;
     public const ushort UseItem = 0x273;
 
+    /// <summary>With the place of the pet. Only this one was recorded, and the next two come from the older versions.</summary>
+    public const ushort SummonPet = 0x23F;
+    public const ushort RecallPet = 0x23E;
+    public const ushort BanishPet = 0x23D;
+
     /// <summary>From the skills window, without an NPC.</summary>
     public const ushort LearnSkill = 0x31A;
 

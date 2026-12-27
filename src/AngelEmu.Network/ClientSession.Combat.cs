@@ -30,6 +30,7 @@ internal sealed partial class ClientSession
     private void StartAttack()
     {
         StopAttack();
+        Recall();
         _attack = new CancellationTokenSource();
         _ = AttackAsync(_character!, _attack.Token);
     }

@@ -51,6 +51,17 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
 
     public ushort EquipmentChecksum { get; set; }
 
+    public bool IsFlying { get; set; }
+
+    /// <summary>What it rides, or null.</summary>
+    public Mount? Mount { get; private set; }
+
+    public void Ride(Mount? mount)
+    {
+        Mount = mount;
+        UpdateBuffs();
+    }
+
     /// <summary>When it last hit or was hit, as in <see cref="Environment.TickCount64"/>.</summary>
     public long LastFight { get; set; } = long.MinValue / 2;
 
@@ -140,8 +151,14 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     // The official server only counts the equipment for some of them, but the character has little without it.
     private CharacterStats ApplyBuffs(CharacterStats stats)
     {
-        if (_buffs.Count == 0)
-            return stats;
+        if (_buffs.Count > 0)
+            stats = ApplyChanges(stats);
+        // The effects don't make a mount faster. Walking is a quarter of its speed, as recorded.
+        return Mount == null ? stats : stats with { WalkSpeed = Mount.Speed / 4, RunSpeed = Mount.Speed };
+    }
+
+    private CharacterStats ApplyChanges(CharacterStats stats)
+    {
         float speed = Factor(BuffStat.Speed);
         return stats with
         {
@@ -156,7 +173,8 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
             Accuracy = Change(stats.Accuracy, BuffStat.Accuracy),
             Evasion = Change(stats.Evasion, BuffStat.Evasion),
             WalkSpeed = stats.WalkSpeed * speed,
-            RunSpeed = stats.RunSpeed * speed
+            RunSpeed = stats.RunSpeed * speed,
+            FlySpeed = stats.FlySpeed * speed
         };
 
         int Change(int value, BuffStat stat) => (int)Math.Min(int.MaxValue, value * (double)Factor(stat));

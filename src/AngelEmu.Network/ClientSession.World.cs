@@ -65,6 +65,7 @@ internal sealed partial class ClientSession
         _inventory = new Inventory(_character, catalog);
         _skills = ReadSkills(_character);
         _quests = new QuestLog(_character, catalog);
+        _pets = new PetList(_character);
         _fighter = new Fighter(
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
@@ -321,6 +322,8 @@ internal sealed partial class ClientSession
                 _inventory.Describe(Bag.Quest),
                 new MoneyData(_character!.Money),
                 new ReputationData(_character.Reputation),
+                new PetCapacityData(PetList.Capacity),
+                _pets!.Describe(),
                 new SkillsData(_skills),
                 // TODO: the official server gives them with quests.
                 new TeleportPointsData(catalog.TeleportPoints),

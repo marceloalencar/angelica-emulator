@@ -219,6 +219,13 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
         Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
 
+        // Also recorded, except for the time that the wings already had.
+        Assert.Equal("84030000" + "84030000" + "0100" + "0100" + "18400000" + "0F000000" + "0000803F" + "00000040" + "01000302", Convert.ToHexString(items[45781].CreateData()));
+        ItemInfo egg = items[56628];
+        Assert.Equal(new MountInfo(56627, 56628, 1, 0x1FFFF, 10), egg.Mount);
+        Assert.Equal(10_000, egg.HatchPrice);
+        Assert.Equal("01000000" + "FFFF0100" + "00000000" + "33DD0000" + "00000000" + "34DD0000" + "00000000" + "01000000" + new string('0', 56),
+            Convert.ToHexString(egg.CreateData()));
         Assert.Equal(new Drop(53579, 1), Assert.Single(items[84422].Quests));
         Assert.Equal([2392, 2387], elements.ReadMonsters(new HashSet<int> { 44591 })[44591].Skills);
 
@@ -369,7 +376,7 @@ public sealed class ClientDataTests : IDisposable
         byte[] first = Record(1852, (0, 13641));
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
             (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
-            (856, 2140)];
+            (1188, 2092), (908, 8794), (1088, 8784), (856, 2140)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),

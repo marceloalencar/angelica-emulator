@@ -29,6 +29,7 @@ public sealed class ClientElements
 {
     private const int MaxRecords = 60_000;
     private const int PlayerCurveId = 202;
+    private const int MountType = 8781;
 
     // The tables have no names, and their order may change. They are found by the size of
     // their records, once decompressed, and one of the ids, which is the same in every version.
@@ -44,6 +45,9 @@ public sealed class ClientElements
     private static readonly TableType OtherItems = new(344, 2590);
     private static readonly TableType QuestItems = new(208, 2106);
     private static readonly TableType Ammunition = new(892, 410);
+    private static readonly TableType Wings = new(1188, 2092);
+    private static readonly TableType Eggs = new(908, 8794);
+    private static readonly TableType Pets = new(1088, 8784);
     private static readonly TableType QuestStarters = new(856, 2140);
     private static readonly TableType Monsters = new(1852, 13641);
     private static readonly TableType Npcs = new(1092, 2109);
@@ -204,6 +208,23 @@ public sealed class ClientElements
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)));
         IEnumerable<ItemInfo> questItems = ReadRecords(QuestItems).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 196), 0, 0));
+        IEnumerable<ItemInfo> wings = ReadRecords(Wings).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Wings, 1, ReadInt32(r, 708), ReadInt32(r, 712), 1L << 12, ReadInt32(r, 756))
+        {
+            // Each one may have a little more, but this only uses the minimum.
+            Level = ReadInt32(r, 720),
+            FlySpeed = ReadSingle(r, 724),
+            FastFlySpeed = ReadSingle(r, 732),
+            FlyTime = (int)ReadSingle(r, 740),
+            TimePerElement = (int)ReadSingle(r, 748)
+        });
+        Dictionary<int, byte[]> mounts = ReadRecords(Pets).Where(r => ReadInt32(r, 4) == MountType).ToDictionary(r => ReadInt32(r, 0));
+        IEnumerable<ItemInfo> eggs = ReadRecords(Eggs).Select(r => new ItemInfo(ReadInt32(r, 0), ItemKind.Egg, Stack(r, 608), 0, 0)
+        {
+            HatchPrice = Math.Max(0, ReadInt32(r, 612)),
+            Mount = mounts.TryGetValue(ReadInt32(r, 324), out byte[]? pet)
+                ? new MountInfo(ReadInt32(pet, 0), ReadInt32(r, 0), ReadInt32(pet, 464), ReadInt32(pet, 456), ReadSingle(pet, 512)) : null
+        });
         IEnumerable<ItemInfo> questStarters = ReadRecords(QuestStarters).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.QuestStarter, Stack(r, 816), 0, 0)
         {
@@ -212,7 +233,7 @@ public sealed class ClientElements
 
         Dictionary<int, ItemInfo> items = [];
         foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition)
-            .Concat(questStarters))
+            .Concat(wings).Concat(eggs).Concat(questStarters))
             items[item.Id] = item;
         return items;
 
