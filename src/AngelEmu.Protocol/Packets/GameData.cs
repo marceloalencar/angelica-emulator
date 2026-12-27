@@ -192,17 +192,6 @@ public sealed record TeleportPointsData(IReadOnlyCollection<int> Places) : GameD
     }
 }
 
-/// <summary>The quests of the character: none. The client fills empty lists with zeros.</summary>
-public sealed record NoQuestsData() : GameData(0x69)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        // Sizes of the active, finished and three other lists.
-        for (int i = 0; i < 5; i++)
-            writer.WriteInt32LittleEndian(0);
-    }
-}
-
 /// <summary>Puts the player's own character somewhere, loading the map if needed.</summary>
 public sealed record OwnPlaceData(Position Position) : GameData(0x0E)
 {

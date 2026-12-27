@@ -192,7 +192,7 @@ public sealed class LoginTests : IAsyncLifetime
         // The sizes are the ones that the client accepts.
         await client.SendAsync(client.Encrypt(Convert.FromHexString("2206057C02010100")));
         (int Id, int Size)[] expected =
-            [(0x32, 460), (0x2B, 10), (0x2B, 10), (0x2B, 10), (0x52, 16), (0x5A, 12), (0xB4, 4), (0x72, 12), (0x69, 20), (0x115, 0)];
+            [(0x32, 460), (0x2B, 10), (0x2B, 10), (0x2B, 10), (0x52, 16), (0x5A, 12), (0xB4, 4), (0x72, 12), (0x69, 36), (0x115, 0)];
         Assert.Equal(expected, ParseGameData(await client.ReceiveAsync()));
 
         async Task<(int Slot, string Name)> ListNextAsync(int slot)

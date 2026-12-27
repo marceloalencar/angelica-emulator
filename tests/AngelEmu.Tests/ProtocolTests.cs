@@ -140,6 +140,36 @@ public class ProtocolTests
         Assert.Throws<InvalidDataException>(() => LoginRequest.Parse([4, (byte)'t', (byte)'e']));
     }
 
+    [Fact]
+    public void QuestsAreWrittenAsTheClientReadsThem()
+    {
+        DateTimeOffset time = DateTimeOffset.FromUnixTimeSeconds(0x01020304);
+        QuestsData quests = new(
+            [
+                new ActiveQuest(0x100, time, Weight: 3)
+                {
+                    Parts = [new ActiveQuest(0x101, time) { Progress = [7, 8] }, new ActiveQuest(0x102, time)],
+                },
+                new ActiveQuest(0x200, time, IsHidden: true),
+            ],
+            [new FinishedQuest(0x301, Failed: true), new FinishedQuest(0x300)],
+            [new QuestTime(0x400, time)]);
+
+        string end = "02" + "04030201" + "0000" + "0000000000000000";
+        string noProgress = "00000000000000000000" + "00";
+        string body = "6900" +
+            "88000000" + "04" + "04" + "0100" + "01" + "00" + "01" + "00" +
+                "0001" + "FFFFFF01" + end + noProgress +
+                "0101" + "00FF02FF" + end + "07000800000000000000" + "00" +
+                "0201" + "0001FFFF" + end + noProgress +
+                "0002" + "FFFFFFFF" + end + noProgress +
+            "0C000000" + "0200" + "0100" + "00030000" + "01030100" +
+            "08000000" + "0100" + "0004" + "04030201" +
+            "02000000" + "0000" +
+            "00000000";
+        Assert.EndsWith(body, Convert.ToHexString(new GameDataPacket(quests).ToBytes()));
+    }
+
     private static void AssertPacket(string expected, ServerPacket packet)
     {
         Assert.Equal(expected, Convert.ToHexString(packet.ToBytes()));

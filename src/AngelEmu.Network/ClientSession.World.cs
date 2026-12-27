@@ -205,7 +205,7 @@ internal sealed partial class ClientSession
                     // TODO: the official server gives them with quests.
                     new TeleportPointsData(catalog.TeleportPoints),
                     new ServerTimeData(DateTimeOffset.Now),
-                    new NoQuestsData(),
+                    new QuestsData([], [], []),
                     new AllDataSent()), cancellation);
                 world.ShowOwnBuffs(_character!.Id, this);
                 logger.LogInformation("Sent the data of character {Name}, level {Level}", _character.Name, _character.Level);

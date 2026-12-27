@@ -808,7 +808,7 @@ does something with the message.
 | 0x66 | varies | yes |  |  |  |
 | 0x67 | 6 | yes |  |  |  |
 | 0x68 | varies | yes |  |  |  |
-| 0x69 | varies | yes | yes | `NoQuestsData` | **Sends, always empty** |
+| 0x69 | varies | yes | yes | `QuestsData` | **Sends, always empty** |
 | 0x6A | varies | yes | yes |  |  |
 | 0x6B | 10 | yes |  |  |  |
 | 0x6C | 4 | yes |  |  |  |
