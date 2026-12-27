@@ -251,6 +251,11 @@ internal sealed partial class ClientSession
                 ShowLevelUp(character);
             PostStatus();
         }
+        if (reward.Reputation != 0)
+        {
+            character.Reputation = (int)Math.Clamp((long)character.Reputation + reward.Reputation, 0, int.MaxValue);
+            Post(new GameDataPacket(new ReputationGainedData(reward.Reputation, character.Reputation)));
+        }
         foreach (QuestItem item in items.Where(TryGive))
             Post(new GameDataPacket(new QuestRewardData(id, QuestRewardData.Type.Item, item.Count, item.Template)));
     }

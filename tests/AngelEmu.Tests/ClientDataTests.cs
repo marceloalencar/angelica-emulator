@@ -202,6 +202,9 @@ public sealed class ClientDataTests : IDisposable
             Assert.Equal(new QuestKill(7016, 20), Assert.Single(hunt.Kills));
             Assert.True(hunt.IsSupported && Assert.Single(hunt.Reward.Choices).OnlyOne);
             Assert.InRange(quests.Ids.Count(id => quests.Find(id) == null), 0, 1);
+            QuestInfo[] all = [.. quests.Ids.Select(quests.Find).OfType<QuestInfo>()];
+            Assert.InRange(all.Count(q => q.Reward.Reputation > 0), 100, 20_000);
+            Assert.All(all, q => Assert.InRange(q.Reward.Reputation, -1_000_000, 1_000_000));
         }
 
         // Recorded items. Only what refining and extra attributes change is different.
@@ -216,6 +219,7 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
         Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
 
+        Assert.Equal(new Drop(53579, 1), Assert.Single(items[84422].Quests));
         Assert.Equal([2392, 2387], elements.ReadMonsters(new HashSet<int> { 44591 })[44591].Skills);
 
         GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 13641, 44674, 2974, 9305, 29029 });
@@ -364,7 +368,8 @@ public sealed class ClientDataTests : IDisposable
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
         byte[] first = Record(1852, (0, 13641));
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
-            (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918)];
+            (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
+            (856, 2140)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),

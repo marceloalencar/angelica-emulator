@@ -194,7 +194,7 @@ public sealed class ClientQuests : IDisposable
                 && kills.Count <= QuestInfo.MaxKills
                 && Number(0x7C) == 0                                // Only at certain times
                 && Number(0x9C) <= 1                                // Several times in each period
-                && Number(0x1F4) <= 0 && Number(0x280) == 0     // Reputation and faction
+                && Number(0x280) == 0                               // Faction
                 && Number(0x3E3) == 0 && Number(0x3EB) == 0         // Only when a number of the server has some value
                 && !(HasFlag(0x7DF, 2) && Number(0x1C0) > 0)        // Having started again from the first level
                 && !(HasFlag(0x7DF, 4) && Number(0x1C8) > 0)
@@ -204,6 +204,7 @@ public sealed class ClientQuests : IDisposable
             MinLevel = Number(0x1B4),
             MaxLevel = Number(0x1B8),
             Cultivation = Number(0x27C),
+            Reputation = Number(0x1F4),
             Gender = Number(0x288) switch { 1 => 0, 2 => 1, _ => null },
             Classes = ReadNumbers(0x28C, 0x290, 30),
             RequiredQuests = ReadNumbers(0x1FC, 0x200, 20),
@@ -291,7 +292,7 @@ public sealed class ClientQuests : IDisposable
         if (Number(0x145) is int rows and > 0 && Number(0x149) is int columns and > 0)
             cursor.Skip(200L * rows * columns);
 
-        // TODO: reputation, chi and everything else that the characters don't have yet.
+        // TODO: chi and everything else that the characters don't have yet.
         return new QuestReward
         {
             Money = Math.Max(0, Number(0)),
@@ -299,6 +300,7 @@ public sealed class ClientQuests : IDisposable
             Cultivation = Math.Clamp(Number(0x25), 0, byte.MaxValue),
             NextQuest = Number(0x19),
             Spirit = Math.Max(0, Number(0x1D)),
+            Reputation = Number(0x21),
             Destination = Number(0x49) == WorldMap
                 ? new Position(ReadSingle(data, start + 0x51), ReadSingle(data, start + 0x55), ReadSingle(data, start + 0x59)) : null,
             Choices = choices

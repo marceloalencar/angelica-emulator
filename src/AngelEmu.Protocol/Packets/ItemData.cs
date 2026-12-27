@@ -354,3 +354,15 @@ public sealed record UseItemRequest(Bag Bag, ushort Slot, int Template)
         return new UseItemRequest(bag, slot, reader.ReadInt32LittleEndian());
     }
 }
+
+/// <summary>The player used an item.</summary>
+/// <param name="Count">How many of them the client has to remove.</param>
+public sealed record ItemUsedData(Bag Bag, byte Slot, int Template, ushort Count) : GameData(0x5B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteBytes([(byte)Bag, Slot]);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteUInt16LittleEndian(Count);
+    }
+}

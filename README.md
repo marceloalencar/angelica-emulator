@@ -31,6 +31,8 @@ characters, and starts entering the world.
 | NPCs: teleporting, teaching skills | Works |
 | NPCs: buying, selling, healing | Not confirmed |
 | Attack skills | Works. The damage of the main ones up to level 59 is not confirmed, and the one of the others is an approximation |
+| Reputation | Not confirmed |
+| Items that start quests | Not confirmed |
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Not confirmed |
@@ -135,8 +137,8 @@ The client does not say where they are, so the world is empty until you write
 
 An NPC offers the quests that the client lists for it. The server refuses, with a
 message in the log, the ones that need something it does not have yet, such as
-reputation, a faction, a time of the day, or one of several parts chosen at
-random. Rewards of an unknown kind are skipped, also with a message in the log.
+a faction, a time of the day, or one of several parts chosen at random. Rewards
+of an unknown kind are skipped, also with a message in the log.
 
 Some NPCs, such as the ones of the "Contrato Divino", offer a few quests that the
 server draws for each character every day, among the ones that it can start. Drawing

@@ -81,6 +81,7 @@ public sealed record QuestReward
     public int Money { get; init; }
     public int Experience { get; init; }
     public int Spirit { get; init; }
+    public int Reputation { get; init; }
 
     /// <summary>The new one, or 0 for the same.</summary>
     public int Cultivation { get; init; }
@@ -109,6 +110,7 @@ public sealed record QuestInfo(int Id, string Name, QuestGoal Goal)
     public int MaxLevel { get; init; }
 
     public int Cultivation { get; init; }
+    public int Reputation { get; init; }
 
     /// <summary>As in <see cref="CharacterInfo.Gender"/>, or null for both.</summary>
     public byte? Gender { get; init; }

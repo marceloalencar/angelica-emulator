@@ -94,7 +94,7 @@ internal sealed class QuestLog
         return quest.IsSupported && Find(quest.Id) == null
             && _active.Sum(e => e.Info.Weight) + quest.Weight <= Capacity
             && _character.Level >= quest.MinLevel && (quest.MaxLevel == 0 || _character.Level <= quest.MaxLevel)
-            && HasCultivation(quest.Cultivation)
+            && HasCultivation(quest.Cultivation) && _character.Reputation >= quest.Reputation
             && (quest.Gender == null || quest.Gender == gender)
             && (quest.Classes.Count == 0 || quest.Classes.Contains(characterClass))
             && !IsDoneFor(quest)

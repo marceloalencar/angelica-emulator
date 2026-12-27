@@ -44,6 +44,7 @@ public sealed class ClientElements
     private static readonly TableType OtherItems = new(344, 2590);
     private static readonly TableType QuestItems = new(208, 2106);
     private static readonly TableType Ammunition = new(892, 410);
+    private static readonly TableType QuestStarters = new(856, 2140);
     private static readonly TableType Monsters = new(1852, 13641);
     private static readonly TableType Npcs = new(1092, 2109);
     private static readonly TableType Shops = new(5448, 2241);
@@ -203,9 +204,15 @@ public sealed class ClientElements
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)));
         IEnumerable<ItemInfo> questItems = ReadRecords(QuestItems).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 196), 0, 0));
+        IEnumerable<ItemInfo> questStarters = ReadRecords(QuestStarters).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.QuestStarter, Stack(r, 816), 0, 0)
+        {
+            Quests = [.. Enumerable.Range(0, 8).Select(i => new Drop(ReadInt32(r, 328 + 8 * i), ReadSingle(r, 332 + 8 * i))).TakeWhile(q => q.Template > 0)]
+        });
 
         Dictionary<int, ItemInfo> items = [];
-        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition))
+        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition)
+            .Concat(questStarters))
             items[item.Id] = item;
         return items;
 

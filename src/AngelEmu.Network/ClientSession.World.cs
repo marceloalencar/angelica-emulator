@@ -320,6 +320,7 @@ internal sealed partial class ClientSession
                 _inventory.Describe(Bag.Equipment),
                 _inventory.Describe(Bag.Quest),
                 new MoneyData(_character!.Money),
+                new ReputationData(_character.Reputation),
                 new SkillsData(_skills),
                 // TODO: the official server gives them with quests.
                 new TeleportPointsData(catalog.TeleportPoints),

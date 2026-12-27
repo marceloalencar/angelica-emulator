@@ -198,7 +198,7 @@ public sealed class LoginTests : IAsyncLifetime
         // The sizes are the ones that the client accepts.
         await client.SendAsync(client.Encrypt(Convert.FromHexString("2206057C02010100")));
         (int Id, int Size)[] expected =
-            [(0x32, 460), (0x2B, 10), (0x2B, 10), (0x2B, 10), (0x52, 16), (0x5A, 12), (0xB4, 4), (0x72, 12), (0x173, 20), (0x69, 36), (0x115, 0)];
+            [(0x32, 460), (0x2B, 10), (0x2B, 10), (0x2B, 10), (0x52, 16), (0xA1, 4), (0x5A, 12), (0xB4, 4), (0x72, 12), (0x173, 20), (0x69, 36), (0x115, 0)];
         Assert.Equal(expected, ParseGameData(await client.ReceiveAsync()));
 
         async Task<(int Slot, string Name)> ListNextAsync(int slot)
@@ -1101,6 +1101,46 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("B100" + "0080A044" + "9A995B43" + "00408D44" + "0400", await WaitForAsync(first, "B100"));
         await first.SendAsync(first.Encrypt(GameMessage(StopAt(1300))));
         Assert.StartsWith("2300" + "01000000" + "0080A244", await WaitForAsync(second, "2300", "0D00"));
+    }
+
+    [Fact]
+    public async Task ItemsStartQuestsAndQuestsGiveReputation()
+    {
+        QuestInfo[] quests = [new(700, "From an item", QuestGoal.Talk) { Reward = new QuestReward { Reputation = 200, Experience = 100 } },
+            new(701, "For the known", QuestGoal.Talk) { Reputation = 200 }];
+        GameCatalog catalog = new(new CharacterRules(new Dictionary<byte, CharacterClass>(), [1000, 1000]),
+            new Dictionary<int, ItemInfo>
+            {
+                [4] = new(4, ItemKind.QuestStarter, 1, 0, 0) { Quests = [new Drop(700, 1)] }
+            },
+            new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>
+            {
+                [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { QuestsGiven = new HashSet<int> { 701 }, QuestsTaken = new HashSet<int> { 700 } }
+            }, [], quests: id => Array.Find(quests, q => q.Id == id));
+        NpcSpawn[] npcs = [new(20, 1286, 219.6f, 1130)];
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        const string one = "01000000";
+        using TestClient client = await EnterWorldAsync("test", "Reader", 1, port: server.Port, prepare: character =>
+        {
+            character.Items = """[{"Bag":0,"Slot":6,"Template":4,"Count":1}]""";
+        });
+        await client.SendAsync(client.Encrypt(GameMessage("7C02")));
+        Assert.Equal("A100" + "00000000", await WaitForAsync(client, "A100"));
+
+        await client.SendAsync(client.Encrypt(GameMessage("7802" + "01001084")));
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24)))); // Without reputation
+        await client.SendAsync(client.Encrypt(GameMessage("7302" + "00" + "0600" + "01000000" + "04000000")));
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BC02", await WaitForAsync(client, "6A00"));
+        Assert.Equal("5B00" + "00" + "06" + "04000000" + "0100", await WaitForAsync(client, "5B00" + "00"));
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "06000000" + "08000000" + "BC020000" + "00000000")));
+        Assert.Equal("9D00" + "C8000000" + "C8000000", await WaitForAsync(client, "9D00"));
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24))));
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BD02", await WaitForAsync(client, "6A00" + "0F"));
+        await client.SendAsync(client.Encrypt(GameMessage("5A02" + one)));
+        await WaitForAsync(client, "A500");
+        Character stored = _characters.Find(1)!;
+        Assert.Equal(200, stored.Reputation);
+        Assert.Empty(new Inventory(stored, catalog)[Bag.Inventory]);
     }
 
     [Fact]

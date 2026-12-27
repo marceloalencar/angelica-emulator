@@ -22,7 +22,10 @@ public enum ItemKind
     Weapon,
     Armor,
     Ornament,
-    Potion
+    Potion,
+
+    /// <summary>Starts a quest when used.</summary>
+    QuestStarter
 }
 
 /// <summary>What the client's data says about an item.</summary>
@@ -61,6 +64,16 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public int Ammunition { get; init; }
     public float AttackInterval { get; init; }
     public float AttackRange { get; init; }
+
+    /// <summary>One of these starts when the item is used.</summary>
+    public IReadOnlyList<Drop> Quests { get; init; } = [];
+
+    /// <returns>One of <see cref="Quests"/>, or null when none came out.</returns>
+    public int? PickQuest(Random random)
+    {
+        int chosen = Drop.Pick([.. Quests.Select(q => q.Chance)], random);
+        return chosen < 0 ? null : Quests[chosen].Template;
+    }
 
     /// <summary>Of the potions.</summary>
     public TimeSpan Cooldown { get; init; }
@@ -110,7 +123,21 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
 }
 
 /// <param name="Chance">From 0 to 1.</param>
-public readonly record struct Drop(int Template, float Chance);
+public readonly record struct Drop(int Template, float Chance)
+{
+    /// <returns>The position of one of them, or -1 when the chances don't add up to 1 and none came out.</returns>
+    public static int Pick(IReadOnlyList<float> chances, Random random)
+    {
+        double value = random.NextDouble();
+        for (int i = 0; i < chances.Count; i++)
+        {
+            value -= chances[i];
+            if (value < 0)
+                return i;
+        }
+        return -1;
+    }
+}
 
 /// <summary>What the client's data says about a monster.</summary>
 /// <param name="Experience">Before any bonus, like the spirit.</param>
@@ -145,28 +172,15 @@ public sealed record MonsterInfo(int Level, int Health, int Experience, int Spir
         List<int> result = [];
         for (int roll = 0; roll < DropRolls; roll++)
         {
-            int count = Pick(DropCounts, random);
+            int count = Drop.Pick(DropCounts, random);
             for (int i = 0; i < count; i++)
             {
-                int drop = Pick([.. Drops.Select(d => d.Chance)], random);
+                int drop = Drop.Pick([.. Drops.Select(d => d.Chance)], random);
                 if (drop >= 0)
                     result.Add(Drops[drop].Template);
             }
         }
         return result;
-    }
-
-    /// <returns>The position of one of them, or -1 when the chances don't add up to 1 and none came out.</returns>
-    private static int Pick(IReadOnlyList<float> chances, Random random)
-    {
-        double value = random.NextDouble();
-        for (int i = 0; i < chances.Count; i++)
-        {
-            value -= chances[i];
-            if (value < 0)
-                return i;
-        }
-        return -1;
     }
 }
 

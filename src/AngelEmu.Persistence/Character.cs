@@ -54,6 +54,7 @@ public sealed class Character
     public int Cultivation { get; set; }
 
     public int Money { get; set; }
+    public int Reputation { get; set; }
 
     /// <summary>Null when complete, as for new characters.</summary>
     public int? Health { get; set; }

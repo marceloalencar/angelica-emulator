@@ -238,6 +238,13 @@ internal sealed partial class ClientSession
 
     private void UseItem(UseItemRequest request)
     {
+        if (request.Bag == Bag.Inventory && _inventory!.Find(Bag.Inventory, request.Slot) is BagItem starter && starter.Template == request.Template
+            && catalog.FindItem(starter.Template) is { Kind: ItemKind.QuestStarter } starterInfo)
+        {
+            UseQuestStarter(starter, starterInfo);
+            return;
+        }
+
         // TODO: scrolls, food, boxes and everything else.
         if (request.Bag != Bag.Inventory || _inventory!.Find(Bag.Inventory, request.Slot) is not BagItem item || item.Template != request.Template
             || catalog.FindItem(item.Template) is not { Kind: ItemKind.Potion } info || _character!.Level < info.Level)
@@ -258,6 +265,19 @@ internal sealed partial class ClientSession
         if (info.CooldownId != 0)
             Post(new GameDataPacket(new CooldownData(info.CooldownId, info.Cooldown)));
         PostStatus();
+    }
+
+    private void UseQuestStarter(BagItem item, ItemInfo info)
+    {
+        if (info.PickQuest(Random.Shared) is not int id || catalog.FindQuest(id) is not QuestInfo quest)
+        {
+            logger.LogInformation("The quest of item {Template} is not known", item.Template);
+            return;
+        }
+        if (!StartQuest(quest))
+            return;
+        _inventory!.TryRemove(Bag.Inventory, item.Slot, 1);
+        Post(new GameDataPacket(new ItemUsedData(Bag.Inventory, (byte)item.Slot, item.Template, 1)));
     }
 
     private void Serve(NpcServiceRequest request)

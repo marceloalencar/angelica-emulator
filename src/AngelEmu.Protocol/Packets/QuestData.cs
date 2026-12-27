@@ -289,6 +289,23 @@ public sealed record QuestRewardData(ushort QuestId, QuestRewardData.Type Reward
     }
 }
 
+/// <summary>The reputation changed, because of a quest.</summary>
+/// <param name="Total">What the character has now.</param>
+public sealed record ReputationGainedData(int Amount, int Total) : GameData(0x9D)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Amount);
+        writer.WriteInt32LittleEndian(Total);
+    }
+}
+
+/// <summary>For who enters the world.</summary>
+public sealed record ReputationData(int Total) : GameData(0xA1)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(Total);
+}
+
 /// <summary>Money that a quest gives.</summary>
 /// <param name="Total">What the character has now.</param>
 public sealed record QuestMoneyData(int Amount, long Total) : GameData(0x9F)

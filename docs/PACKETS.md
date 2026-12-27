@@ -6,7 +6,7 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 84 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 87 |
 | [Game messages from the client](#game-messages-from-the-client) | 319 | 36 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
@@ -794,7 +794,7 @@ does something with the message.
 | 0x58 | varies | yes | yes | `OwnSkillCompletedData` | **Sends, not confirmed** |
 | 0x59 |  | no |  |  |  |
 | 0x5A | varies | yes | yes | `SkillsData` | **Sends** |
-| 0x5B | 8 | yes | yes |  |  |
+| 0x5B | 8 | yes | yes | `ItemUsedData` | **Sends, not confirmed** |
 | 0x5C | 2 | yes |  |  |  |
 | 0x5D | 6 | yes |  |  |  |
 | 0x5E | 4 | yes | yes | `SpiritSpentData` | **Sends, not confirmed** |
@@ -860,11 +860,11 @@ does something with the message.
 | 0x9A | varies | yes |  |  |  |
 | 0x9B | varies | yes |  |  |  |
 | 0x9C | 18 | yes | yes | `QuestItemReceivedData` | **Sends, not confirmed** |
-| 0x9D | 8 | yes | yes |  |  |
+| 0x9D | 8 | yes | yes | `ReputationGainedData` | **Sends, not confirmed** |
 | 0x9E | 8 | yes | yes | `QuestExperienceData` | **Sends** |
 | 0x9F | 12 | yes | yes | `QuestMoneyData` | **Sends** |
 | 0xA0 | 8 | yes | yes |  |  |
-| 0xA1 | 4 | yes | yes |  |  |
+| 0xA1 | 4 | yes | yes | `ReputationData` | **Sends, not confirmed** |
 | 0xA2 | 2 | yes |  |  |  |
 | 0xA3 | 9 | yes |  |  |  |
 | 0xA4 | 4 | yes | yes |  |  |
