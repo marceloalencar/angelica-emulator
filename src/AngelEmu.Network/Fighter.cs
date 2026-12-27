@@ -22,6 +22,11 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     // Nobody recovers while fighting.
     private const long RecoveryDelay = 5000;
 
+    // Not from the official server, where it is not known.
+    private const long ProtectionTime = 30_000;
+
+    private long _protectedUntil = long.MinValue;
+
     public CharacterStats Stats { get; private set; } = stats;
     public int Level { get; private set; } = level;
 
@@ -33,6 +38,17 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
 
     /// <summary>When it last hit or was hit, as in <see cref="Environment.TickCount64"/>.</summary>
     public long LastFight { get; set; } = long.MinValue / 2;
+
+    /// <summary>Monsters ignore who has just revived, until it attacks.</summary>
+    public bool IsProtected => Environment.TickCount64 < _protectedUntil;
+
+    public void Protect() => _protectedUntil = Environment.TickCount64 + ProtectionTime;
+
+    public void StartFight()
+    {
+        LastFight = Environment.TickCount64;
+        _protectedUntil = long.MinValue;
+    }
 
     public bool IsFighting => Environment.TickCount64 - LastFight < RecoveryDelay;
 

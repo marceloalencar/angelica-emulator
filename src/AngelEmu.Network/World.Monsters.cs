@@ -56,13 +56,13 @@ internal sealed partial class World
         if (npc.TargetId == null && info.IsAggressive)
         {
             npc.TargetId = _characters.Values
-                .Where(p => !p.Fighter.IsDead && p.Position.DistanceTo(npc.Position) <= info.SightRange)
+                .Where(p => p.Fighter is { IsDead: false, IsProtected: false } && p.Position.DistanceTo(npc.Position) <= info.SightRange)
                 .MinBy(p => p.Position.DistanceTo(npc.Position))?.Id;
         }
 
         if (npc.TargetId is int id)
         {
-            if (_characters.TryGetValue(id, out Presence? target) && !target.Fighter.IsDead
+            if (_characters.TryGetValue(id, out Presence? target) && target.Fighter is { IsDead: false, IsProtected: false }
                 && target.Position.DistanceTo(npc.Spawn.Position) <= ChaseDistance)
             {
                 float range = Math.Max(MinAttackRange, info.AttackRange);
@@ -158,6 +158,7 @@ internal sealed partial class World
             if (Find(characterId, session) is not { Fighter.IsDead: true } player)
                 return false;
             player.Fighter.Health = Math.Max(1, player.Fighter.Stats.Health / 10);
+            player.Fighter.Protect();
             CharacterRevivedData revived = new(characterId, position);
             // The client ignores the second one, and stays with the window of the dead, when something
             // else such as an attack replaced its state since the death. The first one brings it back.

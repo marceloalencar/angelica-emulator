@@ -165,7 +165,7 @@ internal sealed partial class World
     /// <param name="describe">Tells the player about the hit, from what remained of the damage.</param>
     private Strike HitNpc(Presence attacker, Npc npc, int damage, Func<int, GameDataPacket> describe)
     {
-        attacker.Fighter.LastFight = Environment.TickCount64;
+        attacker.Fighter.StartFight();
         if (npc.Info is { MaxDamage: > 0 })
             npc.TargetId ??= attacker.Id;
         damage = Reduce(damage, npc.Info?.Defense ?? 0, attacker.Fighter.Level);

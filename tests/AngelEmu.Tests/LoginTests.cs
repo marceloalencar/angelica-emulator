@@ -588,6 +588,33 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal(2, Assert.Single(new Inventory(stored, catalog)[Bag.Equipment]).Template);
     }
 
+    [Fact]
+    public async Task MonstersIgnoreWhoRevivedUntilItAttacks()
+    {
+        NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 25, RespawnSeconds: 60)];
+        GameCatalog catalog = new(CharacterRules.Default, new Dictionary<int, ItemInfo>(),
+            new Dictionary<int, MonsterInfo>
+            {
+                [10] = new(10, 100_000, 1, 1) { Damage = 200, MaxDamage = 200, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 10, IsAggressive = true, SightRange = 30 }
+            },
+            new Dictionary<int, NpcServices>(), [new Position(1286, 219.6f, 1130)]);
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        using TestClient client = await EnterWorldAsync("test", "Fighter", 1, port: server.Port);
+        const string monster = "01001084";
+        await WaitForAsync(client, "1C00" + monster);
+
+        // It revives next to the monster, which can see it.
+        await client.SendAsync(client.Encrypt(GameMessage("5F02" + "00000000")));
+        await WaitForAsync(client, "0E00");
+        await Task.Delay(2000);
+        await client.SendAsync(client.Encrypt(GameMessage("DB02" + "01020304")));
+        Assert.Equal("2301" + "01020304", await WaitForAsync(client, "2301", "1A00"));
+
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
+        await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+        await WaitForAsync(client, "1A00" + monster);
+    }
+
     /// <summary>Skips the messages until one that starts with any of these.</summary>
     private static async Task<string> WaitForAsync(TestClient client, params string[] starts)
     {
