@@ -849,6 +849,9 @@ public sealed class LoginTests : IAsyncLifetime
         QuestInfo[] quests = [first, new(400, "Next", QuestGoal.Collect) { Items = [new QuestItem(1, 5)], RequiredQuests = [300], Cultivation = 1 },
             new(500, "Too soon", QuestGoal.Talk) { MinLevel = 2 },
             new(600, "Prize", QuestGoal.Wait) { IsAutomatic = true, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
+            new(603, "Endless prize", QuestGoal.Wait) { IsAutomatic = true, CanRepeat = true, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
+            new(604, "Prize for something", QuestGoal.Wait) { IsAutomatic = true, HasUnknownConditions = true, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
+            new(605, "Prize of level 2", QuestGoal.Wait) { IsAutomatic = true, MinLevel = 2, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
             new(601, "Hidden", QuestGoal.Talk) { IsAutomatic = true, IsHidden = true },
             new(602, "Asked by the client", QuestGoal.Talk) { IsAutomatic = true }];
         GameCatalog catalog = new(CharacterRules.Default,
@@ -932,17 +935,25 @@ public sealed class LoginTests : IAsyncLifetime
         await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "02" + "00" + "9001")));
         Assert.Equal("6A00" + "04000000" + "03" + "00" + "9001", await WaitForAsync(again, "6A00"));
 
-        // Of the ones that the client asks for, only what is not a prize or hidden.
-        foreach (string id in new[] { "5802", "5902", "5A02" })
+        // Of the ones that the client asks for, not what is hidden, or a prize that it can't have.
+        foreach (string id in new[] { "5902", "5B02", "5C02", "5D02", "5A02" })
             await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "04" + "00" + id)));
         Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "5A02", await WaitForAsync(again, "6A00"));
+
+        // A prize, and then the same one again.
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "04" + "00" + "5802")));
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "5802", await WaitForAsync(again, "6A00"));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "01" + "00" + "5802")));
+        Assert.Equal("9F00" + "E8030000" + "1A04000000000000", await WaitForAsync(again, "9F00", "6A00"));
+        Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "5802", await WaitForAsync(again, "6A00"));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "04" + "00" + "5802")));
 
         // Done once, so not again.
         await again.SendAsync(again.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "2C010000" + new string('0', 24))));
         await again.SendAsync(again.Encrypt(GameMessage("DB02" + "01020304")));
         Assert.Equal("2301" + "01020304", await WaitForAsync(again, "2301", "6A00"));
         Character stored = _characters.Find(1)!;
-        Assert.Equal((50, 12, 3), (stored.Money, stored.Experience, stored.Spirit));
+        Assert.Equal((1050, 12, 3), (stored.Money, stored.Experience, stored.Spirit));
         Assert.Equal(2, Assert.Single(new Inventory(stored, catalog)[Bag.Inventory]).Count);
     }
 

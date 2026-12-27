@@ -58,6 +58,10 @@ public sealed class ClientQuests : IDisposable
     // Rewards that depend on something, such as the time. Before each group there is a table of this size.
     private static readonly int[] OtherRewards = [24, 24, 28, 28, 24, 24, 20, 20, 128, 128];
 
+    // Only some quests have something here, such as what depends on the character's home, title or
+    // achievements. The prizes that the official server gave in the recorded sessions have nothing.
+    private static readonly Range[] UnknownConditions = [0x111..0x115, 0x1C4..0x1C8, 0x250..0x278, 0x3AB..0x447, 0x44B..0x45F, 0x463..0x58D];
+
     private const int RequiredItems = 0x1D8;
     private const int GivenItems = 0x1DC;
     private const int Kills = 0x59D;
@@ -228,6 +232,7 @@ public sealed class ClientQuests : IDisposable
             CanRetry = HasFlag(0x7EA, 2),
             IsRecorded = HasFlag(0x7EA, 4),
             IsAutomatic = HasFlag(0x7EB, 4),
+            HasUnknownConditions = UnknownConditions.Any(r => data.AsSpan(start, FixedSize)[r].ContainsAnyExcept((byte)0)),
             IsHidden = HasFlag(0x7ED, 1),
             Parts = children,
             PartsInOrder = HasFlag(0x7E9, 5),

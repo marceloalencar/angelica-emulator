@@ -32,7 +32,7 @@ internal sealed partial class ClientSession
     {
         switch (request.Kind)
         {
-            case QuestRequest.Start when catalog.FindQuest(request.QuestId) is { IsAutomatic: true, IsHidden: false, IsFree: false } quest:
+            case QuestRequest.Start when catalog.FindQuest(request.QuestId) is { CanStartByItself: true } quest:
                 StartQuest(quest);
                 break;
 

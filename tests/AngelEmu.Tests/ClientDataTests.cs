@@ -203,6 +203,14 @@ public sealed class ClientDataTests : IDisposable
             Assert.True(hunt.IsSupported && Assert.Single(hunt.Reward.Choices).OnlyOne);
             Assert.InRange(quests.Ids.Count(id => quests.Find(id) == null), 0, 1);
             QuestInfo[] all = [.. quests.Ids.Select(quests.Find).OfType<QuestInfo>()];
+
+            // A prize for reaching level 25, and others for entering the character's home and for something that never ends.
+            QuestInfo prize = quests.Find(30550)!;
+            Assert.True(prize is { CanStartByItself: true, IsFree: true, IsSupported: true, MinLevel: 25, MaxLevel: 150, EndsAtNpc: false });
+            Assert.Equal([(1800, 1000), (1808, 1000), (36309, 50)], Assert.Single(prize.Reward.Choices).Items.Select(i => (i.Template, i.Count)));
+            Assert.True(quests.Find(43934) is { IsAutomatic: true, HasUnknownConditions: true, CanStartByItself: false });
+            Assert.True(quests.Find(44494) is { IsAutomatic: true, CanRepeat: true, CanStartByItself: false });
+            Assert.True(quests.Find(53541)!.CanStartByItself);  // Recorded
             Assert.InRange(all.Count(q => q.Reward.Reputation > 0), 100, 20_000);
             Assert.All(all, q => Assert.InRange(q.Reward.Reputation, -1_000_000, 1_000_000));
         }

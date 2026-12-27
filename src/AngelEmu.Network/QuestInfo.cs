@@ -160,9 +160,19 @@ public sealed record QuestInfo(int Id, string Name, QuestGoal Goal)
     public bool IsAutomatic { get; init; }
 
     /// <summary>
-    /// Asks for nothing. These are prizes that something else gives, so the
-    /// client can't start them just by asking.
+    /// It may ask for something that the server does not check. The client does check it, and only
+    /// asks to start an automatic quest when it can, but someone may have changed the client.
     /// </summary>
+    public bool HasUnknownConditions { get; init; }
+
+    /// <summary>
+    /// The client can start it just by asking, as in the recorded sessions. Many of these are prizes,
+    /// such as the one of level 25, so nobody can have the same one again and again.
+    /// </summary>
+    public bool CanStartByItself => IsAutomatic && !IsHidden
+        && (!IsFree || !HasUnknownConditions && (Period != QuestPeriod.None || IsRecorded && !CanRepeat));
+
+    /// <summary>Asks for nothing after it starts.</summary>
     public bool IsFree => Price == 0 && RequiredItems.Count == 0
         && (Goal == QuestGoal.None && Parts.All(p => p.IsFree) || Goal == QuestGoal.Wait && Wait <= TimeSpan.Zero);
 
