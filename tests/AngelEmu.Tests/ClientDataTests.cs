@@ -228,6 +228,7 @@ public sealed class ClientDataTests : IDisposable
             Convert.ToHexString(egg.CreateData()));
         ItemInfo genie = items[23753];
         Assert.Equal((0.4f, 1015), (genie.GrowthFactor, Assert.Single(genie.Skills)));
+        Assert.Equal(new GenieEnergy(23753, 105, 130), Genie.GetEnergy(genie, genie.CreateData())); // As recorded
         Assert.Equal(50, genie.CreateData().Length);
         Assert.Equal(new Drop(53579, 1), Assert.Single(items[84422].Quests));
         Assert.Equal([2392, 2387], elements.ReadMonsters(new HashSet<int> { 44591 })[44591].Skills);
@@ -345,6 +346,16 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((3, 1), Genie.AddExperience(data, 9 + 198 + 352, 0.4f, rules));
         Assert.Equal((0, 5, 4, 2), (Genie.GetExperience(data), Genie.GetLevel(data), BitConverter.ToInt16(data, 6), BitConverter.ToInt16(data, 16)));
         Assert.Equal((1, 45), (Genie.GetShare(10), Genie.GetShare(1000)));
+    }
+
+    [Fact]
+    public void GeniesHaveEnergy()
+    {
+        // Another recorded one, with 5 of vitality and 38 of energy that the player added.
+        ItemInfo info = new(1, ItemKind.Genie, 1, 0, 0) { GenieVitality = 3, GenieEnergy = 5 };
+        byte[] data = info.CreateData();
+        (data[12], data[14]) = (5, 38);
+        Assert.Equal(new GenieEnergy(1, 108, 186), Genie.GetEnergy(info, data));
     }
 
     // A header, a table of something else and the ones that the server uses.

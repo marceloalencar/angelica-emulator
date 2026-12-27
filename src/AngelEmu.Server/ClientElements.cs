@@ -230,6 +230,8 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> genies = ReadRecords(Genies).Select(r => new ItemInfo(ReadInt32(r, 0), ItemKind.Genie, 1, 0, 0, 1L << 23)
         {
             GrowthFactor = ReadSingle(r, 1220),
+            GenieEnergy = ReadInt32(r, 1232),
+            GenieVitality = ReadInt32(r, 1236),
             Skills = [.. Enumerable.Range(0, 3).Select(i => ReadInt32(r, 1252 + 4 * i)).Where(id => id > 0)]
         });
         IEnumerable<ItemInfo> questStarters = ReadRecords(QuestStarters).Select(r => new ItemInfo(

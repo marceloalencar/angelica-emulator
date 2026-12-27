@@ -199,6 +199,8 @@ internal sealed partial class World
         {
             if (player.Fighter.Recover())
                 ShowStatus(player);
+            if (player.Fighter.RecoverGenie() is GenieEnergyData energy)
+                player.Session.Post(new GameDataPacket(energy));
         }
     }
 

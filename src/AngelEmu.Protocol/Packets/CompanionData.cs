@@ -137,6 +137,18 @@ public sealed record GenieExperienceData(int Experience) : GameData(0x11B)
     protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(Experience);
 }
 
+/// <summary>Every second, until it is complete.</summary>
+/// <param name="Recovery">Every second, in hundredths.</param>
+public sealed record GenieEnergyData(int Energy, int Maximum, int Recovery) : GameData(0x106)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Energy);
+        writer.WriteInt32LittleEndian(Maximum);
+        writer.WriteInt32LittleEndian(Recovery);
+    }
+}
+
 /// <param name="Attributes">Points that it gained, for the player to use, like the affinity.</param>
 public sealed record GenieLevelUpData(int Template, int Level, ushort Attributes, ushort Affinity) : GameData(0x109)
 {

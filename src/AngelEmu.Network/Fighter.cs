@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using AngelEmu.Protocol;
+using AngelEmu.Protocol.Packets;
 
 namespace AngelEmu.Network;
 
@@ -30,6 +31,7 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
 
     private readonly List<Buff> _buffs = [];
     private long _protectedUntil = long.MinValue;
+    private int _genieEnergy; // In hundredths
 
     /// <summary>With the temporary effects.</summary>
     public CharacterStats Stats { get; private set; } = stats;
@@ -111,6 +113,28 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
         Restore(Stats.HealthRecovery + (IsSitting ? 1 + Stats.Health / SittingPart : 0),
             Stats.ManaRecovery + (IsSitting ? 1 + Stats.Mana / SittingPart : 0));
         return true;
+    }
+
+    /// <summary>The genie that it uses, or null. Another one starts without energy.</summary>
+    public GenieEnergy? Genie
+    {
+        get;
+        set
+        {
+            if (field?.Template != value?.Template)
+                _genieEnergy = 0;
+            field = value;
+        }
+    }
+
+    /// <summary>For every second, also while fighting.</summary>
+    /// <returns>What the genie has now, or null when nothing changed.</returns>
+    public GenieEnergyData? RecoverGenie()
+    {
+        if (Genie == null || _genieEnergy >= Genie.Maximum * 100)
+            return null;
+        _genieEnergy = Math.Min(_genieEnergy + Genie.Recovery, Genie.Maximum * 100);
+        return new GenieEnergyData(_genieEnergy / 100, Genie.Maximum, Genie.Recovery);
     }
 
     /// <summary>For who comes back to the world, before anything else.</summary>

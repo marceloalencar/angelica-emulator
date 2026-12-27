@@ -1111,7 +1111,7 @@ public sealed class LoginTests : IAsyncLifetime
         GameCatalog catalog = new(new CharacterRules(new Dictionary<byte, CharacterClass>(), [1000, 1000]),
             new Dictionary<int, ItemInfo>
             {
-                [3] = new(3, ItemKind.Genie, 1, 0, 0, 1 << 23) { GrowthFactor = 0.004f, Skills = [1015] },
+                [3] = new(3, ItemKind.Genie, 1, 0, 0, 1 << 23) { GrowthFactor = 0.004f, Skills = [1015], GenieVitality = 8, GenieEnergy = 43 },
                 [4] = new(4, ItemKind.QuestStarter, 1, 0, 0) { Quests = [new Drop(700, 1)] }
             },
             new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>
@@ -1127,6 +1127,22 @@ public sealed class LoginTests : IAsyncLifetime
         });
         await client.SendAsync(client.Encrypt(GameMessage("7C02")));
         Assert.Equal("A100" + "00000000", await WaitForAsync(client, "A100"));
+
+        // Its energy comes back every second: 1.86 each time. Some time may have passed since the character arrived.
+        const string complete = "6C000000" + "BA000000", equip = "4A02" + "0517";
+        int[] energies = [.. Enumerable.Range(1, 20).Select(second => second * 186 / 100)];
+        string first = await WaitForAsync(client, "0601"), next = await WaitForAsync(client, "0601");
+        Assert.EndsWith(complete, first);
+        int passed = Array.IndexOf(energies, BitConverter.ToInt32(Convert.FromHexString(first[4..12])));
+        Assert.InRange(passed, 0, 10);
+        Assert.Equal("0601" + Convert.ToHexString(BitConverter.GetBytes(energies[passed + 1])) + complete, next);
+
+        // It has none when the character starts to use it.
+        await client.SendAsync(client.Encrypt(GameMessage(equip)));
+        await WaitForAsync(client, "3000" + "0517");
+        await client.SendAsync(client.Encrypt(GameMessage(equip)));
+        await WaitForAsync(client, "3000" + "0517");
+        Assert.Equal("0601" + "01000000" + complete, await WaitForAsync(client, "0601"));
 
         await client.SendAsync(client.Encrypt(GameMessage("7802" + "01001084")));
         await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24)))); // Without reputation

@@ -69,7 +69,8 @@ internal sealed partial class ClientSession
         _fighter = new Fighter(
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
-            EquipmentChecksum = _inventory.EquipmentChecksum
+            EquipmentChecksum = _inventory.EquipmentChecksum,
+            Genie = DescribeGenie()
         };
         _fighter.Resume(Buff.Read(_character.Buffs, Environment.TickCount64), _character.Health, _character.Mana);
         (_reach, _lastMove) = (MaxReach, Environment.TickCount64);

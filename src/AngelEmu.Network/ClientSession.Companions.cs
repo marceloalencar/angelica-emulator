@@ -124,15 +124,22 @@ internal sealed partial class ClientSession
         Post(new GameDataPacket(new PetRemovedData(index, pet.Template)));
     }
 
+    /// <returns>With a copy of its data.</returns>
+    private (BagItem Item, ItemInfo Info, byte[] Data)? FindGenie()
+    {
+        return _inventory!.Find(Bag.Equipment, Genie.Slot) is BagItem item && catalog.FindItem(item.Template) is { Kind: ItemKind.Genie } info
+            ? (item, info, item.Data.Length > 0 ? [.. item.Data] : info.CreateData()) : null;
+    }
+
+    private GenieEnergy? DescribeGenie() => FindGenie() is var (_, info, data) ? Genie.GetEnergy(info, data) : null;
+
     /// <summary>The genie that the character uses learns with it.</summary>
     private void TeachGenie(int experience)
     {
-        if (experience <= 0 || _inventory!.Find(Bag.Equipment, Genie.Slot) is not BagItem item
-            || catalog.FindItem(item.Template) is not { Kind: ItemKind.Genie } info)
+        if (experience <= 0 || FindGenie() is not var (item, info, data))
             return;
-        byte[] data = item.Data.Length > 0 ? [.. item.Data] : info.CreateData();
         (int attributes, int affinity) = Genie.AddExperience(data, Genie.GetShare(experience), info.GrowthFactor, catalog.Rules);
-        item = _inventory.Update(Bag.Equipment, item with { Data = data });
+        item = _inventory!.Update(Bag.Equipment, item with { Data = data });
         if (attributes == 0)
         {
             Post(new GameDataPacket(new GenieExperienceData(Genie.GetExperience(data))));

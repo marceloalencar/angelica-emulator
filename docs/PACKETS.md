@@ -965,7 +965,7 @@ does something with the message.
 | 0x103 | varies | yes |  |  |  |
 | 0x104 | 8 | yes |  |  |  |
 | 0x105 | 10 | yes | yes |  |  |
-| 0x106 | 12 | yes | yes |  |  |
+| 0x106 | 12 | yes | yes | `GenieEnergyData` | **Sends, not confirmed** |
 | 0x107 | 8 | yes | yes |  |  |
 | 0x108 | 4 | yes | yes |  |  |
 | 0x109 | 16 | yes | yes | `GenieLevelUpData` | **Sends, not confirmed** |

@@ -241,6 +241,7 @@ internal sealed partial class ClientSession
         {
             fighter.Update(stats, character.Level);
             fighter.EquipmentChecksum = _inventory.EquipmentChecksum;
+            fighter.Genie = DescribeGenie();
         });
         PostInWorld(character, new GameDataPacket(new OwnPropertiesData(_fighter!.Stats, _fighter.Health, _fighter.BaseStats)));
     }

@@ -93,6 +93,8 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
 
     // Of the genies.
     public float GrowthFactor { get; init; }
+    public int GenieVitality { get; init; }
+    public int GenieEnergy { get; init; }
     public IReadOnlyList<int> Skills { get; init; } = [];
 
     /// <summary>One of these starts when the item is used.</summary>

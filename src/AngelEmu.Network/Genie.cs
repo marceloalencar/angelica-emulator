@@ -29,6 +29,8 @@ public static class Genie
 
     private const int LevelPosition = 4;
     private const int AttributePointsPosition = 6;
+    private const int VitalityPosition = 12;
+    private const int EnergyPosition = 14;
     private const int AffinityPosition = 16;
     private const int LevelsForAffinity = 5;
 
@@ -37,6 +39,16 @@ public static class Genie
     public static int GetExperience(byte[] data) => BinaryPrimitives.ReadInt32LittleEndian(data);
 
     public static int GetLevel(byte[] data) => BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(LevelPosition));
+
+    /// <summary>The rule matches two recorded genies.</summary>
+    /// <param name="info">Has the attributes that it started with, and the data has the ones added later.</param>
+    public static GenieEnergy GetEnergy(ItemInfo info, byte[] data)
+    {
+        // TODO: what the genie wears may also add to them.
+        int vitality = info.GenieVitality + BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(VitalityPosition));
+        int energy = info.GenieEnergy + BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(EnergyPosition));
+        return new GenieEnergy(info.Id, 100 + vitality, 100 + 2 * energy);
+    }
 
     /// <param name="factor">Compares what the genie needs with what a character does.</param>
     /// <returns>The points for attributes and the affinity that it gained. Both are 0 when it stays in the same level.</returns>
@@ -66,3 +78,6 @@ public static class Genie
         }
     }
 }
+
+/// <param name="Recovery">Every second, in hundredths.</param>
+public sealed record GenieEnergy(int Template, int Maximum, int Recovery);
