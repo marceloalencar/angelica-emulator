@@ -1111,6 +1111,7 @@ public sealed class LoginTests : IAsyncLifetime
         GameCatalog catalog = new(new CharacterRules(new Dictionary<byte, CharacterClass>(), [1000, 1000]),
             new Dictionary<int, ItemInfo>
             {
+                [3] = new(3, ItemKind.Genie, 1, 0, 0, 1 << 23) { GrowthFactor = 0.004f, Skills = [1015] },
                 [4] = new(4, ItemKind.QuestStarter, 1, 0, 0) { Quests = [new Drop(700, 1)] }
             },
             new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>
@@ -1122,7 +1123,7 @@ public sealed class LoginTests : IAsyncLifetime
         const string one = "01000000";
         using TestClient client = await EnterWorldAsync("test", "Reader", 1, port: server.Port, prepare: character =>
         {
-            character.Items = """[{"Bag":0,"Slot":6,"Template":4,"Count":1}]""";
+            character.Items = """[{"Bag":0,"Slot":6,"Template":4,"Count":1},{"Bag":1,"Slot":23,"Template":3,"Count":1}]""";
         });
         await client.SendAsync(client.Encrypt(GameMessage("7C02")));
         Assert.Equal("A100" + "00000000", await WaitForAsync(client, "A100"));
@@ -1133,6 +1134,13 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BC02", await WaitForAsync(client, "6A00"));
         Assert.Equal("5B00" + "00" + "06" + "04000000" + "0100", await WaitForAsync(client, "5B00" + "00"));
         await client.SendAsync(client.Encrypt(GameMessage("7E02" + "06000000" + "08000000" + "BC020000" + "00000000")));
+
+        // The genie gains 4 of the 100 of experience, which is what it needs for the next level.
+        Assert.Equal("0901" + "00000000" + "03000000" + "02000000" + "0100" + "0000", await WaitForAsync(client, "0901", "1B01"));
+        Assert.Equal("1001" + one, await WaitForAsync(client, "1001"));
+        Assert.EndsWith("3200" + "00000000" + "0200" + "0100" + new string('0', 16) + "0100" + new string('0', 24) + "204E0000" + "0000000000000000" + "01000000" + "F7030100",
+            await WaitForAsync(client, "2800" + "01" + "17"));
+
         Assert.Equal("9D00" + "C8000000" + "C8000000", await WaitForAsync(client, "9D00"));
         await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24))));
         Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BD02", await WaitForAsync(client, "6A00" + "0F"));

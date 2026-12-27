@@ -27,6 +27,7 @@ public enum ItemKind
 
     /// <summary>A pet comes from it.</summary>
     Egg,
+    Genie,
 
     /// <summary>Starts a quest when used.</summary>
     QuestStarter
@@ -87,6 +88,10 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public MountInfo? Mount { get; init; }
     public int HatchPrice { get; init; }
 
+    // Of the genies.
+    public float GrowthFactor { get; init; }
+    public IReadOnlyList<int> Skills { get; init; } = [];
+
     /// <summary>One of these starts when the item is used.</summary>
     public IReadOnlyList<Drop> Quests { get; init; } = [];
 
@@ -112,6 +117,8 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
                 return CreateWings();
             case ItemKind.Egg when Mount != null:
                 return CreateEgg(Mount);
+            case ItemKind.Genie:
+                return CreateGenie();
         }
         if (Kind is not (ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament))
             return [];
@@ -177,6 +184,27 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
         writer.WriteInt32LittleEndian(0);                   // Kind: a mount
         writer.WriteInt32LittleEndian(1);                   // Level
         writer.WriteBytes(new byte[28]);
+        return writer.Written.ToArray();
+    }
+
+    private byte[] CreateGenie()
+    {
+        PacketWriter writer = new();
+        writer.WriteInt32LittleEndian(0);                   // Experience
+        writer.WriteUInt16LittleEndian(1);                  // Level
+        writer.WriteUInt16LittleEndian(0);                  // Attribute points
+        writer.WriteBytes(new byte[8]);                     // Attributes that the player added
+        writer.WriteUInt16LittleEndian(1);                  // Affinity
+        writer.WriteBytes(new byte[12]);                    // How it is used, and the refinement
+        writer.WriteInt32LittleEndian(20_000);              // Stamina, as recorded
+        writer.WriteInt32LittleEndian(0);                   // Status
+        writer.WriteInt32LittleEndian(0);                   // Its own equipment
+        writer.WriteInt32LittleEndian(Skills.Count);
+        foreach (int skill in Skills)
+        {
+            writer.WriteUInt16LittleEndian((ushort)skill);
+            writer.WriteUInt16LittleEndian(1);              // Level
+        }
         return writer.Written.ToArray();
     }
 }

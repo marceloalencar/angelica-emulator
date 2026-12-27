@@ -6,7 +6,7 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 98 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 101 |
 | [Game messages from the client](#game-messages-from-the-client) | 319 | 39 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
@@ -968,14 +968,14 @@ does something with the message.
 | 0x106 | 12 | yes | yes |  |  |
 | 0x107 | 8 | yes | yes |  |  |
 | 0x108 | 4 | yes | yes |  |  |
-| 0x109 | 16 | yes | yes |  |  |
+| 0x109 | 16 | yes | yes | `GenieLevelUpData` | **Sends, not confirmed** |
 | 0x10A | varies | yes |  |  |  |
 | 0x10B | varies | yes | yes |  |  |
 | 0x10C | 5 | yes |  |  |  |
 | 0x10D | 13 | yes | yes |  |  |
 | 0x10E | varies | yes | yes |  |  |
 | 0x10F | 3 | yes |  |  |  |
-| 0x110 | 4 | yes | yes |  |  |
+| 0x110 | 4 | yes | yes | `GenieLevelUpSeenData` | **Sends, not confirmed** |
 | 0x111 | 128 | yes |  |  |  |
 | 0x112 | 15 | yes |  |  |  |
 | 0x113 | 13 | yes |  |  |  |
@@ -986,7 +986,7 @@ does something with the message.
 | 0x118 | 4 | yes | yes |  |  |
 | 0x119 | varies | yes |  |  |  |
 | 0x11A | 3 | yes |  |  |  |
-| 0x11B | 4 | yes | yes |  |  |
+| 0x11B | 4 | yes | yes | `GenieExperienceData` | **Sends, not confirmed** |
 | 0x11C | 20 | yes |  |  |  |
 | 0x11D | varies | yes |  |  |  |
 | 0x11E | 8 | yes | yes |  |  |

@@ -48,6 +48,7 @@ public sealed class ClientElements
     private static readonly TableType Wings = new(1188, 2092);
     private static readonly TableType Eggs = new(908, 8794);
     private static readonly TableType Pets = new(1088, 8784);
+    private static readonly TableType Genies = new(1356, 22181);
     private static readonly TableType QuestStarters = new(856, 2140);
     private static readonly TableType Monsters = new(1852, 13641);
     private static readonly TableType Npcs = new(1092, 2109);
@@ -225,6 +226,11 @@ public sealed class ClientElements
             Mount = mounts.TryGetValue(ReadInt32(r, 324), out byte[]? pet)
                 ? new MountInfo(ReadInt32(pet, 0), ReadInt32(r, 0), ReadInt32(pet, 464), ReadInt32(pet, 456), ReadSingle(pet, 512)) : null
         });
+        IEnumerable<ItemInfo> genies = ReadRecords(Genies).Select(r => new ItemInfo(ReadInt32(r, 0), ItemKind.Genie, 1, 0, 0, 1L << 23)
+        {
+            GrowthFactor = ReadSingle(r, 1220),
+            Skills = [.. Enumerable.Range(0, 3).Select(i => ReadInt32(r, 1252 + 4 * i)).Where(id => id > 0)]
+        });
         IEnumerable<ItemInfo> questStarters = ReadRecords(QuestStarters).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.QuestStarter, Stack(r, 816), 0, 0)
         {
@@ -233,7 +239,7 @@ public sealed class ClientElements
 
         Dictionary<int, ItemInfo> items = [];
         foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition)
-            .Concat(wings).Concat(eggs).Concat(questStarters))
+            .Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
             items[item.Id] = item;
         return items;
 

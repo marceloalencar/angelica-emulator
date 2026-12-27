@@ -99,6 +99,9 @@ public sealed class CharacterRules(IReadOnlyDictionary<byte, CharacterClass> cla
         return character.Level - before;
     }
 
+    /// <returns>What a character needs to leave this level, or null when it is the last one.</returns>
+    public int? GetExperience(int level) => level is >= 1 and < MaxLevel && level <= experience.Count ? experience[level - 1] : null;
+
     /// <returns>False when it does not have that many points.</returns>
     public static bool TryAddAttributes(Character character, AddAttributesRequest request)
     {

@@ -110,6 +110,14 @@ public sealed class Inventory
         return received;
     }
 
+    /// <summary>For when the data of an item changes.</summary>
+    public BagItem Update(Bag bag, BagItem item)
+    {
+        Set(bag, item.Slot, item);
+        Store();
+        return item;
+    }
+
     /// <returns>What was removed, or null when there are not that many.</returns>
     public BagItem? TryRemove(Bag bag, int slot, int count)
     {

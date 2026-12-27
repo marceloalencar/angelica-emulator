@@ -226,6 +226,9 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal(10_000, egg.HatchPrice);
         Assert.Equal("01000000" + "FFFF0100" + "00000000" + "33DD0000" + "00000000" + "34DD0000" + "00000000" + "01000000" + new string('0', 56),
             Convert.ToHexString(egg.CreateData()));
+        ItemInfo genie = items[23753];
+        Assert.Equal((0.4f, 1015), (genie.GrowthFactor, Assert.Single(genie.Skills)));
+        Assert.Equal(50, genie.CreateData().Length);
         Assert.Equal(new Drop(53579, 1), Assert.Single(items[84422].Quests));
         Assert.Equal([2392, 2387], elements.ReadMonsters(new HashSet<int> { 44591 })[44591].Skills);
 
@@ -329,6 +332,21 @@ public sealed class ClientDataTests : IDisposable
         return path;
     }
 
+    [Fact]
+    public void GeniesGrowWithTheirFactor()
+    {
+        // As in a recorded one, which needed 22 and 88 for the first levels.
+        CharacterRules rules = new(new Dictionary<byte, CharacterClass>(), [55, 220, 495, 880, 1400]);
+        byte[] data = new ItemInfo(1, ItemKind.Genie, 1, 0, 0) { Skills = [7] }.CreateData();
+        Assert.Equal((0, 0), Genie.AddExperience(data, 21, 0.4f, rules));
+        Assert.Equal((21, 1), (Genie.GetExperience(data), Genie.GetLevel(data)));
+        Assert.Equal((1, 0), Genie.AddExperience(data, 80, 0.4f, rules));
+        Assert.Equal((79, 2), (Genie.GetExperience(data), Genie.GetLevel(data)));
+        Assert.Equal((3, 1), Genie.AddExperience(data, 9 + 198 + 352, 0.4f, rules));
+        Assert.Equal((0, 5, 4, 2), (Genie.GetExperience(data), Genie.GetLevel(data), BitConverter.ToInt16(data, 6), BitConverter.ToInt16(data, 16)));
+        Assert.Equal((1, 45), (Genie.GetShare(10), Genie.GetShare(1000)));
+    }
+
     // A header, a table of something else and the ones that the server uses.
     [Fact]
     public void QuestsAreReadWithTheirParts()
@@ -376,7 +394,7 @@ public sealed class ClientDataTests : IDisposable
         byte[] first = Record(1852, (0, 13641));
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
             (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
-            (1188, 2092), (908, 8794), (1088, 8784), (856, 2140)];
+            (1188, 2092), (908, 8794), (1088, 8784), (1356, 22181), (856, 2140)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),

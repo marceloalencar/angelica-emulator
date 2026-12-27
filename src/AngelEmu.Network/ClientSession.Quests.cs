@@ -250,6 +250,7 @@ internal sealed partial class ClientSession
             if (levels > 0)
                 ShowLevelUp(character);
             PostStatus();
+            TeachGenie(reward.Experience);
         }
         if (reward.Reputation != 0)
         {

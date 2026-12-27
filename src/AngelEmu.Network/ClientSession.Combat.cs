@@ -120,6 +120,7 @@ internal sealed partial class ClientSession
                 return;
             if (levels > 0)
                 ShowLevelUp(character);
+            TeachGenie(kill.Experience);
             CountKill(kill.Template);
             characters.Update(character);
         }

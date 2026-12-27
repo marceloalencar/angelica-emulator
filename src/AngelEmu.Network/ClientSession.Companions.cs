@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AngelEmu.Network;
 
-/// <summary>Wings and mounts. The requests run with the state locked.</summary>
+/// <summary>Wings, mounts and genies. The requests run with the state locked.</summary>
 internal sealed partial class ClientSession
 {
     private const int WingsSlot = 12;
@@ -107,5 +107,24 @@ internal sealed partial class ClientSession
         Recall();
         _pets.Remove(index);
         Post(new GameDataPacket(new PetRemovedData(index, pet.Template)));
+    }
+
+    /// <summary>The genie that the character uses learns with it.</summary>
+    private void TeachGenie(int experience)
+    {
+        if (experience <= 0 || _inventory!.Find(Bag.Equipment, Genie.Slot) is not BagItem item
+            || catalog.FindItem(item.Template) is not { Kind: ItemKind.Genie } info)
+            return;
+        byte[] data = item.Data.Length > 0 ? [.. item.Data] : info.CreateData();
+        (int attributes, int affinity) = Genie.AddExperience(data, Genie.GetShare(experience), info.GrowthFactor, catalog.Rules);
+        item = _inventory.Update(Bag.Equipment, item with { Data = data });
+        if (attributes == 0)
+        {
+            Post(new GameDataPacket(new GenieExperienceData(Genie.GetExperience(data))));
+            return;
+        }
+        Post(new GameDataPacket(new GenieLevelUpData(item.Template, Genie.GetLevel(data), (ushort)attributes, (ushort)affinity)));
+        world.Show(_character!.Id, this, new GenieLevelUpSeenData(_character.Id));
+        Post(new GameDataPacket(new ItemDetailsData(Bag.Equipment, item)));
     }
 }

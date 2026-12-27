@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace AngelEmu.Protocol.Packets;
 
-// Flying and mounts. The layouts come from a recorded session and the client's code.
+// Flying, mounts and genies. The layouts come from a recorded session and the client's code.
 
 /// <summary>A character opened its wings. Those who see it also receive it.</summary>
 public sealed record FlightStartedData(int CharacterId) : GameData(0x60)
@@ -129,4 +129,29 @@ public sealed record MountedData(int CharacterId, int Template) : GameData(0xE3)
         writer.WriteInt32LittleEndian(Template);
         writer.WriteUInt16LittleEndian(0);      // Color
     }
+}
+
+/// <summary>The experience of the genie that the player uses, since its current level.</summary>
+public sealed record GenieExperienceData(int Experience) : GameData(0x11B)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(Experience);
+}
+
+/// <param name="Attributes">Points that it gained, for the player to use, like the affinity.</param>
+public sealed record GenieLevelUpData(int Template, int Level, ushort Attributes, ushort Affinity) : GameData(0x109)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(0);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteInt32LittleEndian(Level);
+        writer.WriteUInt16LittleEndian(Attributes);
+        writer.WriteUInt16LittleEndian(Affinity);
+    }
+}
+
+/// <summary>What is seen when the genie of a character reaches another level.</summary>
+public sealed record GenieLevelUpSeenData(int CharacterId) : GameData(0x110)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
 }
