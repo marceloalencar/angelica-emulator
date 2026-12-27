@@ -22,12 +22,14 @@ characters, and starts entering the world.
 | Interface settings | Works |
 | Other players: appearing, walking, sitting, emotes, leaving | Not confirmed |
 | NPCs and monsters: appearing, selecting, greeting | Not confirmed |
-| Attacking monsters, experience and spirit | Not confirmed |
+| Attacking monsters, experience and spirit | Works |
 | Levels, attribute points, and health and mana by class | Not confirmed |
-| Loot, bag, equipment, potions | Not confirmed |
-| Monsters fighting back, dying, reviving in a town | Not confirmed |
-| NPCs: buying, selling, healing, teleporting, teaching skills | Not confirmed |
-| Attack skills | Not confirmed, and their damage is an approximation |
+| Bag, equipment, potions | Works |
+| Loot | Not confirmed |
+| Monsters fighting back, dying, reviving in a town | Works |
+| NPCs: teleporting, teaching skills | Works |
+| NPCs: buying, selling, healing | Not confirmed |
+| Attack skills | Works, but their damage is an approximation |
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Not confirmed |
