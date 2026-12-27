@@ -5,11 +5,11 @@ and which of them AngelEmu implements.
 
 | Kind | In the client | Implemented |
 |---|---|---|
-| [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 101 |
-| [Game messages from the client](#game-messages-from-the-client) | 319 | 39 |
+| [Packets](#packets-1) | 651 | 77 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 211 |
+| [Game messages from the client](#game-messages-from-the-client) | 319 | 63 |
 
-"Implemented" means that AngelEmu reads or sends it, not that the feature is
+"Implemented" means that AngelEmu can read or write it, not that the feature is
 complete. In the tables:
 
 - An empty **AngelEmu** column means not implemented.
@@ -17,8 +17,11 @@ complete. In the tables:
 - **No answer**: the official server did not answer it in the recorded sessions, so
   neither does AngelEmu.
 - **Not confirmed**: written, but not tried with the real client.
+- **Not used yet**: AngelEmu can already write or read it, with the same bytes as the
+  recorded ones, but the feature that needs it does not exist.
 - **Recorded**: seen in sessions recorded on an official server. The ones that
-  are recorded but not implemented are good candidates to do next.
+  are recorded but not implemented are good candidates to do next. Now only
+  `ACRemoteCode` is left, on purpose.
 
 ## Packets
 
@@ -33,8 +36,8 @@ does not use it.
 An asterisk (*) marks a name deduced from the packet's position, right after its
 request, or from its use. `?` means that the name was not found.
 
-The anti-cheat packets (`ACReport`, `ACRemoteCode` and `ACQuestion`) are left out
-of AngelEmu on purpose.
+AngelEmu has no use for the anti-cheat. It ignores `ACReport`, and on purpose it
+never sends `ACRemoteCode`, which has a program for the client to run, or `ACQuestion`.
 
 | Id | Name | Accepted in | Recorded from | AngelEmu |
 |---|---|---|---|---|
@@ -135,7 +138,7 @@ of AngelEmu on purpose.
 | 0xE3 | `ChatRoomSpeak` | world |  |  |
 | 0xE4 | `ChatRoomList` |  |  |  |
 | 0xE5 | `ChatRoomList_Re` | world |  |  |
-| 0xE6 | `FriendExtList` | world | server |  |
+| 0xE6 | `FriendExtList` | world | server | **Sends, always empty, not confirmed** |
 | 0xE9 | `SendAUMail` |  |  |  |
 | 0xEA | `SendAUMail_Re` | world |  |  |
 | 0xEC | `AddFriendRemarks` | world |  |  |
@@ -261,8 +264,8 @@ of AngelEmu on purpose.
 | 0x3B9 | `PlayerProfileSetProfileData` |  |  |  |
 | 0x3BA | `PlayerProfileGetMatchResult` |  |  |  |
 | 0x3BB | `PlayerProfileGetMatchResult_Re` | world |  |  |
-| 0x3C3 | `AutoTeamSetGoal_Re` | world | server |  |
-| 0x3C8 | `AutoTeamPlayerLeave` | world | server |  |
+| 0x3C3 | `AutoTeamSetGoal_Re` | world | server | **Sends, not confirmed** |
+| 0x3C8 | `AutoTeamPlayerLeave` | world | server | **Sends, not confirmed** |
 | 0x44F | `PlayerChangeDS_Re` | characters, world |  |  |
 | 0x450 | `ChangeDS_Re` | world |  |  |
 | 0x451 | `KeyReestablish` |  |  |  |
@@ -325,11 +328,11 @@ of AngelEmu on purpose.
 | 0x10E8 | `WebTradeRolePreCancelPost` |  |  |  |
 | 0x10E9 | `WebTradeRoleGetDetail` |  |  |  |
 | 0x10FF | `SysAuctionList` |  |  |  |
-| 0x1100 | `SysAuctionList_Re` | world | server |  |
+| 0x1100 | `SysAuctionList_Re` | world | server | **Sends, always empty, not confirmed** |
 | 0x1101 | `SysAuctionGetItem` |  |  |  |
 | 0x1102 | `SysAuctionGetItem_Re` | world |  |  |
 | 0x1103 | `SysAuctionAccount` |  |  |  |
-| 0x1104 | `SysAuctionAccount_Re` | world | server |  |
+| 0x1104 | `SysAuctionAccount_Re` | world | server | **Sends, always empty, not confirmed** |
 | 0x1105 | `SysAuctionBid` |  |  |  |
 | 0x1106 | `SysAuctionBid_Re` | world |  |  |
 | 0x1107 | `SysAuctionCashTransfer` |  |  |  |
@@ -404,12 +407,12 @@ of AngelEmu on purpose.
 | 0x12B4 | `GetCNetServerConfig` |  |  |  |
 | 0x12B5 | `GetCNetServerConfig_Re` | world |  |  |
 | 0x12C3 | `FactionChat` | characters, world |  |  |
-| 0x12C4 | `FactionOPRequest` |  | client |  |
+| 0x12C4 | `FactionOPRequest` |  | client | **Receives, no answer** |
 | 0x12C5 | `FactionOPRequest_Re` | world |  |  |
 | 0x12CC | `FactionAcceptJoin` |  |  |  |
 | 0x12CD | `FactionInviteJoin` | world |  |  |
-| 0x12CE | `GetFactionBaseInfo` |  | client |  |
-| 0x12CF | `GetFactionBaseInfo_Re` | world | server |  |
+| 0x12CE | `GetFactionBaseInfo` |  | client | **Receives, not used yet** |
+| 0x12CF | `GetFactionBaseInfo_Re` | world | server | **Ready, not used yet** |
 | 0x12D0 | `GetPlayerFactionInfo` | world |  |  |
 | 0x12D1 | `GetPlayerFactionInfo_Re` * | world | server | **Sends** |
 | 0x12D3 | `FactionListOnline` |  |  |  |
@@ -435,7 +438,7 @@ of AngelEmu on purpose.
 | 0x135A | `ExchangeConsumePoints` |  |  |  |
 | 0x135B | `ExchangeConsumePoints_Re` | world |  |  |
 | 0x135C | `RewardMatureNotice` | world |  |  |
-| 0x1389 | `ACReport` |  | client |  |
+| 0x1389 | `ACReport` |  | client | **Receives, no answer** |
 | 0x138B | `ACRemoteCode` | characters, world | server |  |
 | 0x13A7 | `ACQuestion` | characters, world |  |  |
 | 0x13A8 | `ACAnswer` |  |  |  |
@@ -490,7 +493,7 @@ of AngelEmu on purpose.
 | 0x1513 | `HomeAddClean` |  |  |  |
 | 0x1515 | `HomeVisitorQuery` | world |  |  |
 | 0x1516 | `HomeVisitorInfo` | world |  |  |
-| 0x1517 | `HomeBrowseInfoQuery` | world | client |  |
+| 0x1517 | `HomeBrowseInfoQuery` | world | client | **Receives, not confirmed** |
 | 0x1518 | `HomeResourceFactoryStorage` | world |  |  |
 | 0x1519 | `HomeResourceFactoryUpgrade` | world |  |  |
 | 0x151A | `HomeResourceProduce` |  |  |  |
@@ -500,7 +503,7 @@ of AngelEmu on purpose.
 | 0x151E | `HomeUpgrade` | world |  |  |
 | 0x151F | `HomeMapUnlock` | world |  |  |
 | 0x1521 | `HomeEditRes` | world |  |  |
-| 0x1522 | ? | world | server |  |
+| 0x1522 | `HomeBrowseInfoQuery_Re`* | world | server | **Ready, not used yet** |
 | 0x1524 | `HomeUnEquipItem` |  |  |  |
 | 0x1525 | `HomePraise` | world |  |  |
 | 0x152B | `HomeBattleMatchStart` | world |  |  |
@@ -664,7 +667,7 @@ of AngelEmu on purpose.
 | 0x18B2 | `PRelicShopGetRecommendList_Re` | world |  |  |
 | 0x18B6 | `PRelicShopAdvancedQuery` | world |  |  |
 | 0x18B7 | `PRelicShopAdvancedQuery_Re` | world |  |  |
-| 0x1901 | `QueryIllustrationInfo` | world | server |  |
+| 0x1901 | `QueryIllustrationInfo` | world | server | **Sends, always empty, not confirmed** |
 | 0x76C0 | `CrossRoomCreate` | world |  |  |
 | 0x76C1 | `CrossRoomRe` | world |  |  |
 | 0x76C2 | `GetCrossRoomInfo` | world |  |  |
@@ -691,668 +694,668 @@ of AngelEmu on purpose.
 | 0x7792 | `BlackModNotice` | world |  |  |
 
 These classes exist in the client, but their number was not found. Some of them
-are the `?` above: `ApprenticeQuery_Re`, `ArenaTeamDataNotify`, `FactionExtraClientNotify`, `HomeBrief`, `HomeBrowseInfoQuery_Re`, `HomeDetail`, `LDBattleRoomState`, `MasterQuery_Re`, `RedEnvelopeDataUpdate`, `RedEnvelopeDeliver_Re`, `RedEnvelopeTakeLeft_Re`, `SSOGetTicket`.
+are the `?` above: `ApprenticeQuery_Re`, `ArenaTeamDataNotify`, `FactionExtraClientNotify`, `HomeBrief`, `HomeDetail`, `LDBattleRoomState`, `MasterQuery_Re`, `RedEnvelopeDataUpdate`, `RedEnvelopeDeliver_Re`, `RedEnvelopeTakeLeft_Re`, `SSOGetTicket`.
 
 ## Game messages from the server
 
-They travel inside packet 0x00 and carry what happens in the world. The client
-does not have names for them, only numbers. The names below are AngelEmu's.
+They travel inside packet 0x00 and carry what happens in the world. **Name in
+the client** is what the client calls them in its own log.
 
 **Size** is in bytes, without the message number. **Used** tells if the client
 does something with the message.
 
-| Id | Size | Used | Recorded | Name in AngelEmu | AngelEmu |
-|---|---|---|---|---|---|
-| 0x00 | varies | yes |  |  |  |
-| 0x01 |  | no |  |  |  |
-| 0x02 |  | no |  |  |  |
-| 0x03 |  | no |  |  |  |
-| 0x04 | varies | yes | yes | `CharactersNearbyData` | **Sends, not confirmed** |
-| 0x05 |  | no |  |  |  |
-| 0x06 |  | no |  |  |  |
-| 0x07 |  | no |  |  |  |
-| 0x08 | varies | yes | yes | `OwnCharacterData` | **Sends** |
-| 0x09 | varies | yes | yes | `NpcsNearbyData` | **Sends** |
-| 0x0A | varies | yes | yes | `ItemsNearbyData` | **Sends, not confirmed** |
-| 0x0B | varies | yes | yes | `NpcAppearedData` | **Sends** |
-| 0x0C | varies | yes | yes | `CharacterAppearedData` | **Sends, not confirmed** |
-| 0x0D | 4 | yes | yes | `CharacterDisappearedData` | **Sends, not confirmed** |
-| 0x0E | 20 | yes | yes | `OwnPlaceData` | **Sends** |
-| 0x0F | 21 | yes | yes | `CharacterMovedData` | **Sends** |
-| 0x10 | varies | yes | yes |  |  |
-| 0x11 | varies | yes | yes |  |  |
-| 0x12 | varies | yes | yes | `ItemAppearedData` | **Sends** |
-| 0x13 | 4 | yes |  |  |  |
-| 0x14 | 8 | yes | yes | `NpcDiedData` | **Sends** |
-| 0x15 | 4 | yes | yes |  |  |
-| 0x16 |  | no |  |  |  |
-| 0x17 | 4 | yes | yes | `AttackStoppedData` | **Sends** |
-| 0x18 | 17 | yes | yes | `AttackResultData` | **Sends** |
-| 0x19 | 4 | yes | yes |  |  |
-| 0x1A | 18 | yes | yes | `OwnDamageData` | **Sends** |
-| 0x1B | 8 | yes |  | `CharacterDiedData` | **Sends, not confirmed** |
-| 0x1C | 16 | yes |  | `OwnDeathData` | **Sends** |
-| 0x1D | 18 | yes |  | `CharacterRevivedData` | **Sends** |
-| 0x1E | 5 | yes | yes | `MoneyPickedUpData` | **Sends, not confirmed** |
-| 0x1F | 22 | yes | yes | `ItemReceivedData` | **Sends** |
-| 0x20 | 40 | yes | yes | `CharacterStatusData` | **Sends, not confirmed** |
-| 0x21 | 24 | yes | yes | `NpcStatusData` | **Sends** |
-| 0x22 | varies | yes | yes | `ManyDisappearedData` | **Sends, not confirmed** |
-| 0x23 | 20 | yes | yes | `CharacterStoppedData` | **Sends, not confirmed** |
-| 0x24 | 8 | yes | yes | `ExperienceGainedData` | **Sends** |
-| 0x25 | 4 | yes | yes | `LevelUpData` | **Sends, not confirmed** |
-| 0x26 | 44 | yes | yes | `OwnStatusData` | **Sends** |
-| 0x27 | varies | yes | yes | `TargetClearedData` | **Sends, not confirmed** |
-| 0x28 | varies | yes | yes | `ItemDetailsData` | **Sends** |
-| 0x29 | 2 | yes |  |  |  |
-| 0x2A | varies | yes | yes |  |  |
-| 0x2B | varies | yes | yes | `BagData` | **Sends** |
-| 0x2C | 2 | yes |  | `ItemsExchangedData` | **Sends** |
-| 0x2D | 6 | yes |  | `ItemMovedData` | **Sends** |
-| 0x2E | 11 | yes | yes | `ItemLostData` | **Sends** |
-| 0x2F | 2 | yes |  | `EquipmentExchangedData` | **Sends, not confirmed** |
-| 0x30 | 10 | yes | yes | `ItemEquippedData` | **Sends** |
-| 0x31 | 6 | yes |  |  |  |
-| 0x32 | 460 | yes | yes | `OwnPropertiesData` | **Sends** |
-| 0x33 | 20 | yes | yes | `AttributesAddedData` | **Sends, not confirmed** |
-| 0x34 | 4 | yes | yes | `TargetSelectedData` | **Sends** |
-| 0x35 | 40 | yes |  |  |  |
-| 0x36 | 20 | yes | yes | `OwnSpeedData` | **Sends** |
-| 0x37 | 72 | yes |  |  |  |
-| 0x38 | 32 | yes |  |  |  |
-| 0x39 | 10 | yes |  |  |  |
-| 0x3A | 4 | yes |  |  |  |
-| 0x3B | 6 | yes |  |  |  |
-| 0x3C | 10 | yes |  |  |  |
-| 0x3D | 6 | yes |  |  |  |
-| 0x3E | 4 | yes |  |  |  |
-| 0x3F | 4 | no |  |  |  |
-| 0x40 | varies | yes |  |  |  |
-| 0x41 | 21 | yes |  |  |  |
-| 0x42 | varies | yes | yes | `EquipmentData` | **Sends** |
-| 0x43 | varies | yes | yes |  |  |
-| 0x44 | 2 | yes |  |  |  |
-| 0x45 | 12 | yes |  |  |  |
-| 0x46 | 4 | yes | yes | `NpcGreetingData` | **Sends** |
-| 0x47 | varies | yes |  |  |  |
-| 0x48 | varies | yes | yes | `ItemsPurchasedData` | **Sends, not confirmed** |
-| 0x49 | 22 | yes |  | `ItemSoldData` | **Sends, not confirmed** |
-| 0x4A | 4 | yes |  |  |  |
-| 0x4B | 6 | yes |  |  |  |
-| 0x4C |  | no |  |  |  |
-| 0x4D | 4 | yes |  |  |  |
-| 0x4E | 4 | yes |  |  |  |
-| 0x4F | 8 | yes |  |  |  |
-| 0x50 | 4 | yes |  |  |  |
-| 0x51 | 18 | yes |  |  |  |
-| 0x52 | 16 | yes | yes | `MoneyData` | **Sends** |
-| 0x53 | 1 | yes | yes | `AttackMadeData` | **Sends** |
-| 0x54 | 7 | yes | yes | `AttackStartedData` | **Sends** |
-| 0x55 | 15 | yes | yes | `SkillCastData` | **Sends** |
-| 0x56 | 4 | yes |  | `SkillInterruptedData` | **Sends, not confirmed** |
-| 0x57 | 1 | yes |  | `OwnSkillInterruptedData` | **Sends, not confirmed** |
-| 0x58 | varies | yes | yes | `OwnSkillCompletedData` | **Sends** |
-| 0x59 |  | no |  |  |  |
-| 0x5A | varies | yes | yes | `SkillsData` | **Sends** |
-| 0x5B | 8 | yes | yes | `ItemUsedData` | **Sends** |
-| 0x5C | 2 | yes |  |  |  |
-| 0x5D | 6 | yes |  |  |  |
-| 0x5E | 4 | yes | yes | `SpiritSpentData` | **Sends** |
-| 0x5F | 8 | yes | yes | `SkillLearnedData` | **Sends** |
-| 0x60 | 4 | yes | yes | `FlightStartedData` | **Sends** |
-| 0x61 | 4 | yes | yes | `FlightEndedData` | **Sends** |
-| 0x62 | 6 | yes |  |  |  |
-| 0x63 | 23 | yes |  |  |  |
-| 0x64 | 8 | yes |  |  |  |
-| 0x65 | 14 | yes |  |  |  |
-| 0x66 | varies | yes |  |  |  |
-| 0x67 | 6 | yes |  |  |  |
-| 0x68 | varies | yes |  |  |  |
-| 0x69 | varies | yes | yes | `QuestsData` | **Sends** |
-| 0x6A | varies | yes | yes | `QuestChangedData` | **Sends** |
-| 0x6B | 10 | yes |  |  |  |
-| 0x6C | 4 | yes |  |  |  |
-| 0x6D | 8 | yes |  |  |  |
-| 0x6E | 14 | yes |  |  |  |
-| 0x6F | 4 | yes | yes | `CharacterSatDownData` | **Sends** |
-| 0x70 | 4 | yes | yes | `CharacterStoodUpData` | **Sends** |
-| 0x71 | 6 | yes | yes | `EmoteData` | **Sends, not confirmed** |
-| 0x72 | 12 | yes | yes | `ServerTimeData` | **Sends** |
-| 0x73 | 16 | yes |  |  |  |
-| 0x74 | 1 | yes |  |  |  |
-| 0x75 | 4 | yes |  |  |  |
-| 0x76 | 5 | yes |  |  |  |
-| 0x77 | 4 | yes |  |  |  |
-| 0x78 | 21 | yes |  |  |  |
-| 0x79 | 13 | yes |  |  |  |
-| 0x7A | 12 | yes | yes | `EffectDamageData` | **Sends** |
-| 0x7B | varies | yes | yes | `OwnSkillFinishedData` | **Sends** |
-| 0x7C | 40 | yes | yes | `VisibleEffectsData` | **Sends** |
-| 0x7D | varies | yes | yes | `BuffsData` | **Sends** |
-| 0x7E | 9 | yes |  |  |  |
-| 0x7F | 4 | yes |  |  |  |
-| 0x80 | 1 | yes |  |  |  |
-| 0x81 | 1 | yes | yes |  |  |
-| 0x82 | 7 | yes |  |  |  |
-| 0x83 | 1 | yes |  |  |  |
-| 0x84 | 5 | yes |  |  |  |
-| 0x85 | 3 | yes |  |  |  |
-| 0x86 | 7 | yes |  |  |  |
-| 0x87 | 3 | yes |  |  |  |
-| 0x88 | 7 | yes |  |  |  |
-| 0x89 | 7 | yes |  |  |  |
-| 0x8A | 9 | yes |  |  |  |
-| 0x8B | 19 | yes | yes | `SupportResultData` | **Sends** |
-| 0x8C | 13 | yes |  |  |  |
-| 0x8D | 5 | yes | yes |  |  |
-| 0x8E | 22 | yes | yes | `SkillResultData` | **Sends** |
-| 0x8F | 26 | yes | yes | `SkillHitSeenData` | **Sends, not confirmed** |
-| 0x90 | 23 | yes | yes | `OwnSkillDamageData` | **Sends** |
-| 0x91 | 12 | yes |  |  |  |
-| 0x92 | 4 | yes |  |  |  |
-| 0x93 | 5 | yes | yes |  |  |
-| 0x94 | 4 | yes |  |  |  |
-| 0x95 | 6 | yes |  |  |  |
-| 0x96 | 6 | yes |  |  |  |
-| 0x97 | 10 | yes |  |  |  |
-| 0x98 | 8 | yes | yes | `ItemTakenData` | **Sends, not confirmed** |
-| 0x99 | 17 | yes |  |  |  |
-| 0x9A | varies | yes |  |  |  |
-| 0x9B | varies | yes |  |  |  |
-| 0x9C | 18 | yes | yes | `QuestItemReceivedData` | **Sends** |
-| 0x9D | 8 | yes | yes | `ReputationGainedData` | **Sends, not confirmed** |
-| 0x9E | 8 | yes | yes | `QuestExperienceData` | **Sends** |
-| 0x9F | 12 | yes | yes | `QuestMoneyData` | **Sends** |
-| 0xA0 | 8 | yes | yes |  |  |
-| 0xA1 | 4 | yes | yes | `ReputationData` | **Sends, not confirmed** |
-| 0xA2 | 2 | yes |  |  |  |
-| 0xA3 | 9 | yes |  |  |  |
-| 0xA4 | 4 | yes | yes |  |  |
-| 0xA5 | 4 | yes | yes | `CharacterLeftData` | **Sends** |
-| 0xA6 | varies | yes |  |  |  |
-| 0xA7 | varies | yes |  |  |  |
-| 0xA8 | 4 | yes |  |  |  |
-| 0xA9 | varies | yes |  |  |  |
-| 0xAA | 4 | yes |  |  |  |
-| 0xAB | varies | yes | yes |  |  |
-| 0xAC | 5 | yes |  |  |  |
-| 0xAD | 21 | yes |  |  |  |
-| 0xAE | 5 | yes |  |  |  |
-| 0xAF | 1 | yes |  |  |  |
-| 0xB0 | 1 | yes |  |  |  |
-| 0xB1 | 14 | yes | yes | `PositionCorrectedData` | **Sends, not confirmed** |
-| 0xB2 | 13 | yes | yes | `InstantSkillCastData` | **Sends** |
-| 0xB3 | 2 | yes |  |  |  |
-| 0xB4 | varies | yes | yes | `TeleportPointsData` | **Sends** |
-| 0xB5 | 3 | yes | yes | `SlotUnlockedData` | **Sends** |
-| 0xB6 | 4 | no |  |  |  |
-| 0xB7 | 5 | yes | yes |  |  |
-| 0xB8 | 5 | yes | yes |  |  |
-| 0xB9 | 8 | yes | yes |  |  |
-| 0xBA | varies | yes | yes |  |  |
-| 0xBB | 8 | yes |  |  |  |
-| 0xBC | varies | yes |  |  |  |
-| 0xBD | 8 | yes |  |  |  |
-| 0xBE | varies | yes |  |  |  |
-| 0xBF | 14 | yes |  |  |  |
-| 0xC0 | 6 | yes |  |  |  |
-| 0xC1 | 1 | yes |  |  |  |
-| 0xC2 | 4 | yes |  |  |  |
-| 0xC3 | 6 | yes |  |  |  |
-| 0xC4 | 6 | yes |  |  |  |
-| 0xC5 | 4 | yes |  |  |  |
-| 0xC6 | 8 | yes | yes | `CooldownData` | **Sends** |
-| 0xC7 | 8 | yes |  |  |  |
-| 0xC8 | 9 | yes |  |  |  |
-| 0xC9 | 2 | yes |  |  |  |
-| 0xCA | 2 | yes |  |  |  |
-| 0xCB | 6 | yes |  |  |  |
-| 0xCC | 27 | yes |  |  |  |
-| 0xCD | 2 | yes |  |  |  |
-| 0xCE | 24 | yes | yes |  |  |
-| 0xCF | 1 | yes |  |  |  |
-| 0xD0 | 6 | yes | yes |  |  |
-| 0xD1 | 8 | yes |  |  |  |
-| 0xD2 | 4 | yes |  |  |  |
-| 0xD3 | 5 | yes |  |  |  |
-| 0xD4 | 8 | yes | yes |  |  |
-| 0xD5 | 4 | yes | yes |  |  |
-| 0xD6 | 4 | yes |  |  |  |
-| 0xD7 | 8 | yes |  |  |  |
-| 0xD8 | 8 | yes |  |  |  |
-| 0xD9 | 4 | yes |  |  |  |
-| 0xDA | 4 | yes |  |  |  |
-| 0xDB | 4 | yes |  |  |  |
-| 0xDC | 9 | yes |  |  |  |
-| 0xDD | 8 | yes |  |  |  |
-| 0xDE | 8 | yes |  |  |  |
-| 0xDF | 12 | yes |  |  |  |
-| 0xE0 | 12 | yes |  |  |  |
-| 0xE1 | 44 | yes |  |  |  |
-| 0xE2 | 4 | yes |  |  |  |
-| 0xE3 | 10 | yes | yes | `MountedData` | **Sends** |
-| 0xE4 | varies | yes | yes | `InspectedCharacterData` | **Sends, not confirmed** |
-| 0xE5 | 4 | yes |  |  |  |
-| 0xE6 | 4 | yes |  |  |  |
-| 0xE7 | 196 | yes | yes | `PetAddedData` | **Sends** |
-| 0xE8 | 8 | yes |  | `PetRemovedData` | **Sends** |
-| 0xE9 | 16 | yes | yes | `PetSummonedData` | **Sends** |
-| 0xEA | 9 | yes | yes | `PetRecalledData` | **Sends** |
-| 0xEB | 16 | yes | yes | `PetSummoningData` | **Sends** |
-| 0xEC | varies | yes | yes | `PetActionEndedData` | **Sends** |
-| 0xED | 12 | yes |  |  |  |
-| 0xEE | 16 | yes |  |  |  |
-| 0xEF | varies | yes | yes | `PetsData` | **Sends** |
-| 0xF0 | 4 | yes | yes | `PetCapacityData` | **Sends** |
-| 0xF1 | 8 | yes |  |  |  |
-| 0xF2 | 8 | yes |  |  |  |
-| 0xF3 | 12 | yes |  |  |  |
-| 0xF4 | 8 | yes |  |  |  |
-| 0xF5 | 4 | yes |  |  |  |
-| 0xF6 | 16 | yes |  |  |  |
-| 0xF7 | 4 | yes |  |  |  |
-| 0xF8 | 8 | yes |  |  |  |
-| 0xF9 | 24 | yes |  |  |  |
-| 0xFA | 2 | yes |  |  |  |
-| 0xFB | 4 | yes |  |  |  |
-| 0xFC | 12 | yes |  |  |  |
-| 0xFD | 4 | yes | yes |  |  |
-| 0xFE | 6 | yes |  |  |  |
-| 0xFF | 4 | yes |  |  |  |
-| 0x100 | 1 | yes | yes |  |  |
-| 0x101 | 18 | yes |  |  |  |
-| 0x102 | varies | yes |  |  |  |
-| 0x103 | varies | yes |  |  |  |
-| 0x104 | 8 | yes |  |  |  |
-| 0x105 | 10 | yes | yes |  |  |
-| 0x106 | 12 | yes | yes | `GenieEnergyData` | **Sends** |
-| 0x107 | 8 | yes | yes |  |  |
-| 0x108 | 4 | yes | yes |  |  |
-| 0x109 | 16 | yes | yes | `GenieLevelUpData` | **Sends** |
-| 0x10A | varies | yes |  |  |  |
-| 0x10B | varies | yes | yes |  |  |
-| 0x10C | 5 | yes |  |  |  |
-| 0x10D | 13 | yes | yes |  |  |
-| 0x10E | varies | yes | yes |  |  |
-| 0x10F | 3 | yes |  |  |  |
-| 0x110 | 4 | yes | yes | `GenieLevelUpSeenData` | **Sends, not confirmed** |
-| 0x111 | 128 | yes |  |  |  |
-| 0x112 | 15 | yes |  |  |  |
-| 0x113 | 13 | yes |  |  |  |
-| 0x114 | 3 | yes |  |  |  |
-| 0x115 | varies | yes | yes | `AllDataSent` | **Sends** |
-| 0x116 | 8 | yes |  |  |  |
-| 0x117 | 8 | yes |  |  |  |
-| 0x118 | 4 | yes | yes |  |  |
-| 0x119 | varies | yes |  |  |  |
-| 0x11A | 3 | yes |  |  |  |
-| 0x11B | 4 | yes | yes | `GenieExperienceData` | **Sends** |
-| 0x11C | 20 | yes |  |  |  |
-| 0x11D | varies | yes |  |  |  |
-| 0x11E | 8 | yes | yes |  |  |
-| 0x11F | 17 | yes | yes |  |  |
-| 0x120 | 8 | yes | yes |  |  |
-| 0x121 | varies | yes |  |  |  |
-| 0x122 | 4 | yes |  |  |  |
-| 0x123 | 4 | yes | yes | `PingData` | **Sends** |
-| 0x124 | 24 | yes |  |  |  |
-| 0x125 | 12 | yes |  |  |  |
-| 0x126 | 5 | yes |  |  |  |
-| 0x127 | 24 | yes |  |  |  |
-| 0x128 | 172 | yes |  |  |  |
-| 0x129 | 12 | yes |  |  |  |
-| 0x12A | varies | yes |  |  |  |
-| 0x12B | 12 | yes |  |  |  |
-| 0x12C | varies | yes | yes |  |  |
-| 0x12D | 12 | yes |  |  |  |
-| 0x12E | varies | yes |  |  |  |
-| 0x12F | varies | yes | yes | `AnimationStartedData` | **Sends, not confirmed** |
-| 0x130 | 4 | yes | yes | `AnimationStoppedData` | **Sends, not confirmed** |
-| 0x131 | 9 | yes |  |  |  |
-| 0x132 | 5 | yes |  |  |  |
-| 0x133 | 9 | yes |  |  |  |
-| 0x134 | 5 | yes |  |  |  |
-| 0x135 | 8 | yes |  |  |  |
-| 0x136 | varies | yes |  |  |  |
-| 0x137 | 4 | yes |  |  |  |
-| 0x138 | varies | yes |  |  |  |
-| 0x139 | 8 | yes |  |  |  |
-| 0x13A | varies | yes |  |  |  |
-| 0x13B | 4 | yes |  |  |  |
-| 0x13C | varies | yes |  |  |  |
-| 0x13D | 5 | yes |  |  |  |
-| 0x13E | 19 | yes |  |  |  |
-| 0x13F | 5 | yes |  |  |  |
-| 0x140 | varies | yes |  |  |  |
-| 0x141 | varies | yes | yes |  |  |
-| 0x142 | 8 | yes |  |  |  |
-| 0x143 | 12 | yes |  |  |  |
-| 0x144 | varies | yes |  |  |  |
-| 0x145 | 9 | yes |  |  |  |
-| 0x146 | 9 | yes |  |  |  |
-| 0x147 | 8 | yes |  |  |  |
-| 0x148 | varies | yes |  |  |  |
-| 0x149 | varies | yes | yes |  |  |
-| 0x14A | 5 | yes |  |  |  |
-| 0x14B | 10 | yes | yes |  |  |
-| 0x14C | 1 | yes |  |  |  |
-| 0x14D | 4 | yes | yes |  |  |
-| 0x14E | 8 | yes |  |  |  |
-| 0x14F | 20 | yes |  |  |  |
-| 0x150 | 4 | yes |  |  |  |
-| 0x151 | 16 | yes |  |  |  |
-| 0x152 | 4 | yes |  |  |  |
-| 0x153 | 17 | yes |  |  |  |
-| 0x154 | 1 | yes |  |  |  |
-| 0x155 | 24 | yes |  |  |  |
-| 0x156 | 5 | yes |  |  |  |
-| 0x157 | 2 | yes |  |  |  |
-| 0x158 | 8 | yes |  |  |  |
-| 0x159 | 1 | yes |  |  |  |
-| 0x15A | 5 | yes | yes |  |  |
-| 0x15B | 8 | yes |  |  |  |
-| 0x15C | 32 | yes |  |  |  |
-| 0x15D | 4 | yes |  |  |  |
-| 0x15E | 4 | yes |  |  |  |
-| 0x15F | 8 | yes |  |  |  |
-| 0x160 | 16 | yes |  |  |  |
-| 0x161 | 4 | yes |  |  |  |
-| 0x162 | 11 | yes |  |  |  |
-| 0x163 | 5 | yes | yes |  |  |
-| 0x164 | 5 | yes |  |  |  |
-| 0x165 | 36 | yes | yes |  |  |
-| 0x166 | 8 | yes |  |  |  |
-| 0x167 | varies | yes |  |  |  |
-| 0x168 | 20 | yes |  |  |  |
-| 0x169 | 32 | yes |  |  |  |
-| 0x16A | 8 | yes |  |  |  |
-| 0x16B | varies | yes | yes |  |  |
-| 0x16C | 6 | yes |  |  |  |
-| 0x16D | 7 | yes |  |  |  |
-| 0x16E | 18 | yes | yes |  |  |
-| 0x16F | varies | yes | yes |  |  |
-| 0x170 | 8 | yes |  |  |  |
-| 0x171 | varies | yes | yes |  |  |
-| 0x172 | 1 | yes |  |  |  |
-| 0x173 | varies | yes | yes | `WorldValuesData` | **Sends** |
-| 0x174 | 32 | yes |  |  |  |
-| 0x175 | 12 | yes | yes |  |  |
-| 0x176 | 5 | yes |  |  |  |
-| 0x177 | 12 | yes |  |  |  |
-| 0x178 | 16 | yes |  |  |  |
-| 0x179 | 8 | yes |  |  |  |
-| 0x17A | 8 | yes | yes |  |  |
-| 0x17B | varies | yes | yes |  |  |
-| 0x17C | 4 | yes |  |  |  |
-| 0x17D | varies | yes | yes |  |  |
-| 0x17E | 12 | yes |  |  |  |
-| 0x17F | 5 | yes | yes |  |  |
-| 0x180 | varies | yes |  |  |  |
-| 0x181 | varies | yes |  |  |  |
-| 0x182 | 25 | yes |  |  |  |
-| 0x183 | 5 | yes |  |  |  |
-| 0x184 | varies | yes | yes |  |  |
-| 0x185 | varies | yes |  |  |  |
-| 0x186 | varies | yes | yes |  |  |
-| 0x187 | 8 | yes |  |  |  |
-| 0x188 | 12 | yes |  |  |  |
-| 0x189 | varies | yes |  |  |  |
-| 0x18A | 20 | yes |  |  |  |
-| 0x18B | 8 | yes |  |  |  |
-| 0x18C | 4 | yes |  |  |  |
-| 0x18D | 5 | yes | yes |  |  |
-| 0x18E | 20 | yes |  |  |  |
-| 0x18F | varies | yes | yes |  |  |
-| 0x190 | 20 | yes |  |  |  |
-| 0x191 | 5 | yes |  |  |  |
-| 0x192 | varies | yes |  |  |  |
-| 0x193 | 28 | yes |  |  |  |
-| 0x194 | 8 | yes |  |  |  |
-| 0x195 | 8 | yes |  |  |  |
-| 0x196 | 4 | yes |  |  |  |
-| 0x197 | varies | yes |  |  |  |
-| 0x198 | varies | yes |  |  |  |
-| 0x199 | varies | yes |  |  |  |
-| 0x19A | 8 | yes |  |  |  |
-| 0x19B | 8 | yes |  |  |  |
-| 0x19C | 4 | yes |  |  |  |
-| 0x19D | 8 | yes |  |  |  |
-| 0x19E | 8 | yes |  |  |  |
-| 0x19F | varies | yes |  |  |  |
-| 0x1A0 | 52 | yes |  |  |  |
-| 0x1A1 | 4 | yes |  |  |  |
-| 0x1A2 | 36 | yes |  |  |  |
-| 0x1A3 | 5 | yes | yes |  |  |
-| 0x1A4 | varies | yes | yes |  |  |
-| 0x1A5 | varies | yes | yes |  |  |
-| 0x1A6 | 4 | yes |  |  |  |
-| 0x1A7 | 8 | yes | yes |  |  |
-| 0x1A8 | varies | yes | yes |  |  |
-| 0x1A9 | 20 | yes |  |  |  |
-| 0x1AA | 8 | yes |  |  |  |
-| 0x1AB | 76 | yes | yes |  |  |
-| 0x1AC | 12 | yes |  |  |  |
-| 0x1AD | 8 | yes |  |  |  |
-| 0x1AE | varies | yes |  |  |  |
-| 0x1AF | 4 | yes |  |  |  |
-| 0x1B0 | 12 | yes | yes |  |  |
-| 0x1B1 | varies | yes | yes |  |  |
-| 0x1B2 | varies | yes | yes |  |  |
-| 0x1B3 | varies | yes |  |  |  |
-| 0x1B4 | varies | yes |  |  |  |
-| 0x1B5 | 68 | yes |  |  |  |
-| 0x1B6 | 4 | no |  |  |  |
-| 0x1B7 | varies | yes | yes |  |  |
-| 0x1B8 | 9 | yes | yes |  |  |
-| 0x1B9 | 8 | yes |  |  |  |
-| 0x1BA | 92 | yes |  |  |  |
-| 0x1BB | varies | yes |  |  |  |
-| 0x1BC | 12 | yes | yes |  |  |
-| 0x1BD | varies | yes | yes |  |  |
-| 0x1BE | varies | yes |  |  |  |
-| 0x1BF | 37 | yes |  |  |  |
-| 0x1C0 | varies | yes |  |  |  |
-| 0x1C1 | varies | yes |  |  |  |
-| 0x1C2 | 12 | yes |  |  |  |
-| 0x1C3 | 32 | yes |  |  |  |
-| 0x1C4 | 8 | yes |  |  |  |
-| 0x1C5 | 24 | yes |  |  |  |
-| 0x1C6 | 20 | yes |  |  |  |
-| 0x1C7 | 1 | yes | yes |  |  |
-| 0x1C8 | 12 | yes |  |  |  |
-| 0x1C9 | 16 | yes |  |  |  |
-| 0x1CA | 16 | yes |  |  |  |
-| 0x1CB | varies | yes |  |  |  |
-| 0x1CC | 8 | yes |  |  |  |
-| 0x1CD | 12 | yes |  |  |  |
-| 0x1CE | 8 | yes |  |  |  |
-| 0x1CF | 136 | yes |  |  |  |
-| 0x1D0 | 8 | yes |  |  |  |
-| 0x1D1 | 4 | yes |  |  |  |
-| 0x1D2 | 4 | yes |  |  |  |
-| 0x1D3 | 3 | yes |  |  |  |
-| 0x1D4 | varies | yes |  |  |  |
-| 0x1D5 | varies | yes |  |  |  |
-| 0x1D6 | varies | yes |  |  |  |
-| 0x1D7 | varies | yes |  |  |  |
-| 0x1D8 | 8 | yes |  |  |  |
-| 0x1D9 | varies | yes |  |  |  |
-| 0x1DA | varies | yes |  |  |  |
-| 0x1DB | 12 | yes |  |  |  |
-| 0x1DC | 4 | yes | yes |  |  |
-| 0x1DD | 4 | yes |  |  |  |
-| 0x1DE | varies | yes |  |  |  |
-| 0x1DF | varies | yes |  |  |  |
-| 0x1E0 | 8 | yes | yes |  |  |
-| 0x1E1 | 1 | yes |  |  |  |
-| 0x1E2 | 2 | yes |  |  |  |
-| 0x1E3 | varies | yes |  |  |  |
-| 0x1E4 | 1 | yes |  |  |  |
-| 0x1E5 | varies | yes |  |  |  |
-| 0x1E6 | 12 | yes |  |  |  |
-| 0x1E7 | 4 | yes | yes |  |  |
-| 0x1E8 | 8 | yes |  |  |  |
-| 0x1E9 | 4 | yes |  |  |  |
-| 0x1EA | 12 | yes |  |  |  |
-| 0x1EB | 88 | yes |  |  |  |
-| 0x1EC | 12 | yes |  |  |  |
-| 0x1ED | varies | yes |  |  |  |
-| 0x1EE | 4 | yes |  |  |  |
-| 0x1EF | varies | yes |  |  |  |
-| 0x1F0 | 8 | yes |  |  |  |
-| 0x1F1 | varies | yes |  |  |  |
-| 0x1F2 | 4 | yes |  |  |  |
-| 0x1F3 | 4 | yes |  |  |  |
-| 0x1F4 | 6 | yes | yes |  |  |
-| 0x1F5 | 8 | yes |  |  |  |
-| 0x1F6 | 8 | yes |  |  |  |
-| 0x1F7 | 32 | yes | yes |  |  |
-| 0x1F8 | varies | yes | yes |  |  |
-| 0x1F9 | varies | yes | yes |  |  |
-| 0x1FA | 16 | yes |  |  |  |
-| 0x1FB | 100 | yes | yes |  |  |
-| 0x1FC | varies | yes | yes |  |  |
-| 0x1FD | 16 | yes |  |  |  |
-| 0x1FE | varies | yes |  |  |  |
-| 0x1FF | varies | yes |  |  |  |
-| 0x200 | 5 | yes |  |  |  |
-| 0x201 | 4 | yes |  |  |  |
-| 0x202 | 16 | yes | yes |  |  |
-| 0x203 | 20 | yes |  |  |  |
-| 0x204 | 12 | yes |  |  |  |
-| 0x205 | 20 | yes |  |  |  |
-| 0x206 | varies | yes |  |  |  |
-| 0x207 | 4 | yes |  |  |  |
-| 0x208 | varies | yes |  |  |  |
-| 0x209 | varies | yes |  |  |  |
-| 0x20A | 4 | yes | yes |  |  |
-| 0x20B | varies | yes | yes |  |  |
-| 0x20C | varies | yes |  |  |  |
-| 0x20D | varies | yes |  |  |  |
-| 0x20E | varies | yes | yes |  |  |
-| 0x20F | 16 | yes |  |  |  |
-| 0x210 | 16 | yes |  |  |  |
-| 0x211 | varies | yes |  |  |  |
-| 0x212 | varies | yes | yes |  |  |
-| 0x213 | varies | yes | yes |  |  |
-| 0x214 | 12 | yes |  |  |  |
-| 0x215 | 28 | yes | yes |  |  |
-| 0x216 | 16 | yes |  |  |  |
-| 0x217 | 78 | yes | yes |  |  |
-| 0x218 | 1 | yes |  |  |  |
-| 0x219 | 2 | yes |  |  |  |
-| 0x21A | varies | yes | yes |  |  |
-| 0x21B | 68 | yes | yes |  |  |
-| 0x21C | 40 | yes |  |  |  |
-| 0x21D | 8 | yes |  |  |  |
-| 0x21E | varies | yes | yes |  |  |
-| 0x21F | 12 | yes |  |  |  |
-| 0x220 | 12 | yes |  |  |  |
-| 0x221 | varies | yes |  |  |  |
-| 0x222 | 48 | yes |  |  |  |
-| 0x223 | 12 | yes |  |  |  |
-| 0x224 | 13 | yes |  |  |  |
-| 0x225 | 9 | yes |  |  |  |
-| 0x226 |  | no |  |  |  |
-| 0x227 | varies | yes |  |  |  |
-| 0x228 | varies | yes |  |  |  |
-| 0x229 | 8 | yes |  |  |  |
-| 0x22A | varies | yes |  |  |  |
-| 0x22B | 8 | yes |  |  |  |
-| 0x22C | varies | yes |  |  |  |
-| 0x22D | 8 | yes |  |  |  |
-| 0x22E | varies | yes | yes |  |  |
-| 0x22F | varies | yes |  |  |  |
-| 0x230 | 8 | yes |  |  |  |
-| 0x231 | varies | yes |  |  |  |
-| 0x232 | 16 | yes |  |  |  |
-| 0x233 | 36 | yes |  |  |  |
-| 0x234 | 16 | yes |  |  |  |
-| 0x235 | 16 | yes |  |  |  |
-| 0x236 | varies | yes |  |  |  |
-| 0x237 | 24 | yes |  |  |  |
-| 0x238 | 2 | yes |  |  |  |
-| 0x239 | 1 | yes |  |  |  |
-| 0x23A | varies | yes |  |  |  |
-| 0x23B | 21 | yes |  |  |  |
-| 0x23C | 5 | yes |  |  |  |
-| 0x23D | 2 | yes |  |  |  |
-| 0x23E | 3 | yes |  |  |  |
-| 0x23F | 4 | yes |  |  |  |
-| 0x240 | 128 | yes | yes |  |  |
-| 0x241 | 8 | yes |  |  |  |
-| 0x242 | 8 | yes |  |  |  |
-| 0x243 | 8 | yes | yes |  |  |
-| 0x244 | varies | yes | yes |  |  |
-| 0x245 | 16 | yes |  |  |  |
-| 0x246 | varies | yes | yes |  |  |
-| 0x247 | 8 | yes |  |  |  |
-| 0x248 | 4 | yes |  |  |  |
-| 0x249 | 12 | yes |  |  |  |
-| 0x24A | 25 | yes |  |  |  |
-| 0x24B | varies | yes | yes |  |  |
-| 0x24C | 4 | yes |  |  |  |
-| 0x24D | 8 | yes |  |  |  |
-| 0x24E | 8 | yes | yes |  |  |
-| 0x24F | varies | yes | yes |  |  |
-| 0x250 | 28 | yes |  |  |  |
-| 0x251 | 5 | yes |  |  |  |
-| 0x252 | varies | yes |  |  |  |
-| 0x253 | 8 | yes |  |  |  |
-| 0x254 | 5 | yes |  |  |  |
-| 0x255 | 16 | yes |  |  |  |
-| 0x256 | 12 | yes | yes |  |  |
-| 0x257 | varies | yes | yes |  |  |
-| 0x258 | varies | yes |  |  |  |
-| 0x259 | 4 | yes |  |  |  |
-| 0x25A | 20 | yes |  |  |  |
-| 0x25B | 20 | yes | yes | `EffectSourceData` | **Sends** |
-| 0x25C | 176 | yes |  |  |  |
-| 0x25D | 20 | yes |  |  |  |
-| 0x25E | varies | yes | yes |  |  |
-| 0x25F | 4 | yes |  |  |  |
-| 0x260 | 12 | yes |  |  |  |
-| 0x261 | varies | yes |  |  |  |
-| 0x262 | varies | yes |  |  |  |
-| 0x263 | varies | yes | yes |  |  |
-| 0x264 |  | no |  |  |  |
-| 0x265 | varies | yes |  |  |  |
-| 0x266 | varies | yes | yes |  |  |
-| 0x267 | 8 | yes |  |  |  |
-| 0x268 | 16 | yes |  |  |  |
-| 0x269 | varies | yes | yes |  |  |
-| 0x26A | varies | yes | yes |  |  |
-| 0x26B | varies | yes | yes |  |  |
-| 0x26C | 8 | yes |  |  |  |
-| 0x26D | varies | yes |  |  |  |
-| 0x26E | 4 | yes |  |  |  |
-| 0x26F | 8 | yes |  |  |  |
-| 0x270 | 5 | yes |  |  |  |
-| 0x271 | varies | yes | yes |  |  |
-| 0x272 | varies | yes | yes |  |  |
-| 0x273 | 12 | yes |  |  |  |
-| 0x274 | varies | yes |  |  |  |
-| 0x275 | 8 | yes |  |  |  |
-| 0x276 | 6 | yes |  |  |  |
-| 0x277 | 8 | yes |  |  |  |
-| 0x278 | 1 | yes |  |  |  |
-| 0x279 | 8 | yes | yes |  |  |
-| 0x27A | 8 | yes | yes |  |  |
-| 0x27B | varies | yes | yes |  |  |
-| 0x27C | 8 | yes |  |  |  |
-| 0x27D | 12 | yes |  |  |  |
-| 0x27E | 8 | yes |  |  |  |
-| 0x27F | varies | yes |  |  |  |
-| 0x280 | 16 | yes | yes |  |  |
-| 0x281 | varies | yes |  |  |  |
-| 0x282 | varies | yes | yes | `AllDataConfirmed` | **Sends** |
-| 0x283 | varies | yes |  |  |  |
-| 0x284 | varies | yes |  |  |  |
-| 0x285 | 8 | yes |  |  |  |
-| 0x286 | 4 | yes |  |  |  |
-| 0x287 | varies | yes |  |  |  |
-| 0x288 | varies | yes |  |  |  |
-| 0x289 | 4 | yes |  |  |  |
+| Id | Name in the client | Size | Used | Recorded | Name in AngelEmu | AngelEmu |
+|---|---|---|---|---|---|---|
+| 0x00 | `PLAYER_INFO_1` | varies | yes |  |  |  |
+| 0x01 | `PLAYER_INFO_2` |  | no |  |  |  |
+| 0x02 | `PLAYER_INFO_3` |  | no |  |  |  |
+| 0x03 | `PLAYER_INFO_4` |  | no |  |  |  |
+| 0x04 | `PLAYER_INFO_1_LIST` | varies | yes | yes | `CharactersNearbyData` | **Sends, not confirmed** |
+| 0x05 | `PLAYER_INFO_2_LIST` |  | no |  |  |  |
+| 0x06 | `PLAYER_INFO_3_LIST` |  | no |  |  |  |
+| 0x07 | `PLAYER_INFO_23_LIST` |  | no |  |  |  |
+| 0x08 | `SELF_INFO_1` | varies | yes | yes | `OwnCharacterData` | **Sends** |
+| 0x09 | `NPC_INFO_LIST` | varies | yes | yes | `NpcsNearbyData` | **Sends** |
+| 0x0A | `MATTER_INFO_LIST` | varies | yes | yes | `ItemsNearbyData` | **Sends, not confirmed** |
+| 0x0B | `NPC_ENTER_SLICE` | varies | yes | yes | `NpcAppearedData` | **Sends** |
+| 0x0C | `PLAYER_ENTER_SLICE` | varies | yes | yes | `CharacterAppearedData` | **Sends, not confirmed** |
+| 0x0D | `OBJECT_LEAVE_SLICE` | 4 | yes | yes | `CharacterDisappearedData` | **Sends, not confirmed** |
+| 0x0E | `NOTIFY_HOSTPOS` | 20 | yes | yes | `OwnPlaceData` | **Sends** |
+| 0x0F | `OBJECT_MOVE` | 21 | yes | yes | `CharacterMovedData` | **Sends** |
+| 0x10 | `NPC_ENTER_WORLD` | varies | yes | yes | `NpcRespawnedData` | **Sends, not confirmed** |
+| 0x11 | `PLAYER_ENTER_WORLD` | varies | yes | yes | `CharacterEnteredData` | **Sends, not confirmed** |
+| 0x12 | `MATTER_ENTER_WORLD` | varies | yes | yes | `ItemAppearedData` | **Sends** |
+| 0x13 | `PLAYER_LEAVE_WORLD` | 4 | yes |  |  |  |
+| 0x14 | `NPC_DIED` | 8 | yes | yes | `NpcDiedData` | **Sends** |
+| 0x15 | `OBJECT_DISAPPEAR` | 4 | yes | yes | `GroundItemGoneData` | **Sends, not confirmed** |
+| 0x16 | `OBJECT_STARTATTACK` |  | no |  |  |  |
+| 0x17 | `HOST_STOPATTACK` | 4 | yes | yes | `AttackStoppedData` | **Sends** |
+| 0x18 | `HOST_ATTACKRESULT` | 17 | yes | yes | `AttackResultData` | **Sends** |
+| 0x19 | `ERROR_MESSAGE` | 4 | yes | yes | `RefusedData` | **Sends, not confirmed** |
+| 0x1A | `HOST_ATTACKED` | 18 | yes | yes | `OwnDamageData` | **Sends** |
+| 0x1B | `PLAYER_DIED` | 8 | yes |  | `CharacterDiedData` | **Sends, not confirmed** |
+| 0x1C | `HOST_DIED` | 16 | yes |  | `OwnDeathData` | **Sends** |
+| 0x1D | `PLAYER_REVIVE` | 18 | yes |  | `CharacterRevivedData` | **Sends** |
+| 0x1E | `PICKUP_MONEY` | 5 | yes | yes | `MoneyPickedUpData` | **Sends, not confirmed** |
+| 0x1F | `PICKUP_ITEM` | 22 | yes | yes | `ItemReceivedData` | **Sends** |
+| 0x20 | `PLAYER_INFO_00` | 40 | yes | yes | `CharacterStatusData` | **Sends, not confirmed** |
+| 0x21 | `NPC_INFO_00` | 24 | yes | yes | `NpcStatusData` | **Sends** |
+| 0x22 | `OUT_OF_SIGHT_LIST` | varies | yes | yes | `ManyDisappearedData` | **Sends, not confirmed** |
+| 0x23 | `OBJECT_STOP_MOVE` | 20 | yes | yes | `CharacterStoppedData` | **Sends, not confirmed** |
+| 0x24 | `RECEIVE_EXP` | 8 | yes | yes | `ExperienceGainedData` | **Sends** |
+| 0x25 | `LEVEL_UP` | 4 | yes | yes | `LevelUpData` | **Sends, not confirmed** |
+| 0x26 | `SELF_INFO_00` | 44 | yes | yes | `OwnStatusData` | **Sends** |
+| 0x27 | `UNSELECT` | varies | yes | yes | `TargetClearedData` | **Sends, not confirmed** |
+| 0x28 | `OWN_ITEM_INFO` | varies | yes | yes | `ItemDetailsData` | **Sends** |
+| 0x29 | `EMPTY_ITEM_SLOT` | 2 | yes |  |  |  |
+| 0x2A | `OWN_IVTR_DATA` | varies | yes | yes | `BagContentData` | **Sends, not confirmed** |
+| 0x2B | `OWN_IVTR_DETAIL_DATA` | varies | yes | yes | `BagData` | **Sends** |
+| 0x2C | `EXG_IVTR_ITEM` | 2 | yes |  | `ItemsExchangedData` | **Sends** |
+| 0x2D | `MOVE_IVTR_ITEM` | 6 | yes |  | `ItemMovedData` | **Sends** |
+| 0x2E | `PLAYER_DROP_ITEM` | 11 | yes | yes | `ItemLostData` | **Sends** |
+| 0x2F | `EXG_EQUIP_ITEM` | 2 | yes |  | `EquipmentExchangedData` | **Sends, not confirmed** |
+| 0x30 | `EQUIP_ITEM` | 10 | yes | yes | `ItemEquippedData` | **Sends** |
+| 0x31 | `MOVE_EQUIP_ITEM` | 6 | yes |  |  |  |
+| 0x32 | `OWN_EXT_PROP` | 460 | yes | yes | `OwnPropertiesData` | **Sends** |
+| 0x33 | `ADD_STATUS_POINT` | 20 | yes | yes | `AttributesAddedData` | **Sends, not confirmed** |
+| 0x34 | `SELECT_TARGET` | 4 | yes | yes | `TargetSelectedData` | **Sends** |
+| 0x35 | `PLAYER_EXT_PROP_BASE` | 40 | yes |  |  |  |
+| 0x36 | `PLAYER_EXT_PROP_MOVE` | 20 | yes | yes | `OwnSpeedData` | **Sends** |
+| 0x37 | `PLAYER_EXT_PROP_ATK` | 72 | yes |  |  |  |
+| 0x38 | `PLAYER_EXT_PROP_DEF` | 32 | yes |  |  |  |
+| 0x39 | `TEAM_LEADER_INVITE` | 10 | yes |  |  |  |
+| 0x3A | `TEAM_REJECT_INVITE` | 4 | yes |  |  |  |
+| 0x3B | `TEAM_JOIN_TEAM` | 6 | yes |  |  |  |
+| 0x3C | `TEAM_MEMBER_LEAVE` | 10 | yes |  |  |  |
+| 0x3D | `TEAM_LEAVE_PARTY` | 6 | yes |  |  |  |
+| 0x3E | `TEAM_NEW_MEMBER` | 4 | yes |  |  |  |
+| 0x3F | `TEAM_LEADER_CACEL_PARTY` | 4 | no |  |  |  |
+| 0x40 | `TEAM_MEMBER_DATA` | varies | yes |  |  |  |
+| 0x41 | `TEAM_MEMBER_POS` | 21 | yes |  |  |  |
+| 0x42 | `EQUIP_DATA` | varies | yes | yes | `EquipmentData` | **Sends** |
+| 0x43 | `EQUIP_DATA_CHANGED` | varies | yes | yes | `EquipmentChangedData` | **Sends, not confirmed** |
+| 0x44 | `EQUIP_DAMAGED` | 2 | yes |  |  |  |
+| 0x45 | `TEAM_MEMBER_PICKUP` | 12 | yes |  |  |  |
+| 0x46 | `NPC_GREETING` | 4 | yes | yes | `NpcGreetingData` | **Sends** |
+| 0x47 | `NPC_SERVICE_CONTENT` | varies | yes |  |  |  |
+| 0x48 | `PURCHASE_ITEM` | varies | yes | yes | `ItemsPurchasedData` | **Sends, not confirmed** |
+| 0x49 | `ITEM_TO_MONEY` | 22 | yes |  | `ItemSoldData` | **Sends, not confirmed** |
+| 0x4A | `REPAIR_ALL` | 4 | yes |  |  |  |
+| 0x4B | `REPAIR` | 6 | yes |  |  |  |
+| 0x4C | `RENEW` |  | no |  |  |  |
+| 0x4D | `SPEND_MONEY` | 4 | yes |  |  |  |
+| 0x4E | `GAIN_MONEY_IN_TRADE` | 4 | yes |  |  |  |
+| 0x4F | `GAIN_ITEM_IN_TRADE` | 8 | yes |  |  |  |
+| 0x50 | `GAIN_MONEY_AFTER_TRADE` | 4 | yes |  |  |  |
+| 0x51 | `GAIN_ITEM_AFTER_TRADE` | 18 | yes |  |  |  |
+| 0x52 | `GET_OWN_MONEY` | 16 | yes | yes | `MoneyData` | **Sends** |
+| 0x53 | `ATTACK_ONCE` | 1 | yes | yes | `AttackMadeData` | **Sends** |
+| 0x54 | `HOST_START_ATTACK` | 7 | yes | yes | `AttackStartedData` | **Sends** |
+| 0x55 | `OBJECT_CAST_SKILL` | 15 | yes | yes | `SkillCastData` | **Sends** |
+| 0x56 | `SKILL_INTERRUPTED` | 4 | yes |  | `SkillInterruptedData` | **Sends, not confirmed** |
+| 0x57 | `SELF_SKILL_INTERRUPTED` | 1 | yes |  | `OwnSkillInterruptedData` | **Sends, not confirmed** |
+| 0x58 | `SKILL_PERFORM` | varies | yes | yes | `OwnSkillCompletedData` | **Sends** |
+| 0x59 | `OBJECT_BE_ATTACKED` |  | no |  |  |  |
+| 0x5A | `SKILL_DATA` | varies | yes | yes | `SkillsData` | **Sends** |
+| 0x5B | `HOST_USE_ITEM` | 8 | yes | yes | `ItemUsedData` | **Sends** |
+| 0x5C | `EMBED_ITEM` | 2 | yes |  |  |  |
+| 0x5D | `CLEAR_TESSERA` | 6 | yes |  |  |  |
+| 0x5E | `COST_SKILL_POINT` | 4 | yes | yes | `SpiritSpentData` | **Sends** |
+| 0x5F | `LEARN_SKILL` | 8 | yes | yes | `SkillLearnedData` | **Sends** |
+| 0x60 | `OBJECT_TAKEOFF` | 4 | yes | yes | `FlightStartedData` | **Sends** |
+| 0x61 | `OBJECT_LANDING` | 4 | yes | yes | `FlightEndedData` | **Sends** |
+| 0x62 | `FLYSWORD_TIME` | 6 | yes |  |  |  |
+| 0x63 | `HOST_OBTAIN_ITEM` | 23 | yes |  |  |  |
+| 0x64 | `PRODUCE_START` | 8 | yes |  |  |  |
+| 0x65 | `PRODUCE_ONCE` | 14 | yes |  |  |  |
+| 0x66 | `PRODUCE_END` | varies | yes |  |  |  |
+| 0x67 | `DECOMPOSE_START` | 6 | yes |  |  |  |
+| 0x68 | `DECOMPOSE_END` | varies | yes |  |  |  |
+| 0x69 | `TASK_DATA` | varies | yes | yes | `QuestsData` | **Sends** |
+| 0x6A | `TASK_VAR_DATA` | varies | yes | yes | `QuestChangedData` | **Sends** |
+| 0x6B | `OBJECT_START_USE` | 10 | yes |  |  |  |
+| 0x6C | `OBJECT_CANCEL_USE` | 4 | yes |  |  |  |
+| 0x6D | `OBJECT_USE_ITEM` | 8 | yes |  |  |  |
+| 0x6E | `OBJECT_START_USE_T` | 14 | yes |  |  |  |
+| 0x6F | `OBJECT_SIT_DOWN` | 4 | yes | yes | `CharacterSatDownData` | **Sends** |
+| 0x70 | `OBJECT_STAND_UP` | 4 | yes | yes | `CharacterStoodUpData` | **Sends** |
+| 0x71 | `OBJECT_DO_EMOTE` | 6 | yes | yes | `EmoteData` | **Sends, not confirmed** |
+| 0x72 | `SERVER_TIME` | 12 | yes | yes | `ServerTimeData` | **Sends** |
+| 0x73 | `OBJECT_ROOT` | 16 | yes |  |  |  |
+| 0x74 | `HOST_DISPEL_ROOT` | 1 | yes |  |  |  |
+| 0x75 | `INVADER_RISE` | 4 | yes |  |  |  |
+| 0x76 | `PARIAH_RISE` | 5 | yes |  |  |  |
+| 0x77 | `INVADER_FADE` | 4 | yes |  |  |  |
+| 0x78 | `OBJECT_ATTACK_RESULT` | 21 | yes |  |  |  |
+| 0x79 | `BE_HURT` | 13 | yes |  |  |  |
+| 0x7A | `HURT_RESULT` | 12 | yes | yes | `EffectDamageData` | **Sends** |
+| 0x7B | `HOST_STOP_SKILL` | varies | yes | yes | `OwnSkillFinishedData` | **Sends** |
+| 0x7C | `UPDATE_EXT_STATE` | 40 | yes | yes | `VisibleEffectsData` | **Sends** |
+| 0x7D | `ICON_STATE_NOTIFY` | varies | yes | yes | `BuffsData` | **Sends** |
+| 0x7E | `PLAYER_GATHER_START` | 9 | yes |  |  |  |
+| 0x7F | `PLAYER_GATHER_STOP` | 4 | yes |  |  |  |
+| 0x80 | `TRASHBOX_PWD_CHANGED` | 1 | yes |  |  |  |
+| 0x81 | `TRASHBOX_PWD_STATE` | 1 | yes | yes | `StoragePasswordData` | **Sends, always empty, not confirmed** |
+| 0x82 | `TRASHBOX_OPEN` | 7 | yes |  |  |  |
+| 0x83 | `TRASHBOX_CLOSE` | 1 | yes |  |  |  |
+| 0x84 | `TRASHBOX_WEALTH` | 5 | yes |  |  |  |
+| 0x85 | `EXG_TRASHBOX_ITEM` | 3 | yes |  |  |  |
+| 0x86 | `MOVE_TRASHBOX_ITEM` | 7 | yes |  |  |  |
+| 0x87 | `EXG_TRASHBOX_IVTR` | 3 | yes |  |  |  |
+| 0x88 | `IVTR_ITEM_TO_TRASH` | 7 | yes |  |  |  |
+| 0x89 | `TRASH_ITEM_TO_IVTR` | 7 | yes |  |  |  |
+| 0x8A | `EXG_TRASH_MONEY` | 9 | yes |  |  |  |
+| 0x8B | `ENCHANT_RESULT` | 19 | yes | yes | `SupportResultData` | **Sends** |
+| 0x8C | `HOST_NOTIFY_ROOT` | 13 | yes |  |  |  |
+| 0x8D | `OBJECT_DO_ACTION` | 5 | yes | yes | `CharacterActionData` | **Ready, not used yet** |
+| 0x8E | `HOST_SKILL_ATTACK_RESULT` | 22 | yes | yes | `SkillResultData` | **Sends** |
+| 0x8F | `OBJECT_SKILL_ATTACK_RESULT` | 26 | yes | yes | `SkillHitSeenData` | **Sends, not confirmed** |
+| 0x90 | `HOST_SKILL_ATTACKED` | 23 | yes | yes | `OwnSkillDamageData` | **Sends** |
+| 0x91 | `PLAYER_SET_ADV_DATA` | 12 | yes |  |  |  |
+| 0x92 | `PLAYER_CLR_ADV_DATA` | 4 | yes |  |  |  |
+| 0x93 | `PLAYER_IN_TEAM` | 5 | yes | yes | `TeamStateData` | **Ready, not used yet** |
+| 0x94 | `TEAM_ASK_TO_JOIN` | 4 | yes |  |  |  |
+| 0x95 | `OBJECT_EMOTE_RESTORE` | 6 | yes |  |  |  |
+| 0x96 | `CON_EMOTE_REQUEST` | 6 | yes |  |  |  |
+| 0x97 | `DO_CONCURRENT_EMOTE` | 10 | yes |  |  |  |
+| 0x98 | `MATTER_PICKUP` | 8 | yes | yes | `ItemTakenData` | **Sends, not confirmed** |
+| 0x99 | `MAFIA_INFO_NOTIFY` | 17 | yes |  |  |  |
+| 0x9A | `MAFIA_TRADE_START` | varies | yes |  |  |  |
+| 0x9B | `MAFIA_TRADE_END` | varies | yes |  |  |  |
+| 0x9C | `TASK_DELIVER_ITEM` | 18 | yes | yes | `QuestItemReceivedData` | **Sends** |
+| 0x9D | `TASK_DELIVER_REP` | 8 | yes | yes | `ReputationGainedData` | **Sends, not confirmed** |
+| 0x9E | `TASK_DELIVER_EXP` | 8 | yes | yes | `QuestExperienceData` | **Sends** |
+| 0x9F | `TASK_DELIVER_MONEY` | 12 | yes | yes | `QuestMoneyData` | **Sends** |
+| 0xA0 | `TASK_DELIVER_LEVEL2` | 8 | yes | yes | `QuestCultivationData` | **Sends, not confirmed** |
+| 0xA1 | `HOST_REPUTATION` | 4 | yes | yes | `ReputationData` | **Sends, not confirmed** |
+| 0xA2 | `ITEM_IDENTIFY` | 2 | yes |  |  |  |
+| 0xA3 | `PLAYER_CHGSHAPE` | 9 | yes |  |  |  |
+| 0xA4 | `ENTER_SANCTUARY` | 4 | yes | yes | `SafeZoneEnteredData` | **Ready, not used yet** |
+| 0xA5 | `LEAVE_SANCTUARY` | 4 | yes | yes | `SafeZoneLeftData` | **Sends** |
+| 0xA6 | `PLAYER_OPEN_BOOTH` | varies | yes |  |  |  |
+| 0xA7 | `SELF_OPEN_BOOTH` | varies | yes |  |  |  |
+| 0xA8 | `PLAYER_CLOSE_BOOTH` | 4 | yes |  |  |  |
+| 0xA9 | `PLAYER_BOOTH_INFO` | varies | yes |  |  |  |
+| 0xAA | `BOOTH_TRADE_SUCCESS` | 4 | yes |  |  |  |
+| 0xAB | `BOOTH_NAME` | varies | yes | yes | `StallNameData` | **Ready, not used yet** |
+| 0xAC | `PLAYER_START_TRAVEL` | 5 | yes |  |  |  |
+| 0xAD | `HOST_START_TRAVEL` | 21 | yes |  |  |  |
+| 0xAE | `PLAYER_END_TRAVEL` | 5 | yes |  |  |  |
+| 0xAF | `GM_INVINCIBLE` | 1 | yes |  |  |  |
+| 0xB0 | `GM_INVISIBLE` | 1 | yes |  |  |  |
+| 0xB1 | `HOST_CORRECT_POS` | 14 | yes | yes | `PositionCorrectedData` | **Sends, not confirmed** |
+| 0xB2 | `OBJECT_CAST_INSTANT_SKILL` | 13 | yes | yes | `InstantSkillCastData` | **Sends** |
+| 0xB3 | `ACTIVATE_WAYPOINT` | 2 | yes |  |  |  |
+| 0xB4 | `WAYPOINT_LIST` | varies | yes | yes | `TeleportPointsData` | **Sends** |
+| 0xB5 | `UNFREEZE_IVTR_SLOT` | 3 | yes | yes | `SlotUnlockedData` | **Sends** |
+| 0xB6 | `TEAM_INVITE_TIMEOUT` | 4 | no |  |  |  |
+| 0xB7 | `PLAYER_ENABLE_PVP` | 5 | yes | yes | `PvpEnabledData` | **Ready, not used yet** |
+| 0xB8 | `PLAYER_DISABLE_PVP` | 5 | yes | yes | `PvpDisabledData` | **Sends, always empty, not confirmed** |
+| 0xB9 | `HOST_PVP_COOLDOWN` | 8 | yes | yes | `PvpCooldownData` | **Sends, always empty, not confirmed** |
+| 0xBA | `COOLTIME_DATA` | varies | yes | yes | `CooldownsData` | **Sends, always empty, not confirmed** |
+| 0xBB | `SKILL_ABILITY` | 8 | yes |  |  |  |
+| 0xBC | `OPEN_BOOTH_TEST` | varies | yes |  |  |  |
+| 0xBD | `BREATH_DATA` | 8 | yes |  |  |  |
+| 0xBE | `HOST_STOP_DIVE` | varies | yes |  |  |  |
+| 0xBF | `BOOTH_SELL_ITEM` | 14 | yes |  |  |  |
+| 0xC0 | `PLAYER_ENABLE_FASHION` | 6 | yes |  |  |  |
+| 0xC1 | `HOST_ENABLE_FREEPVP` | 1 | yes |  |  |  |
+| 0xC2 | `INVALID_OBJECT` | 4 | yes |  |  |  |
+| 0xC3 | `PLAYER_ENABLE_EFFECT` | 6 | yes |  |  |  |
+| 0xC4 | `PLAYER_DISABLE_EFFECT` | 6 | yes |  |  |  |
+| 0xC5 | `REVIVAL_INQUIRE` | 4 | yes |  |  |  |
+| 0xC6 | `SET_COOLDOWN` | 8 | yes | yes | `CooldownData` | **Sends** |
+| 0xC7 | `CHANGE_TEAM_LEADER` | 8 | yes |  |  |  |
+| 0xC8 | `EXIT_INSTANCE` | 9 | yes |  |  |  |
+| 0xC9 | `CHANGE_FACE_START` | 2 | yes |  |  |  |
+| 0xCA | `CHANGE_FACE_END` | 2 | yes |  |  |  |
+| 0xCB | `PLAYER_CHG_FACE` | 6 | yes |  |  |  |
+| 0xCC | `OBJECT_CAST_POS_SKILL` | 27 | yes |  |  |  |
+| 0xCD | `SET_MOVE_STAMP` | 2 | yes |  |  |  |
+| 0xCE | `INST_DATA_CHECKOUT` | 24 | yes | yes | `MapFilesData` | **Ready, not used yet** |
+| 0xCF | `HOST_RUSH_FLY` | 1 | yes |  |  |  |
+| 0xD0 | `TRASHBOX_SIZE` | 6 | yes | yes | `StorageSizeData` | **Sends, always empty, not confirmed** |
+| 0xD1 | `NPC_DIED2` | 8 | yes |  |  |  |
+| 0xD2 | `PRODUCE_NULL` | 4 | yes |  |  |  |
+| 0xD3 | `PVP_COMBAT` | 5 | yes |  |  |  |
+| 0xD4 | `DOUBLE_EXP_TIME` | 8 | yes | yes | `DoubleExperienceData` | **Sends, always empty, not confirmed** |
+| 0xD5 | `AVAILABLE_DOUBLE_EXP_TIME` | 4 | yes | yes | `DoubleExperienceLeftData` | **Sends, always empty, not confirmed** |
+| 0xD6 | `DUEL_RECV_REQUEST` | 4 | yes |  |  |  |
+| 0xD7 | `DUEL_REJECT_REQUEST` | 8 | yes |  |  |  |
+| 0xD8 | `DUEL_PREPARE` | 8 | yes |  |  |  |
+| 0xD9 | `DUEL_CANCEL` | 4 | yes |  |  |  |
+| 0xDA | `HOST_DUEL_START` | 4 | yes |  |  |  |
+| 0xDB | `DUEL_STOP` | 4 | yes |  |  |  |
+| 0xDC | `DUEL_RESULT` | 9 | yes |  |  |  |
+| 0xDD | `PLAYER_BIND_REQUEST` | 8 | yes |  |  |  |
+| 0xDE | `PLAYER_BIND_INVITE` | 8 | yes |  |  |  |
+| 0xDF | `PLAYER_BIND_REQUEST_REPLY` | 12 | yes |  |  |  |
+| 0xE0 | `PLAYER_BIND_INVITE_REPLY` | 12 | yes |  |  |  |
+| 0xE1 | `PLAYER_BIND_START` | 44 | yes |  |  |  |
+| 0xE2 | `PLAYER_BIND_STOP` | 4 | yes |  |  |  |
+| 0xE3 | `PLAYER_MOUNTING` | 10 | yes | yes | `MountedData` | **Sends** |
+| 0xE4 | `PLAYER_EQUIP_DETAIL` | varies | yes | yes | `InspectedCharacterData` | **Sends, not confirmed** |
+| 0xE5 | `PLAYER_DUEL_START` | 4 | yes |  |  |  |
+| 0xE6 | `PARIAH_TIME` | 4 | yes |  |  |  |
+| 0xE7 | `GAIN_PET` | 196 | yes | yes | `PetAddedData` | **Sends** |
+| 0xE8 | `FREE_PET` | 8 | yes |  | `PetRemovedData` | **Sends** |
+| 0xE9 | `SUMMON_PET` | 16 | yes | yes | `PetSummonedData` | **Sends** |
+| 0xEA | `RECALL_PET` | 9 | yes | yes | `PetRecalledData` | **Sends** |
+| 0xEB | `PLAYER_START_PET_OP` | 16 | yes | yes | `PetSummoningData` | **Sends** |
+| 0xEC | `PLAYER_STOP_PET_OP` | varies | yes | yes | `PetActionEndedData` | **Sends** |
+| 0xED | `PET_RECEIVE_EXP` | 12 | yes |  |  |  |
+| 0xEE | `PET_LEVELUP` | 16 | yes |  |  |  |
+| 0xEF | `PET_ROOM` | varies | yes | yes | `PetsData` | **Sends** |
+| 0xF0 | `PET_ROOM_CAPACITY` | 4 | yes | yes | `PetCapacityData` | **Sends** |
+| 0xF1 | `PET_HONOR_POINT` | 8 | yes |  |  |  |
+| 0xF2 | `PET_HUNGER_GAUGE` | 8 | yes |  |  |  |
+| 0xF3 | `HOST_ENTER_BATTLE` | 12 | yes |  |  |  |
+| 0xF4 | `TANK_LEADER_NOTIFY` | 8 | yes |  |  |  |
+| 0xF5 | `BATTLE_RESULT` | 4 | yes |  |  |  |
+| 0xF6 | `BATTLE_SCORE` | 16 | yes |  |  |  |
+| 0xF7 | `PET_DEAD` | 4 | yes |  |  |  |
+| 0xF8 | `PET_REVIVE` | 8 | yes |  |  |  |
+| 0xF9 | `PET_HP_NOTIFY` | 24 | yes |  |  |  |
+| 0xFA | `PET_AI_STATE` | 2 | yes |  |  |  |
+| 0xFB | `REFINE_RESULT` | 4 | yes |  |  |  |
+| 0xFC | `PET_SET_COOLDOWN` | 12 | yes |  |  |  |
+| 0xFD | `PLAYER_CASH` | 4 | yes | yes | `CashData` | **Sends, always empty, not confirmed** |
+| 0xFE | `PLAYER_BIND_SUCCESS` | 6 | yes |  |  |  |
+| 0xFF | `CHANGE_IVTR_SIZE` | 4 | yes |  |  |  |
+| 0x100 | `PVP_MODE` | 1 | yes | yes | `PvpModeData` | **Sends, always empty, not confirmed** |
+| 0x101 | `PLAYER_WALLOW_INFO` | 18 | yes |  |  |  |
+| 0x102 | `PLAYER_USE_ITEM_WITH_ARG` | varies | yes |  |  |  |
+| 0x103 | `OBJECT_USE_ITEM_WITH_ARG` | varies | yes |  |  |  |
+| 0x104 | `PLAYER_CHANGE_SPOUSE` | 8 | yes |  |  |  |
+| 0x105 | `NOTIFY_SAFE_LOCK` | 10 | yes | yes | `SafeLockData` | **Ready, not used yet** |
+| 0x106 | `ELF_VIGOR` | 12 | yes | yes | `GenieEnergyData` | **Sends** |
+| 0x107 | `ELF_ENHANCE` | 8 | yes | yes | `GenieEnhancementData` | **Sends, always empty, not confirmed** |
+| 0x108 | `ELF_STAMINA` | 4 | yes | yes | `GenieStaminaData` | **Ready, not used yet** |
+| 0x109 | `ELF_CMD_RESULT` | 16 | yes | yes | `GenieLevelUpData` | **Sends** |
+| 0x10A | `COMMON_DATA_NOTIFY` | varies | yes |  |  |  |
+| 0x10B | `COMMON_DATA_LIST` | varies | yes | yes | `MapValuesData` | **Sends, always empty, not confirmed** |
+| 0x10C | `ELF_REFINE_ACTIVATE` | 5 | yes |  |  |  |
+| 0x10D | `CAST_ELF_SKILL` | 13 | yes | yes | `GenieSkillCastData` | **Ready, not used yet** |
+| 0x10E | `MALL_ITEM_PRICE` | varies | yes | yes | `CashShopPricesData` | **Sends, always empty, not confirmed** |
+| 0x10F | `MALL_ITEM_BUY_FAILED` | 3 | yes |  |  |  |
+| 0x110 | `GOBLIN_LEVEL_UP` | 4 | yes | yes | `GenieLevelUpSeenData` | **Sends, not confirmed** |
+| 0x111 | `PLAYER_PROPERTY` | 128 | yes |  |  |  |
+| 0x112 | `PLAYER_CAST_RUNE_SKILL` | 15 | yes |  |  |  |
+| 0x113 | `PLAYER_CAST_RUNE_INSTANT_SKILL` | 13 | yes |  |  |  |
+| 0x114 | `PLAYER_EQUIP_TRASHBOX_ITEM` | 3 | yes |  |  |  |
+| 0x115 | `SECURITY_PASSWD_CHECKED` | varies | yes | yes | `StoragePasswordAcceptedData` | **Sends** |
+| 0x116 | `OBJECT_INVISIBLE` | 8 | yes |  |  |  |
+| 0x117 | `PLAYER_HP_STEAL` | 8 | yes |  |  |  |
+| 0x118 | `PLAYER_DIVIDEND` | 4 | yes | yes | `DividendData` | **Sends, always empty, not confirmed** |
+| 0x119 | `DIVIDEND_MALL_ITEM_PRICE` | varies | yes |  |  |  |
+| 0x11A | `DIVIDEND_MALL_ITEM_BUY_FAILED` | 3 | yes |  |  |  |
+| 0x11B | `ELF_EXP` | 4 | yes | yes | `GenieExperienceData` | **Sends** |
+| 0x11C | `PUBLIC_QUEST_INFO` | 20 | yes |  |  |  |
+| 0x11D | `PUBLIC_QUEST_RANKS` | varies | yes |  |  |  |
+| 0x11E | `MULTI_EXP_INFO` | 8 | yes | yes | `MultipleExperienceData` | **Sends, always empty, not confirmed** |
+| 0x11F | `CHANGE_MULTI_EXP_STATE` | 17 | yes | yes | `MultipleExperienceStateData` | **Sends, always empty, not confirmed** |
+| 0x120 | `WORLD_LIFE_TIME` | 8 | yes | yes | `MapEndData` | **Sends, not confirmed** |
+| 0x121 | `WEDDING_BOOK_LIST` | varies | yes |  |  |  |
+| 0x122 | `WEDDING_BOOK_SUCCESS` | 4 | yes |  |  |  |
+| 0x123 | `CALC_NETWORK_DELAY_RE` | 4 | yes | yes | `PingData` | **Sends** |
+| 0x124 | `PLAYER_KNOCKBACK` | 24 | yes |  |  |  |
+| 0x125 | `SUMMON_PLANT_PET` | 12 | yes |  |  |  |
+| 0x126 | `PLANT_PET_DISAPPEAR` | 5 | yes |  |  |  |
+| 0x127 | `PLANT_PET_HP_NOTIFY` | 24 | yes |  |  |  |
+| 0x128 | `PET_PROPERTY` | 172 | yes |  |  |  |
+| 0x129 | `FACTION_CONTRIB_NOTIFY` | 12 | yes |  |  |  |
+| 0x12A | `FACTION_FORTRESS_INFO` | varies | yes |  |  |  |
+| 0x12B | `ENTER_FACTIONFORTRESS` | 12 | yes |  |  |  |
+| 0x12C | `FACTION_RELATION_NOTIFY` | varies | yes | yes | `FactionRelationsData` | **Sends, always empty, not confirmed** |
+| 0x12D | `PLAYER_EQUIP_DISABLED` | 12 | yes |  |  |  |
+| 0x12E | `PLAYER_SPEC_ITEM_LIST` | varies | yes |  |  |  |
+| 0x12F | `OBJECT_START_PLAY_ACTION` | varies | yes | yes | `AnimationStartedData` | **Sends, not confirmed** |
+| 0x130 | `OBJECT_STOP_PLAY_ACTION` | 4 | yes | yes | `AnimationStoppedData` | **Sends, not confirmed** |
+| 0x131 | `CONGREGATE_REQUEST` | 9 | yes |  |  |  |
+| 0x132 | `REJECT_CONGREGATE` | 5 | yes |  |  |  |
+| 0x133 | `CONGREGATE_START` | 9 | yes |  |  |  |
+| 0x134 | `CANCEL_CONGREGATE` | 5 | yes |  |  |  |
+| 0x135 | `ENGRAVE_START` | 8 | yes |  |  |  |
+| 0x136 | `ENGRAVE_END` | varies | yes |  |  |  |
+| 0x137 | `ENGRAVE_RESULT` | 4 | yes |  |  |  |
+| 0x138 | `DPS_DPH_RANK` | varies | yes |  |  |  |
+| 0x139 | `ADDONREGEN_START` | 8 | yes |  |  |  |
+| 0x13A | `ADDONREGEN_END` | varies | yes |  |  |  |
+| 0x13B | `ADDONREGEN_RESULT` | 4 | yes |  |  |  |
+| 0x13C | `INVISIBLE_OBJ_LIST` | varies | yes |  |  |  |
+| 0x13D | `SET_PLAYER_LIMIT` | 5 | yes |  |  |  |
+| 0x13E | `PLAYER_TELEPORT` | 19 | yes |  |  |  |
+| 0x13F | `OBJECT_FORBID_BE_SELECTED` | 5 | yes |  |  |  |
+| 0x140 | `PLAYER_INVENTORY_DETAIL` | varies | yes |  |  |  |
+| 0x141 | `PLAYER_FORCE_DATA` | varies | yes | yes | `ForcesData` | **Sends, always empty, not confirmed** |
+| 0x142 | `PLAYER_FORCE_CHANGED` | 8 | yes |  |  |  |
+| 0x143 | `PLAYER_FORCE_DATA_UPDATE` | 12 | yes |  |  |  |
+| 0x144 | `FORCE_GLOBAL_DATA` | varies | yes |  |  |  |
+| 0x145 | `ADD_MULTIOBJECT_EFFECT` | 9 | yes |  |  |  |
+| 0x146 | `REMOVE_MULTIOBJECT_EFFECT` | 9 | yes |  |  |  |
+| 0x147 | `ENTER_WEDDING_SCENE` | 8 | yes |  |  |  |
+| 0x148 | `PRODUCE4_ITEM_INFO` | varies | yes |  |  |  |
+| 0x149 | `ONLINE_AWARD_DATA` | varies | yes | yes | `OnlineRewardsData` | **Sends, always empty, not confirmed** |
+| 0x14A | `TOGGLE_ONLINE_AWARD` | 5 | yes |  |  |  |
+| 0x14B | `PLAYER_PROFIT_TIME` | 10 | yes | yes | `ProfitTimeData` | **Sends, always empty, not confirmed** |
+| 0x14C | `ENTER_NONPENALTY_PVP_STATE` | 1 | yes |  |  |  |
+| 0x14D | `SELF_COUNTRY_NOTIFY` | 4 | yes | yes | `CountryData` | **Sends, always empty, not confirmed** |
+| 0x14E | `PLAYER_COUNTRY_CHANGED` | 8 | yes |  |  |  |
+| 0x14F | `ENTER_COUNTRYBATTLE` | 20 | yes |  |  |  |
+| 0x150 | `COUNTRYBATTLE_RESULT` | 4 | yes |  |  |  |
+| 0x151 | `COUNTRYBATTLE_SCORE` | 16 | yes |  |  |  |
+| 0x152 | `COUNTRYBATTLE_RESURRECT_REST_TIMES` | 4 | yes |  |  |  |
+| 0x153 | `COUNTRYBATTLE_FLAG_CARRIER_NOTIFY` | 17 | yes |  |  |  |
+| 0x154 | `COUNTRYBATTLE_BECAME_FLAG_CARRIER` | 1 | yes |  |  |  |
+| 0x155 | `COUNTRYBATTLE_PERSONAL_SCORE` | 24 | yes |  |  |  |
+| 0x156 | `COUNTRYBATTLE_FLAG_MSG_NOTIFY` | 5 | yes |  |  |  |
+| 0x157 | `DEFENSE_RUNE_ENABLED` | 2 | yes |  |  |  |
+| 0x158 | `COUNTRYBATTLE_INFO` | 8 | yes |  |  |  |
+| 0x159 | `SET_PROFIT_TIME` | 1 | yes |  |  |  |
+| 0x15A | `CASH_MONEY_EXCHG_RATE` | 5 | yes | yes | `CashExchangeRateData` | **Sends, always empty, not confirmed** |
+| 0x15B | `PET_REBUILD_INHERIT_START` | 8 | yes |  |  |  |
+| 0x15C | `PET_REBUILD_INHERIT_INFO` | 32 | yes |  |  |  |
+| 0x15D | `PET_REBUILD_INHERIT_END` | 4 | yes |  |  |  |
+| 0x15E | `PET_EVOLUTION_DONE` | 4 | yes |  |  |  |
+| 0x15F | `PET_REBUILD_NATURE_START` | 8 | yes |  |  |  |
+| 0x160 | `PET_REBUILD_NATURE_INFO` | 16 | yes |  |  |  |
+| 0x161 | `PET_REBUILD_NATURE_END` | 4 | yes |  |  |  |
+| 0x162 | `EQUIP_ADDON_UPDATE_NOTIFY` | 11 | yes |  |  |  |
+| 0x163 | `SELF_KING_NOTIFY` | 5 | yes | yes | `KingData` | **Sends, always empty, not confirmed** |
+| 0x164 | `PLAYER_KING_CHANGED` | 5 | yes |  |  |  |
+| 0x165 | `MERIDIANS_NOTIFY` | 36 | yes | yes | `MeridiansData` | **Sends, always empty, not confirmed** |
+| 0x166 | `MERIDIANS_RESULT` | 8 | yes |  |  |  |
+| 0x167 | `COUNTRYBATTLE_STRONGHOND_STATE_NOTIFY` | varies | yes |  |  |  |
+| 0x168 | `QUERY_TOUCH_POINT` | 20 | yes |  |  |  |
+| 0x169 | `SPEND_TOUCH_POINT` | 32 | yes |  |  |  |
+| 0x16A | `TOTAL_RECHARGE` | 8 | yes |  |  |  |
+| 0x16B | `QUERY_TITLE_RE` | varies | yes | yes | `TitlesData` | **Sends, always empty, not confirmed** |
+| 0x16C | `CHANGE_CURR_TITLE_RE` | 6 | yes |  |  |  |
+| 0x16D | `MODIFY_TITLE_NOFIFY` | 7 | yes |  |  |  |
+| 0x16E | `REFRESH_SIGNIN` | 18 | yes | yes | `DailyGiftData` | **Sends, always empty, not confirmed** |
+| 0x16F | `PARALLEL_WORLD_INFO` | varies | yes | yes | `ParallelWorldsData` | **Sends, always empty, not confirmed** |
+| 0x170 | `PLAYER_REINCARNATION` | 8 | yes |  |  |  |
+| 0x171 | `REINCARNATION_TOME_INFO` | varies | yes | yes | `ReincarnationBookData` | **Sends, always empty, not confirmed** |
+| 0x172 | `ACTIVATE_REINCARNATION_TOME` | 1 | yes |  |  |  |
+| 0x173 | `UNIQUE_DATA_NOTIFY` | varies | yes | yes | `WorldValuesData` | **Sends** |
+| 0x174 | `USE_GIFTCARD_RESULT` | 32 | yes |  |  |  |
+| 0x175 | `REALM_EXP` | 12 | yes | yes | `RealmData` | **Sends, always empty, not confirmed** |
+| 0x176 | `REALM_LEVEL` | 5 | yes |  |  |  |
+| 0x177 | `ENTER_TRICKBATTLE` | 12 | yes |  |  |  |
+| 0x178 | `TRICKBATTLE_PERSONAL_SCORE` | 16 | yes |  |  |  |
+| 0x179 | `TRICKBATTLE_CHARIOT_INFO` | 8 | yes |  |  |  |
+| 0x17A | `PLAYER_LEADERSHIP` | 8 | yes | yes | `LeadershipData` | **Sends, always empty, not confirmed** |
+| 0x17B | `GENERALCARD_COLLECTION_DATA` | varies | yes | yes | `CardCollectionData` | **Sends, always empty, not confirmed** |
+| 0x17C | `ADD_GENERALCARD_COLLECTION` | 4 | yes |  |  |  |
+| 0x17D | `REFRESH_MONSTERSPIRIT_LEVEL` | varies | yes | yes | `MonsterSpiritsData` | **Sends, always empty, not confirmed** |
+| 0x17E | `MINE_GATHERED` | 12 | yes |  |  |  |
+| 0x17F | `PLAYER_IN_OUT_BATTLE` | 5 | yes | yes | `CharacterFightingData` | **Sends, not confirmed** |
+| 0x180 | `PLAYER_QUERY_CHARIOTS` | varies | yes |  |  |  |
+| 0x181 | `COUNTRYBATTLE_LIVE_SHOW_RESULT` | varies | yes |  |  |  |
+| 0x182 | `RANDOM_MALL_SHOPPING_RES` | 25 | yes |  |  |  |
+| 0x183 | `FACTION_PVP_MASK_MODIFY` | 5 | yes |  |  |  |
+| 0x184 | `PLAYER_WORLD_CONTRIBUTION` | varies | yes | yes | `WorldContributionData` | **Sends, always empty, not confirmed** |
+| 0x185 | `RANDOM_MAP_ORDER` | varies | yes |  |  |  |
+| 0x186 | `SCENE_SERVICE_NPC_LIST` | varies | yes | yes | `ServiceNpcsData` | **Sends, not confirmed** |
+| 0x187 | `NPC_VISIBLE_TID_NOTIFY` | 8 | yes |  |  |  |
+| 0x188 | `CLIENT_SCREEN_EFFECT` | 12 | yes |  |  |  |
+| 0x189 | `EQUIP_CAN_INHERIT_ADDONS` | varies | yes |  |  |  |
+| 0x18A | `COMBO_SKILL_PREPARE` | 20 | yes |  |  |  |
+| 0x18B | `INSTANCE_REENTER_NOTIFY` | 8 | yes |  |  |  |
+| 0x18C | `PRAY_DISTANCE_CHANGE` | 4 | yes |  |  |  |
+| 0x18D | `ASTROLABE_INFO_NOTIFY` | 5 | yes | yes | `AstrolabeData` | **Sends, always empty, not confirmed** |
+| 0x18E | `ASTROLABE_OPT_RESULT` | 20 | yes |  |  |  |
+| 0x18F | `SOLO_TOWER_CHALLENGE_AWARD_NOTIFY` | varies | yes | yes | `SoloTowerData` | **Sends, always empty, not confirmed** |
+| 0x190 | `SOLO_TOWER_CHALLENGE_OPT_RESULT` | 20 | yes |  |  |  |
+| 0x191 | `SOLO_TOWER_CHALLENGE_CHALLENGING_STATE_NOTIFY` | 5 | yes |  |  |  |
+| 0x192 | `SOLO_TOWER_CHALLENGE_BUFF_INFO_NOTIFY` | varies | yes |  |  |  |
+| 0x193 | `SELF_FIGHT_SCORE_RESULT` | 28 | yes |  |  |  |
+| 0x194 | `MNFACTION_RESOURCE_POINT_SCORE_INFO` | 8 | yes |  |  |  |
+| 0x195 | `MNFACTION_PLAYER_COUNT_INFO` | 8 | yes |  |  |  |
+| 0x196 | `MNFACTION_RESULT` | 4 | yes |  |  |  |
+| 0x197 | `MNFACTION_RESOURCE_TOWER_STATE_INFO` | varies | yes |  |  |  |
+| 0x198 | `MNFACTION_SWITCH_TOWER_STATE_INFO` | varies | yes |  |  |  |
+| 0x199 | `MNFACTION_TRANSMIT_POS_STATE_INFO` | varies | yes |  |  |  |
+| 0x19A | `MNFACTION_RESOURCE_POINT_STATE_INFO` | 8 | yes |  |  |  |
+| 0x19B | `MNFACTION_PLAYER_FACTION_INFO` | 8 | yes |  |  |  |
+| 0x19C | `MNFACTION_BATTLE_ALREADY_START_TIME` | 4 | yes |  |  |  |
+| 0x19D | `MNFACTION_BATTLE_KILL_PLAYER_COUNT` | 8 | yes |  |  |  |
+| 0x19E | `MNFACTION_BATTLE_SHUT` | 8 | yes |  |  |  |
+| 0x19F | `MNFACTION_PLAYER_POS_INFO` | varies | yes |  |  |  |
+| 0x1A0 | `FIX_POSITION_TRANSMIT_ADD_POSITION` | 52 | yes |  |  |  |
+| 0x1A1 | `FIX_POSITION_TRANSMIT_DEL_POSITION` | 4 | yes |  |  |  |
+| 0x1A2 | `FIX_POSITION_TRANSMIT_RENAME` | 36 | yes |  |  |  |
+| 0x1A3 | `FIX_POSITION_TRANSMIT_ENERGY_INFO` | 5 | yes | yes | `SavedPlacesEnergyData` | **Sends, always empty, not confirmed** |
+| 0x1A4 | `FIX_POSITION_TRANSMIT_ALL_INFO` | varies | yes | yes | `SavedPlacesData` | **Sends, always empty, not confirmed** |
+| 0x1A5 | `VIP_CASH_MALL_ITEM_PRICE` | varies | yes | yes | `VipShopPricesData` | **Sends, always empty, not confirmed** |
+| 0x1A6 | `VIP_CASH_MALL_ITEM_BUY_RESULT` | 4 | yes |  |  |  |
+| 0x1A7 | `VIP_CASH_INFO_NOTIFY` | 8 | yes | yes | `VipData` | **Sends, always empty, not confirmed** |
+| 0x1A8 | `SHOP_BUY_LIMIT_INFO_NOTIFY` | varies | yes | yes | `PurchaseLimitsData` | **Sends, always empty, not confirmed** |
+| 0x1A9 | `LOCKUP_ENEMY_RESULT` | 20 | yes |  |  |  |
+| 0x1AA | `CASH_RESURRECT_INFO` | 8 | yes |  |  |  |
+| 0x1AB | `HOME_TASK_INFO` | 76 | yes | yes | `HomeQuestsData` | **Sends, always empty, not confirmed** |
+| 0x1AC | `BODY_SCALE_NOTIFY` | 12 | yes |  |  |  |
+| 0x1AD | `EXTRA_SOUL_INFO` | 8 | yes |  |  |  |
+| 0x1AE | `RED_ENVELOP_CHANGE_NOTICE` | varies | yes |  |  |  |
+| 0x1AF | `RED_ENVELOP_ERR_MESSAGE` | 4 | yes |  |  |  |
+| 0x1B0 | `TRASHBOX_PASSWORD_VERTIFY_NOTICE` | 12 | yes | yes | `StoragePasswordTriesData` | **Sends, always empty, not confirmed** |
+| 0x1B1 | `LOTTERY_TICKET_STORE_HOUSE_INFO` | varies | yes | yes | `LotteryStorageData` | **Sends, always empty, not confirmed** |
+| 0x1B2 | `LOTTERY_TICKET_PRIZE_INFO` | varies | yes | yes | `LotteryPrizesData` | **Sends, always empty, not confirmed** |
+| 0x1B3 | `LOTTERY_TICKET_SHUTDOWN_NOTICE` | varies | yes |  |  |  |
+| 0x1B4 | `DYN_SKILL_INFO_NOTICE` | varies | yes |  |  |  |
+| 0x1B5 | `HOME_NOTIFY_UNLOCK_PAPER` | 68 | yes |  |  |  |
+| 0x1B6 | `PLAYER_KILLED_BY_PLAYER` | 4 | no |  |  |  |
+| 0x1B7 | `PLAYER_ADDITION_TRASHBOX_INFO` | varies | yes | yes | `ExtraStoragesData` | **Sends, always empty, not confirmed** |
+| 0x1B8 | `PLAYER_WORLD_SPEAK_INFO` | 9 | yes | yes | `WorldSpeechData` | **Sends, not confirmed** |
+| 0x1B9 | `ARENA_TEAM_INVITE` | 8 | yes |  |  |  |
+| 0x1BA | `ARENA_PLAYER_FACTION_INFO` | 92 | yes |  |  |  |
+| 0x1BB | `ARENA_BATTLE_GROUND_INFO` | varies | yes |  |  |  |
+| 0x1BC | `NOTIFY_RUNES_DATA` | 12 | yes | yes | `RunesStateData` | **Sends, always empty, not confirmed** |
+| 0x1BD | `NOTIFY_RUNES_SKILL` | varies | yes | yes | `OwnRunesData` | **Sends, always empty, not confirmed** |
+| 0x1BE | `ARENA_BATTLE_RESULT` | varies | yes |  |  |  |
+| 0x1BF | `PLAYER_INFO_01` | 37 | yes |  |  |  |
+| 0x1C0 | `OBJECT_STATE_NOTIFY00` | varies | yes |  |  |  |
+| 0x1C1 | `ARENA_PERSONAL_MATCH_INFO` | varies | yes |  |  |  |
+| 0x1C2 | `PLAYER_CARRIER_UP` | 12 | yes |  |  |  |
+| 0x1C3 | `PLAYER_CARRIER_SELF_UP` | 32 | yes |  |  |  |
+| 0x1C4 | `PLAYER_CARRIER_DOWN` | 8 | yes |  |  |  |
+| 0x1C5 | `CARRIER_SYNC_INFO` | 24 | yes |  |  |  |
+| 0x1C6 | `NOTIFY_RUNES_OPERATE` | 20 | yes |  |  |  |
+| 0x1C7 | `CAROM_INFO_NOTICE` | 1 | yes | yes | `CaromData` | **Sends, always empty, not confirmed** |
+| 0x1C8 | `CARRIER_OWNER_FACTION_CHANGE` | 12 | yes |  |  |  |
+| 0x1C9 | `PLAYER_INFO_02` | 16 | yes |  |  |  |
+| 0x1CA | `CARRIER_COMBINATION_CHANGE` | 16 | yes |  |  |  |
+| 0x1CB | `SKILL_FRATURE_DYNC_INFO` | varies | yes |  |  |  |
+| 0x1CC | `SET_CARRIER_COOLDOWN` | 8 | yes |  |  |  |
+| 0x1CD | `CARRIER_SYNC_TIME` | 12 | yes |  |  |  |
+| 0x1CE | `VOTE_BEGIN` | 8 | yes |  |  |  |
+| 0x1CF | `VOTE_END` | 136 | yes |  |  |  |
+| 0x1D0 | `PLAYER_FACTION_FIELD_BATTLE_MASK_NOTIFY` | 8 | yes |  |  |  |
+| 0x1D1 | `KILL_OTHER_PLAYER` | 4 | yes |  |  |  |
+| 0x1D2 | `LOAD_STATUS_NOTIFY` | 4 | yes |  |  |  |
+| 0x1D3 | `FACTION_TEAM_MEMBER_COUNT_NOTIFY` | 3 | yes |  |  |  |
+| 0x1D4 | `INSTANCE_STAGE_NOTIFY` | varies | yes |  |  |  |
+| 0x1D5 | `FACTION_STOREHOUSE_ITEM_DETAIL` | varies | yes |  |  |  |
+| 0x1D6 | `PARK_COMMON_RANK` | varies | yes |  |  |  |
+| 0x1D7 | `COMMON_PARTY` | varies | yes |  |  |  |
+| 0x1D8 | `DRUNK_DATA` | 8 | yes |  |  |  |
+| 0x1D9 | `ROUND_RANK` | varies | yes |  |  |  |
+| 0x1DA | `FACTION_FORTREST_FARM_INFO` | varies | yes |  |  |  |
+| 0x1DB | `FACTION_PET_INFO` | 12 | yes |  |  |  |
+| 0x1DC | `FACTION_LEAVE_PUNISH_INFO` | 4 | yes | yes | `FactionLeftData` | **Ready, not used yet** |
+| 0x1DD | `PLAYER_SITDOWN_NOTIFY` | 4 | yes |  |  |  |
+| 0x1DE | `FACTION_DROP_ITEM_NOTIFY` | varies | yes |  |  |  |
+| 0x1DF | `FACTION_CROSSBATTLE_INFO` | varies | yes |  |  |  |
+| 0x1E0 | `CARD_6S_ENHANCE_INFO` | 8 | yes | yes | `BestCardsData` | **Sends, always empty, not confirmed** |
+| 0x1E1 | `FACTION_PET_ACTION` | 1 | yes |  |  |  |
+| 0x1E2 | `FACTION_FOTRESS_KICK` | 2 | yes |  |  |  |
+| 0x1E3 | `DRIFT_BOTTLE_NOTIFY` | varies | yes |  |  |  |
+| 0x1E4 | `FACTION_FORTRESS_ENTER_NOTIFY` | 1 | yes |  |  |  |
+| 0x1E5 | `FACTION_CROSSBATTLE_ENTER` | varies | yes |  |  |  |
+| 0x1E6 | `SEND_GAME_LIVE_GIFT_NOTIFY` | 12 | yes |  |  |  |
+| 0x1E7 | `BOSS_RUSH_REWARD` | 4 | yes | yes | `BossRushRewardsData` | **Sends, always empty, not confirmed** |
+| 0x1E8 | `REGION_INTERFACE_BROADCAST` | 8 | yes |  |  |  |
+| 0x1E9 | `BIBLE_REFINE_RESULT` | 4 | yes |  |  |  |
+| 0x1EA | `BIBLE_REFINE_TRANS_RESULT` | 12 | yes |  |  |  |
+| 0x1EB | `LDBATTLE_PLAYER_FACTION_INFO` | 88 | yes |  |  |  |
+| 0x1EC | `LDBATTLE_SHOUT_AT_THE_CLIENT` | 12 | yes |  |  |  |
+| 0x1ED | `LDBATTLE_GROUND_INFO` | varies | yes |  |  |  |
+| 0x1EE | `LDBATTLE_RESULT` | 4 | yes |  |  |  |
+| 0x1EF | `LDBATTLE_PLAYER_POS_INFO` | varies | yes |  |  |  |
+| 0x1F0 | `MYSTIC_SHOP_BUY_RESULT` | 8 | yes |  |  |  |
+| 0x1F1 | `ENGRAVE_NEW_PROP` | varies | yes |  |  |  |
+| 0x1F2 | `APPRENTICE_APPLY_MASTER_NOTIFY` | 4 | yes |  |  |  |
+| 0x1F3 | `MASTER_APPLY_APPRENTICE_NOTIFY` | 4 | yes |  |  |  |
+| 0x1F4 | `MASTER_INFO_NOTIFY` | 6 | yes | yes | `MastersData` | **Sends, always empty, not confirmed** |
+| 0x1F5 | `MASTER_APPRENTICE_BIND_NOTIFY` | 8 | yes |  |  |  |
+| 0x1F6 | `MASTER_EQUIP_INFO_NOTIFY` | 8 | yes |  |  |  |
+| 0x1F7 | `NOTITY_STORY_COLLECTION` | 32 | yes | yes | `StoriesData` | **Sends, always empty, not confirmed** |
+| 0x1F8 | `TASK_EXTRA_DATA` | varies | yes | yes | `QuestStorageData` | **Sends, always empty, not confirmed** |
+| 0x1F9 | `FLEXIBLE_COOLDOWN_DATA` | varies | yes | yes | `FlexibleCooldownsData` | **Sends, always empty, not confirmed** |
+| 0x1FA | `SET_FLEXIBLE_COOLDOWN` | 16 | yes |  |  |  |
+| 0x1FB | `EQUIP_SET_ADDON_CHOOSE_NOTICE` | 100 | yes | yes | `SetItemsData` | **Sends, not confirmed** |
+| 0x1FC | `EQUIP_SET_ADDON_COLLECT_NOTICE` | varies | yes | yes | `SetBonusesData` | **Sends, always empty, not confirmed** |
+| 0x1FD | `RECAST_SKILL` | 16 | yes |  |  |  |
+| 0x1FE | `HORCRUX_NEW_PROP` | varies | yes |  |  |  |
+| 0x1FF | `HORCRUS_SPIRIT_OP_RE` | varies | yes |  |  |  |
+| 0x200 | `DAMAGE_TYPE_TRANSFER_NOTIFY` | 5 | yes |  |  |  |
+| 0x201 | `SHIELD_ENERGY_NOTICE` | 4 | yes |  |  |  |
+| 0x202 | `NOTIFY_FIRST_RECHARGE_GIFT` | 16 | yes | yes | `FirstPaymentGiftData` | **Sends, always empty, not confirmed** |
+| 0x203 | `QUIZ_NOTIFY` | 20 | yes |  |  |  |
+| 0x204 | `FAKE_NAME_NOTIFY` | 12 | yes |  |  |  |
+| 0x205 | `RANDOM_MALL_SHOPPING_REBATE` | 20 | yes |  |  |  |
+| 0x206 | `SELF_STOP_INDEPENDENT_SKILL` | varies | yes |  |  |  |
+| 0x207 | `SPOUSE_PARADE_BOOK_SUCCESS` | 4 | yes |  |  |  |
+| 0x208 | `SPOUSE_PARADE_BOOK_LIST` | varies | yes |  |  |  |
+| 0x209 | `SPOUSE_LOVE_TREE_LIST` | varies | yes |  |  |  |
+| 0x20A | `MONEY_CONVERSION_NOTIFY` | 4 | yes | yes | `MoneyConvertedData` | **Sends, always empty, not confirmed** |
+| 0x20B | `LOTTERY2_PRIZE_INFO` | varies | yes | yes | `SecondLotteryPrizesData` | **Sends, always empty, not confirmed** |
+| 0x20C | `LOTTERY2_SCORE_INFO` | varies | yes |  |  |  |
+| 0x20D | `VIR_PROP_DETAIL_DATA` | varies | yes |  |  |  |
+| 0x20E | `PLAY_LOAN_DATA` | varies | yes | yes | `LoanData` | **Sends, always empty, not confirmed** |
+| 0x20F | `SEND_DART_FILTER` | 16 | yes |  |  |  |
+| 0x210 | `SEND_DART_MINE_POS` | 16 | yes |  |  |  |
+| 0x211 | `SEND_DART_MINE_DISAPPER` | varies | yes |  |  |  |
+| 0x212 | `RED_BOOK_BASE_INFO` | varies | yes | yes | `RedBookData` | **Sends, always empty, not confirmed** |
+| 0x213 | `RED_BOOK_CHEST_INFO` | varies | yes | yes | `RedBookChestsData` | **Sends, always empty, not confirmed** |
+| 0x214 | `RED_BOOK_RAND_CHEST` | 12 | yes |  |  |  |
+| 0x215 | `RECALL_INFO_NOTICE` | 28 | yes | yes | `ReturnInvitationData` | **Sends, always empty, not confirmed** |
+| 0x216 | `RECALL_TOKEN_NOTICE` | 16 | yes |  |  |  |
+| 0x217 | `CAMP_INFO` | 78 | yes | yes | `CampData` | **Sends, always empty, not confirmed** |
+| 0x218 | `NORTH_WORLD_NOTIFY` | 1 | yes |  |  |  |
+| 0x219 | `CAMP_LEVELUP` | 2 | yes |  |  |  |
+| 0x21A | `QUERY_TASK_RANK_INFO_RE` | varies | yes | yes | `QuestRankingsData` | **Sends, always empty, not confirmed** |
+| 0x21B | `PET_SKILL_DATA` | 68 | yes | yes | `PetSkillsData` | **Sends, always empty, not confirmed** |
+| 0x21C | `PET_MASTER_PROP` | 40 | yes |  |  |  |
+| 0x21D | `PET_CUR_SKIN` | 8 | yes |  |  |  |
+| 0x21E | `PET_SKINS` | varies | yes | yes | `PetLooksData` | **Sends, always empty, not confirmed** |
+| 0x21F | `WARDROBE_COLLECT_RE` | 12 | yes |  |  |  |
+| 0x220 | `WARDROBE_COVER_RE` | 12 | yes |  |  |  |
+| 0x221 | `WARDROBE_DYE_RE` | varies | yes |  |  |  |
+| 0x222 | `WARDROBE_EQUIP_RE` | 48 | yes |  |  |  |
+| 0x223 | `ILLUSTRATION_REWARD_RE` | 12 | yes |  |  |  |
+| 0x224 | `AIRPORT_COLLECT_RE` | 13 | yes |  |  |  |
+| 0x225 | `AIRPORT_STRENGTHEN_RE` | 9 | yes |  |  |  |
+| 0x226 | `AIRPORT_FAST_INFO` |  | no |  |  |  |
+| 0x227 | `EQUIP_ITEM_WITHOUT_INV` | varies | yes |  |  |  |
+| 0x228 | `ZOO_COLLECT_RE` | varies | yes |  |  |  |
+| 0x229 | `ZOO_DEL_RE` | 8 | yes |  |  |  |
+| 0x22A | `ZOO_RENAME_RE` | varies | yes |  |  |  |
+| 0x22B | `ILLUSTRATION_TOTAL_REWARD_RE` | 8 | yes |  |  |  |
+| 0x22C | `WARDROBE_COLLECT_EGG_RE` | varies | yes |  |  |  |
+| 0x22D | `LDBATTLE_NOTICE` | 8 | yes |  |  |  |
+| 0x22E | `NOTIFY_EXTERN_VALUE` | varies | yes | yes | `CharacterValuesData` | **Sends, always empty, not confirmed** |
+| 0x22F | `CROSS_MATCH_INFO` | varies | yes |  |  |  |
+| 0x230 | `CROSS_MATCH_PRE` | 8 | yes |  |  |  |
+| 0x231 | `ESCAPE_PLAYER_ENTER_POS` | varies | yes |  |  |  |
+| 0x232 | `ESCAPE_BATTLE_INFO` | 16 | yes |  |  |  |
+| 0x233 | `ESCAPE_POISON_RING` | 36 | yes |  |  |  |
+| 0x234 | `ESCAPE_PARTNER_POS` | 16 | yes |  |  |  |
+| 0x235 | `ESCAPE_PLAYER_DISABLE` | 16 | yes |  |  |  |
+| 0x236 | `ESCAPE_TEAM_RANK` | varies | yes |  |  |  |
+| 0x237 | `ESCAPE_EQU` | 24 | yes |  |  |  |
+| 0x238 | `KID_COURSE_BUY` | 2 | yes |  |  |  |
+| 0x239 | `KID_COURSE_SELL` | 1 | yes |  |  |  |
+| 0x23A | `KID_ADOPT` | varies | yes |  |  |  |
+| 0x23B | `KID_COURSE_REFRESH` | 21 | yes |  |  |  |
+| 0x23C | `KID_SCHOOL_LEVELUP` | 5 | yes |  |  |  |
+| 0x23D | `KID_EQUIP` | 2 | yes |  |  |  |
+| 0x23E | `KID_COMPOSITE` | 3 | yes |  |  |  |
+| 0x23F | `KID_SCHEDULE` | 4 | yes |  |  |  |
+| 0x240 | `KID_INFO` | 128 | yes | yes | `ChildrenData` | **Sends, always empty, not confirmed** |
+| 0x241 | `KID_PERCEPTION_INFO` | 8 | yes |  |  |  |
+| 0x242 | `KID_WAKE_UP` | 8 | yes |  |  |  |
+| 0x243 | `MATURE_CHILD_SYS_INFO` | 8 | yes | yes | `GrownChildrenSystemData` | **Sends, always empty, not confirmed** |
+| 0x244 | `MATURE_CHILD_INFO` | varies | yes | yes | `GrownChildrenData` | **Sends, always empty, not confirmed** |
+| 0x245 | `KID_CHANGE_MODEL` | 16 | yes |  |  |  |
+| 0x246 | `KID_AWRAD_INFO` | varies | yes | yes | `ChildrenRewardsData` | **Sends, always empty, not confirmed** |
+| 0x247 | `PLAYER_IMMUNE_STATE` | 8 | yes |  |  |  |
+| 0x248 | `HOST_BI_KEY` | 4 | yes |  |  |  |
+| 0x249 | `COMMON_DATA_BATCH_SET` | 12 | yes |  |  |  |
+| 0x24A | `FAKE_MONSTER_POS` | 25 | yes |  |  |  |
+| 0x24B | `SKILL_CHANGE_LEVEL` | varies | yes | yes | `ExtraSkillLevelsData` | **Sends, always empty, not confirmed** |
+| 0x24C | `MULTIPLY_STATUS_POINTS` | 4 | yes |  |  |  |
+| 0x24D | `MATERIAL_REFINE_RESULT` | 8 | yes |  |  |  |
+| 0x24E | `SPEND_CASH` | 8 | yes | yes | `CashSpentData` | **Sends, always empty, not confirmed** |
+| 0x24F | `ROLE_PURCHASE_LIMIT_INFO_NOTIFY` | varies | yes | yes | `CharacterPurchaseLimitsData` | **Sends, always empty, not confirmed** |
+| 0x250 | `HOST_MOVE_LIMT_RANGE` | 28 | yes |  |  |  |
+| 0x251 | `YAOHOU_SPECIAL` | 5 | yes |  |  |  |
+| 0x252 | `GUILD_RECORD_HISTORY_RE` | varies | yes |  |  |  |
+| 0x253 | `CROSSROOM_LDBBATTLE_PLAYER_FACTION_INFO` | 8 | yes |  |  |  |
+| 0x254 | `CAN_SYNC_DIRECTION` | 5 | yes |  |  |  |
+| 0x255 | `SYNC_DIRECTION` | 16 | yes |  |  |  |
+| 0x256 | `REFLUX_CONSUME` | 12 | yes | yes | `ReturnSpendingData` | **Sends, always empty, not confirmed** |
+| 0x257 | `FIGHTRECORD_SNAPSLOT_INIT` | varies | yes | yes | `SavedFightsData` | **Sends, always empty, not confirmed** |
+| 0x258 | `FIGHTRECORD_SNAPSLOT_RESULT` | varies | yes |  |  |  |
+| 0x259 | `FIGHTRECORD_SNAPSLOT_OPER_RESULT` | 4 | yes |  |  |  |
+| 0x25A | `OBJECT_HEAL_RESULT` | 20 | yes |  |  |  |
+| 0x25B | `OBJECT_SKILLFILTER_DAMAGE` | 20 | yes | yes | `EffectSourceData` | **Sends** |
+| 0x25C | `BLIND_BOX_OPT_RESULT` | 176 | yes |  |  |  |
+| 0x25D | `NOTIFY_FASHION_EFFECT` | 20 | yes |  |  |  |
+| 0x25E | `AVATAR_INFO` | varies | yes | yes | `PortraitsData` | **Sends, always empty, not confirmed** |
+| 0x25F | `ADD_AVATAR` | 4 | yes |  |  |  |
+| 0x260 | `BATTLE_OPT_NOTICE` | 12 | yes |  |  |  |
+| 0x261 | `ARENA_BATTLE_KILL_INFO` | varies | yes |  |  |  |
+| 0x262 | `PEAK_BATTLE_FIGHTER` | varies | yes |  |  |  |
+| 0x263 | `WARTOKEN_STATUS_RE` | varies | yes | yes | `WarTokenData` | **Sends, always empty, not confirmed** |
+| 0x264 | `WARTOKEN_REWARD_RE` |  | no |  |  |  |
+| 0x265 | `GACHA_RESULT` | varies | yes |  |  |  |
+| 0x266 | `GACHA_BACKPACK` | varies | yes | yes | `SurpriseStorageData` | **Sends, always empty, not confirmed** |
+| 0x267 | `SKILL_CHANGE_WEAPON_FORM` | 8 | yes |  |  |  |
+| 0x268 | `RHYTHM_ENERGY_NOTIFY` | 16 | yes |  |  |  |
+| 0x269 | `CHANGE_PROF_RECORD_INFO` | varies | yes | yes | `ClassChangesData` | **Sends, always empty, not confirmed** |
+| 0x26A | `OWN_EXPLORE_IVTR_DATA` | varies | yes | yes | `RelicBagData` | **Sends, always empty, not confirmed** |
+| 0x26B | `OWN_EXPLORE_IVTR_EQUIP_DATA` | varies | yes | yes | `OwnRelicsData` | **Sends, always empty, not confirmed** |
+| 0x26C | `EXPLORE_EQUIP_BAG_EQUIP` | 8 | yes |  |  |  |
+| 0x26D | `UPDATE_EXPLORE_IVTR_EQUIP_DATA` | varies | yes |  |  |  |
+| 0x26E | `DELETE_EXPLORE_IVTR_EQUIP_DATA` | 4 | yes |  |  |  |
+| 0x26F | `PRELICSHOP_BUY_RE` | 8 | yes |  |  |  |
+| 0x270 | `ACTIVE_SKILL` | 5 | yes |  |  |  |
+| 0x271 | `QUERY_PLAYER_RELIC_INFO` | varies | yes | yes | `InspectedRelicsData` | **Sends, always empty, not confirmed** |
+| 0x272 | `QUERY_PLAYER_RUNE_INFO` | varies | yes | yes | `InspectedRunesData` | **Sends, always empty, not confirmed** |
+| 0x273 | `TIGER_MARKET_SELL_RESULT` | 12 | yes |  |  |  |
+| 0x274 | `TIGER_MARKET_EXTRA_REWARD` | varies | yes |  |  |  |
+| 0x275 | `TOURNAMENT_NOTIFY_START_ROLE_ID` | 8 | yes |  |  |  |
+| 0x276 | `TOURNAMENT_NOTIFY_RATIO` | 6 | yes |  |  |  |
+| 0x277 | `TOURNAMENT_NOTIFY_STATE` | 8 | yes |  |  |  |
+| 0x278 | `TOURNAMENT_NOTIFY_END` | 1 | yes |  |  |  |
+| 0x279 | `GREENSERVER_TRADE_TIME` | 8 | yes | yes | `GreenServerTradeData` | **Sends, always empty, not confirmed** |
+| 0x27A | `GREENSERVER_COST_LIMIT` | 8 | yes | yes | `GreenServerLimitData` | **Sends, always empty, not confirmed** |
+| 0x27B | `SEND_ALL_DATA_END` | varies | yes | yes | `AllDataSent` | **Sends, not confirmed** |
+| 0x27C | `PLAYER_CHANGE_VISUAL_STATE` | 8 | yes |  |  |  |
+| 0x27D | `LEADER_CHANGE_PICKUP_VOTE` | 12 | yes |  |  |  |
+| 0x27E | `TEAM_PICKUP_RESULT` | 8 | yes |  |  |  |
+| 0x27F | `TEAM_SORT_LIST` | varies | yes |  |  |  |
+| 0x280 | `BATTLE_SURVIVE_SCORE` | 16 | yes | yes | `SurvivalScoreData` | **Sends, always empty, not confirmed** |
+| 0x281 | `COPY_EQUIP_CODE` | varies | yes |  |  |  |
+| 0x282 | `GET_ALL_DATA_FINISH_RE` | varies | yes | yes | `AllDataConfirmed` | **Sends** |
+| 0x283 | `BATCH_USE_ITEM_BEGIN` | varies | yes |  |  |  |
+| 0x284 | `BATCH_USE_ITEM_END` | varies | yes |  |  |  |
+| 0x285 | `TOWER_CHALLENGE_2025_RESULT_NOTIFY` | 8 | yes |  |  |  |
+| 0x286 | `TOWER_CHALLENGE_2025_CMD_RESPONSE` | 4 | yes |  |  |  |
+| 0x287 | `VIRTUAL_RUNE_SKILL` | varies | yes |  |  |  |
+| 0x288 | `VIRTUAL_PASSIVE_SKILL` | varies | yes |  |  |  |
+| 0x289 | `RED_BOOK_BATCH_AWARD` | 4 | yes |  |  |  |
 
 ## Game messages from the client
 
@@ -1369,327 +1372,327 @@ The list comes from the 538 places where the client sends a message. One of them
 the number from elsewhere, so a few ids may be missing. **Size** is in bytes,
 without the message number.
 
-| Id | In the log | Size | Recorded | Name in AngelEmu | AngelEmu |
-|---|---|---|---|---|---|
-| 0x00 | 0x25B | varies | yes | `Move` | **Receives** |
-| 0x01 | 0x25A | 4 | yes | `Logout` | **Receives** |
-| 0x02 | 0x259 | 4 | yes | `SelectTarget` | **Receives** |
-| 0x03 | 0x258 | 1 | yes | `Attack` | **Receives** |
-| 0x04 | 0x25F | 4 |  | `ReviveInTown` | **Receives** |
-| 0x05 | 0x25E | 4 |  |  |  |
-| 0x06 | 0x25D | 8 | yes | `PickUp` | **Receives, not confirmed** |
-| 0x07 | 0x25C | 20 | yes | `StopMoving` | **Receives** |
-| 0x08 | 0x253 | 0 | yes | `ClearTarget` | **Receives** |
-| 0x09 | 0x252 | 2 | yes | `ItemDetails` | **Receives, not confirmed** |
-| 0x0B | 0x250 | 1 |  | `BagDetails` | **Receives** |
-| 0x0C | 0x257 | 2 |  | `ExchangeItems` | **Receives** |
-| 0x0D | 0x256 | 6 |  | `MoveItem` | **Receives** |
-| 0x0E | 0x255 | 5 |  | `DropItem` | **Receives** |
-| 0x0F | 0x254 | 1 |  | `DropEquipment` | **Receives, not confirmed** |
-| 0x10 | 0x24B | 2 |  | `ExchangeEquipment` | **Receives, not confirmed** |
-| 0x11 | 0x24A | 2 | yes | `Equip` | **Receives** |
-| 0x12 | 0x249 | 2 |  |  |  |
-| 0x13 | 0x248 | 12 |  |  |  |
-| 0x14 | 0x24F | 4 |  |  |  |
-| 0x15 | 0x24E | 0 | yes | `OwnProperties` | **Receives, not confirmed** |
-| 0x16 | 0x24D | 16 | yes | `AddAttributes` | **Receives, not confirmed** |
-| 0x1B | 0x240 | 4 |  |  |  |
-| 0x1C | 0x247 | 8 |  |  |  |
-| 0x1D | 0x246 | 4 |  |  |  |
-| 0x1E | 0x245 | 0 |  |  |  |
-| 0x1F | 0x244 | 4 |  |  |  |
-| 0x20 | 0x27B | varies |  |  |  |
-| 0x21 | 0x27A | varies | yes | `Equipment` | **Receives** |
-| 0x22 | 0x279 | 2 |  |  |  |
-| 0x23 | 0x278 | 4 | yes | `Greet` | **Receives** |
-| 0x24 | 0x27F | 4 |  |  |  |
-| 0x25 | 0x27E | varies | yes | `NpcService` | **Receives** |
-| 0x27 | 0x27C | 3 | yes | `AllData` | **Receives** |
-| 0x28 | 0x273 | 11 | yes | `UseItem` | **Receives** |
-| 0x29 | 0x272 | varies | yes | `CastSkill` | **Receives** |
-| 0x2A | 0x271 | 0 | yes | `CancelAction` | **Receives** |
-| 0x2B | 0x270 | 5 |  |  |  |
-| 0x2C | 0x277 | 10 |  |  |  |
-| 0x2D | 0x276 | 8 |  |  |  |
-| 0x2E | 0x275 | 0 | yes | `SitDown` | **Receives** |
-| 0x2F | 0x274 | 0 | yes | `StandUp` | **Receives** |
-| 0x30 | 0x26B | 2 |  | `Emote` | **Receives, not confirmed** |
-| 0x31 | 0x26A | varies | yes | `Quest` | **Receives** |
-| 0x32 | 0x269 | 4 |  |  |  |
-| 0x33 | 0x268 | 0 |  |  |  |
-| 0x35 | 0x26E | varies | yes | `ItemsDetails` | **Receives, not confirmed** |
-| 0x36 | 0x26D | 16 |  |  |  |
-| 0x37 | 0x26C | 2 |  |  |  |
-| 0x38 | 0x263 | 3 |  |  |  |
-| 0x39 | 0x262 | 7 |  |  |  |
-| 0x3A | 0x261 | 3 |  |  |  |
-| 0x3B | 0x260 | 7 |  |  |  |
-| 0x3C | 0x267 | 7 |  |  |  |
-| 0x3D | 0x266 | 9 |  |  |  |
-| 0x3E | 0x265 | 1 |  |  |  |
-| 0x3F | 0x264 | 8 |  |  |  |
-| 0x41 | 0x21A | 4 |  |  |  |
-| 0x42 | 0x219 | 5 |  |  |  |
-| 0x43 | 0x218 | varies |  |  |  |
-| 0x44 | 0x21F | varies |  |  |  |
-| 0x45 | 0x21E | 2 |  |  |  |
-| 0x46 | 0x21D | 6 |  |  |  |
-| 0x48 | 0x213 | 4 |  |  |  |
-| 0x4B | 0x210 | 4 | yes |  |  |
-| 0x4C | 0x217 | varies |  |  |  |
-| 0x4D | 0x216 | 0 |  |  |  |
-| 0x4E | 0x215 | varies | yes |  |  |
-| 0x50 | 0x20B | varies | yes | `CastInstantSkill` | **Receives** |
-| 0x52 | 0x209 | 0 |  |  |  |
-| 0x53 | 0x208 | 0 |  |  |  |
-| 0x54 | 0x20F | 0 |  |  |  |
-| 0x55 | 0x20E | 0 |  |  |  |
-| 0x56 | 0x20D | 8 |  |  |  |
-| 0x57 | 0x20C | 4 |  |  |  |
-| 0x58 | 0x203 | 0 |  |  |  |
-| 0x59 | 0x202 | varies |  |  |  |
-| 0x5A | 0x201 | 4 |  |  |  |
-| 0x5B | 0x200 | 0 |  |  |  |
-| 0x5C | 0x207 | 4 |  |  |  |
-| 0x5D | 0x206 | 8 |  |  |  |
-| 0x5E | 0x205 | 8 |  |  |  |
-| 0x5F | 0x204 | 8 |  |  |  |
-| 0x60 | 0x23B | 12 |  |  |  |
-| 0x61 | 0x23A | 12 |  |  |  |
-| 0x62 | 0x239 | 0 |  |  |  |
-| 0x63 | 0x238 | 4 | yes | `Inspect` | **Receives, not confirmed** |
-| 0x64 | 0x23F | 4 | yes | `SummonPet` | **Receives** |
-| 0x65 | 0x23E | 0 |  | `RecallPet` | **Receives** |
-| 0x66 | 0x23D | 4 |  | `BanishPet` | **Receives, not confirmed** |
-| 0x67 | 0x23C | varies |  |  |  |
-| 0x68 | 0x233 | varies |  |  |  |
-| 0x69 | 0x232 | varies |  |  |  |
-| 0x6A | 0x231 | varies |  |  |  |
-| 0x6D | 0x236 | varies |  |  |  |
-| 0x6E | 0x235 | 0 | yes |  |  |
-| 0x6F | 0x234 | 8 |  |  |  |
-| 0x70 | 0x22B | 10 |  |  |  |
-| 0x71 | 0x22A | 5 |  |  |  |
-| 0x72 | 0x229 | 1 |  |  |  |
-| 0x73 | 0x228 | 1 |  |  |  |
-| 0x74 | 0x22F | varies | yes |  |  |
-| 0x75 | 0x22E | 5 |  |  |  |
-| 0x76 | 0x22D | 4 | yes |  |  |
-| 0x77 | 0x22C | 6 |  |  |  |
-| 0x78 | 0x223 | varies | yes |  |  |
-| 0x79 | 0x222 | 2 | yes |  |  |
-| 0x7A | 0x221 | varies |  |  |  |
-| 0x7B | 0x220 | 4 |  |  |  |
-| 0x7C | 0x227 | 4 |  |  |  |
-| 0x7D | 0x226 | 1 |  |  |  |
-| 0x7E | 0x225 | varies |  |  |  |
-| 0x7F | 0x224 | varies | yes |  |  |
-| 0x80 | 0x2DB | 4 | yes | `Ping` | **Receives** |
-| 0x81 | 0x2DA | 0 |  |  |  |
-| 0x82 | 0x2D9 | 6 |  |  |  |
-| 0x83 | 0x2D8 | 0 |  |  |  |
-| 0x84 | 0x2DF | 1 |  |  |  |
-| 0x85 | 0x2DE | varies |  |  |  |
-| 0x86 | 0x2DD | 5 |  |  |  |
-| 0x87 | 0x2DC | 0 |  |  |  |
-| 0x88 | 0x2D3 | 0 | yes |  |  |
-| 0x89 | 0x2D2 | 0 |  |  |  |
-| 0x8A | 0x2D1 | 0 | yes | `ServerTime` | **Receives** |
-| 0x8B | 0x2D0 | 0 |  |  |  |
-| 0x8C | 0x2D7 | 0 | yes |  |  |
-| 0x8D | 0x2D6 | 8 |  |  |  |
-| 0x8E | 0x2D5 | 8 |  |  |  |
-| 0x8F | 0x2D4 | 8 |  |  |  |
-| 0x90 | 0x2CB | 8 |  |  |  |
-| 0x91 | 0x2CA | 1 |  |  |  |
-| 0x92 | 0x2C9 | 1 |  |  |  |
-| 0x93 | 0x2C8 | 5 |  |  |  |
-| 0x95 | 0x2CE | 16 |  |  |  |
-| 0x96 | 0x2CD | 4 |  |  |  |
-| 0x97 | 0x2CC | 0 |  |  |  |
-| 0x98 | 0x2C3 | 0 |  |  |  |
-| 0x99 | 0x2C2 | 24 |  |  |  |
-| 0x9A | 0x2C1 | 4 | yes |  |  |
-| 0x9B | 0x2C0 | 2 |  |  |  |
-| 0x9C | 0x2C7 | 0 |  |  |  |
-| 0x9D | 0x2C6 | 5 |  |  |  |
-| 0x9E | 0x2C5 | 0 |  |  |  |
-| 0x9F | 0x2C4 | 0 |  |  |  |
-| 0xA0 | 0x2FB | 4 |  |  |  |
-| 0xA1 | 0x2FA | 0 | yes |  |  |
-| 0xA2 | 0x2F9 | 0 | yes |  |  |
-| 0xA3 | 0x2F8 | 8 |  |  |  |
-| 0xA4 | 0x2FF | 1 |  |  |  |
-| 0xA5 | 0x2FE | varies | yes |  |  |
-| 0xA6 | 0x2FD | 6 | yes |  |  |
-| 0xA7 | 0x2FC | 4 |  |  |  |
-| 0xA8 | 0x2F3 | 0 |  |  |  |
-| 0xA9 | 0x2F2 | 4 |  |  |  |
-| 0xAA | 0x2F1 | 7 |  |  |  |
-| 0xAB | 0x2F0 | 3 |  |  |  |
-| 0xAC | 0x2F7 | 0 |  |  |  |
-| 0xAD | 0x2F6 | 0 |  |  |  |
-| 0xAE | 0x2F5 | varies |  |  |  |
-| 0xAF | 0x2F4 | 12 | yes |  |  |
-| 0xB0 | 0x2EB | 4 |  |  |  |
-| 0xB1 | 0x2EA | 5 |  |  |  |
-| 0xB2 | 0x2E9 | varies | yes |  |  |
-| 0xB3 | 0x2E8 | 1 |  |  |  |
-| 0xB4 | 0x2EF | varies |  |  |  |
-| 0xB5 | 0x2EE | varies |  |  |  |
-| 0xB6 | 0x2ED | 4 |  |  |  |
-| 0xB7 | 0x2EC | 0 |  |  |  |
-| 0xB8 | 0x2E3 | varies |  |  |  |
-| 0xB9 | 0x2E2 | varies |  |  |  |
-| 0xBA | 0x2E1 | 0 |  |  |  |
-| 0xBB | 0x2E0 | 4 | yes |  |  |
-| 0xBC | 0x2E7 | varies |  |  |  |
-| 0xBD | 0x2E6 | 5 |  |  |  |
-| 0xBE | 0x2E5 | 4 |  |  |  |
-| 0xBF | 0x2E4 | 4 |  |  |  |
-| 0xC0 | 0x29B | varies |  |  |  |
-| 0xC1 | 0x29A | 1 |  |  |  |
-| 0xC2 | 0x299 | 1 |  |  |  |
-| 0xC3 | 0x298 | varies |  |  |  |
-| 0xC4 | 0x29F | 12 |  |  |  |
-| 0xC5 | 0x29E | varies |  |  |  |
-| 0xC6 | 0x29D | varies |  |  |  |
-| 0xC7 | 0x29C | 12 |  |  |  |
-| 0xC8 | 0x293 | 1 |  |  |  |
-| 0xC9 | 0x292 | varies |  |  |  |
-| 0xCA | 0x291 | varies | yes |  |  |
-| 0xCB | 0x290 | 4 |  |  |  |
-| 0xCC | 0x297 | 0 |  |  |  |
-| 0xCD | 0x296 | 12 |  |  |  |
-| 0xCE | 0x295 | 8 |  |  |  |
-| 0xCF | 0x294 | 8 |  |  |  |
-| 0xD0 | 0x28B | 8 |  |  |  |
-| 0xD1 | 0x28A | varies |  |  |  |
-| 0xD2 | 0x289 | varies |  |  |  |
-| 0xD3 | 0x288 | varies |  |  |  |
-| 0xD4 | 0x28F | varies |  |  |  |
-| 0xD5 | 0x28E | 0 |  |  |  |
-| 0xD6 | 0x28D | 0 |  |  |  |
-| 0xD7 | 0x28C | 0 |  |  |  |
-| 0xD8 | 0x283 | 0 |  |  |  |
-| 0xD9 | 0x282 | varies |  |  |  |
-| 0xDA | 0x281 | 24 |  |  |  |
-| 0xDB | 0x280 | 0 |  |  |  |
-| 0xDC | 0x287 | 8 |  |  |  |
-| 0xDD | 0x286 | 1 |  |  |  |
-| 0xDE | 0x285 | varies |  |  |  |
-| 0xDF | 0x284 | varies |  |  |  |
-| 0xE0 | 0x2BB | 8 |  |  |  |
-| 0xE1 | 0x2BA | varies |  |  |  |
-| 0xE2 | 0x2B9 | varies |  |  |  |
-| 0xE3 | 0x2B8 | varies |  |  |  |
-| 0xE4 | 0x2BF | 4 |  |  |  |
-| 0xE5 | 0x2BE | 4 |  |  |  |
-| 0xE6 | 0x2BD | 8 | yes |  |  |
-| 0xE7 | 0x2BC | 12 |  |  |  |
-| 0xE8 | 0x2B3 | 8 |  |  |  |
-| 0xE9 | 0x2B2 | varies |  |  |  |
-| 0xEA | 0x2B1 | 5 |  |  |  |
-| 0xEB | 0x2B0 | 4 |  |  |  |
-| 0xEC | 0x2B7 | 5 |  |  |  |
-| 0xED | 0x2B6 | 8 |  |  |  |
-| 0xEE | 0x2B5 | 12 |  |  |  |
-| 0xEF | 0x2B4 | 17 |  |  |  |
-| 0xF0 | 0x2AB | 8 | yes |  |  |
-| 0xF1 | 0x2AA | varies |  |  |  |
-| 0xF2 | 0x2A9 | varies | yes |  |  |
-| 0xF3 | 0x2A8 | 8 |  |  |  |
-| 0xF4 | 0x2AF | 0 |  |  |  |
-| 0xF5 | 0x2AE | 12 |  |  |  |
-| 0xF6 | 0x2AD | 4 |  |  |  |
-| 0xF7 | 0x2AC | 8 |  |  |  |
-| 0xF8 | 0x2A3 | 12 |  |  |  |
-| 0xF9 | 0x2A2 | varies |  |  |  |
-| 0xFA | 0x2A1 | 12 | yes |  |  |
-| 0xFB | 0x2A0 | 4 |  |  |  |
-| 0xFC | 0x2A7 | 4 |  |  |  |
-| 0xFF | 0x2A4 | 4 |  |  |  |
-| 0x100 | 0x35B | 4 |  |  |  |
-| 0x101 | 0x35A | 4 |  |  |  |
-| 0x102 | 0x359 | 4 |  |  |  |
-| 0x103 | 0x358 | 24 |  |  |  |
-| 0x104 | 0x35F | 12 |  |  |  |
-| 0x105 | 0x35E | 4 |  |  |  |
-| 0x106 | 0x35D | 8 |  |  |  |
-| 0x107 | 0x35C | 12 |  |  |  |
-| 0x108 | 0x353 | 0 |  |  |  |
-| 0x109 | 0x352 | 2 |  |  |  |
-| 0x10A | 0x351 | 2 |  |  |  |
-| 0x10B | 0x350 | 3 |  |  |  |
-| 0x10C | 0x357 | varies |  |  |  |
-| 0x10D | 0x356 | 8 |  |  |  |
-| 0x10E | 0x355 | 16 |  |  |  |
-| 0x10F | 0x354 | 0 |  |  |  |
-| 0x111 | 0x34A | varies |  |  |  |
-| 0x112 | 0x349 | 0 |  |  |  |
-| 0x113 | 0x348 | 0 |  |  |  |
-| 0x114 | 0x34F | 12 |  |  |  |
-| 0x115 | 0x34E | 16 |  |  |  |
-| 0x116 | 0x34D | 4 |  |  |  |
-| 0x117 | 0x34C | 4 |  |  |  |
-| 0x118 | 0x343 | 4 |  |  |  |
-| 0x119 | 0x342 | 8 |  |  |  |
-| 0x11A | 0x341 | 4 |  |  |  |
-| 0x11B | 0x340 | 4 |  |  |  |
-| 0x11C | 0x347 | 4 |  |  |  |
-| 0x11D | 0x346 | 12 |  |  |  |
-| 0x11E | 0x345 | 4 |  |  |  |
-| 0x120 | 0x37B | 5 |  |  |  |
-| 0x121 | 0x37A | 5 |  |  |  |
-| 0x122 | 0x379 | 0 |  |  |  |
-| 0x123 | 0x378 | 8 |  |  |  |
-| 0x124 | 0x37F | 4 |  |  |  |
-| 0x125 | 0x37E | 4 |  |  |  |
-| 0x126 | 0x37D | 8 |  |  |  |
-| 0x127 | 0x37C | 4 |  |  |  |
-| 0x128 | 0x373 | 0 | yes |  |  |
-| 0x129 | 0x372 | 4 |  |  |  |
-| 0x12A | 0x371 | 8 |  |  |  |
-| 0x12B | 0x370 | varies |  |  |  |
-| 0x12D | 0x376 | 6 |  |  |  |
-| 0x12E | 0x375 | 20 |  |  |  |
-| 0x12F | 0x374 | 12 |  |  |  |
-| 0x130 | 0x36B | 8 |  |  |  |
-| 0x131 | 0x36A | 8 |  |  |  |
-| 0x132 | 0x369 | 16 |  |  |  |
-| 0x133 | 0x368 | 8 |  |  |  |
-| 0x134 | 0x36F | 9 |  |  |  |
-| 0x135 | 0x36E | 0 |  |  |  |
-| 0x137 | 0x36C | 4 |  |  |  |
-| 0x138 | 0x363 | 0 |  |  |  |
-| 0x13A | 0x361 | 0 |  |  |  |
-| 0x13B | 0x360 | 2 |  |  |  |
-| 0x13C | 0x367 | 0 |  |  |  |
-| 0x13D | 0x366 | 8 |  |  |  |
-| 0x13E | 0x365 | 4 |  |  |  |
-| 0x13F | 0x364 | 9 |  |  |  |
-| 0x140 | 0x31B | varies |  |  |  |
-| 0x141 | 0x31A | 4 | yes | `LearnSkill` | **Receives** |
-| 0x142 | 0x319 | 0 | yes | `AllDataReceived` | **Receives** |
-| 0x143 | 0x318 | 8 |  |  |  |
-| 0x144 | 0x31F | 5 |  |  |  |
-| 0x2711 | 0x254A | 4 |  |  |  |
-| 0x2712 | 0x2549 | 4 |  |  |  |
-| 0x2714 | 0x254F | 0 |  |  |  |
-| 0x2715 | 0x254E | 0 |  |  |  |
-| 0x2716 | 0x254D | 4 |  |  |  |
-| 0x2717 | 0x254C | 5 |  |  |  |
-| 0x2718 | 0x2543 | varies |  |  |  |
-| 0x2721 | 0x257A | 4 |  |  |  |
-| 0x2722 | 0x2579 | 8 |  |  |  |
-| 0x2723 | 0x2578 | 14 |  |  |  |
-| 0x2724 | 0x257F | 5 |  |  |  |
-| 0x2725 | 0x257E | 4 |  |  |  |
-| 0x2726 | 0x257D | 4 |  |  |  |
-| 0x2727 | 0x257C | 8 |  |  |  |
-| 0x2728 | 0x2573 | 4 |  |  |  |
-| 0x2729 | 0x2572 | 16 |  |  |  |
-| 0x272B | 0x2570 | 12 |  |  |  |
+| Id | Name in the client | In the log | Size | Recorded | Name in AngelEmu | AngelEmu |
+|---|---|---|---|---|---|---|
+| 0x00 | `PLAYER_MOVE` | 0x25B | varies | yes | `Move` | **Receives** |
+| 0x01 | `LOGOUT` | 0x25A | 4 | yes | `Logout` | **Receives** |
+| 0x02 | `SELECT_TARGET` | 0x259 | 4 | yes | `SelectTarget` | **Receives** |
+| 0x03 | `NORMAL_ATTACK` | 0x258 | 1 | yes | `Attack` | **Receives** |
+| 0x04 | `REVIVE_VILLAGE` | 0x25F | 4 |  | `ReviveInTown` | **Receives** |
+| 0x05 | `REVIVE_ITEM` | 0x25E | 4 |  |  |  |
+| 0x06 | `PICKUP` | 0x25D | 8 | yes | `PickUp` | **Receives, not confirmed** |
+| 0x07 | `STOP_MOVE` | 0x25C | 20 | yes | `StopMoving` | **Receives** |
+| 0x08 | `UNSELECT` | 0x253 | 0 | yes | `ClearTarget` | **Receives** |
+| 0x09 | `GET_ITEM_INFO` | 0x252 | 2 | yes | `ItemDetails` | **Receives, not confirmed** |
+| 0x0B | `GET_IVTR_DETAIL` | 0x250 | 1 |  | `BagDetails` | **Receives** |
+| 0x0C | `EXG_IVTR_ITEM` | 0x257 | 2 |  | `ExchangeItems` | **Receives** |
+| 0x0D | `MOVE_IVTR_ITEM` | 0x256 | 6 |  | `MoveItem` | **Receives** |
+| 0x0E | `DROP_IVTR_ITEM` | 0x255 | 5 |  | `DropItem` | **Receives** |
+| 0x0F | `DROP_EQUIP_ITEM` | 0x254 | 1 |  | `DropEquipment` | **Receives, not confirmed** |
+| 0x10 | `EXG_EQUIP_ITEM` | 0x24B | 2 |  | `ExchangeEquipment` | **Receives, not confirmed** |
+| 0x11 | `EQUIP_ITEM` | 0x24A | 2 | yes | `Equip` | **Receives** |
+| 0x12 | `MOVE_ITEM_TO_EQUIP` | 0x249 | 2 |  |  |  |
+| 0x13 | `GOTO` | 0x248 | 12 |  |  |  |
+| 0x14 | `THROW_MONEY` | 0x24F | 4 |  |  |  |
+| 0x15 | `GET_EXT_PROP` | 0x24E | 0 | yes | `OwnProperties` | **Receives, not confirmed** |
+| 0x16 | `SET_STATUS_POINT` | 0x24D | 16 | yes | `AddAttributes` | **Receives, not confirmed** |
+| 0x1B | `TEAM_INVITE` | 0x240 | 4 |  |  |  |
+| 0x1C | `TEAM_AGREE_INVITE` | 0x247 | 8 |  |  |  |
+| 0x1D | `TEAM_REJECT_INVITE` | 0x246 | 4 |  |  |  |
+| 0x1E | `TEAM_LEAVE_PARTY` | 0x245 | 0 |  |  |  |
+| 0x1F | `TEAM_KICK_MEMBER` | 0x244 | 4 |  |  |  |
+| 0x20 | `TEAM_MEMBER_POS` | 0x27B | varies |  |  |  |
+| 0x21 | `GET_OTHER_EQUIP` | 0x27A | varies | yes | `Equipment` | **Receives** |
+| 0x22 | `TEAM_SET_PICKUP` | 0x279 | 2 |  |  |  |
+| 0x23 | `SEVNPC_HELLO` | 0x278 | 4 | yes | `Greet` | **Receives** |
+| 0x24 | `SEVNPC_GET_CONTENT` | 0x27F | 4 |  |  |  |
+| 0x25 | `SEVNPC_SERVE` | 0x27E | varies | yes | `NpcService` | **Receives** |
+| 0x27 | `GET_ALL_DATA` | 0x27C | 3 | yes | `AllData` | **Receives** |
+| 0x28 | `USE_ITEM` | 0x273 | 11 | yes | `UseItem` | **Receives** |
+| 0x29 | `CAST_SKILL` | 0x272 | varies | yes | `CastSkill` | **Receives** |
+| 0x2A | `CANCEL_ACTION` | 0x271 | 0 | yes | `CancelAction` | **Receives** |
+| 0x2B | `CHARGE_E_FLYSWORD` | 0x270 | 5 |  |  |  |
+| 0x2C | `CHARGE_FLYSWORD` | 0x277 | 10 |  |  |  |
+| 0x2D | `USE_ITEM_T` | 0x276 | 8 |  |  |  |
+| 0x2E | `SIT_DOWN` | 0x275 | 0 | yes | `SitDown` | **Receives** |
+| 0x2F | `STAND_UP` | 0x274 | 0 | yes | `StandUp` | **Receives** |
+| 0x30 | `EMOTE_ACTION` | 0x26B | 2 |  | `Emote` | **Receives, not confirmed** |
+| 0x31 | `TASK_NOTIFY` | 0x26A | varies | yes | `Quest` | **Receives** |
+| 0x32 | `ASSIST_SELECT` | 0x269 | 4 |  |  |  |
+| 0x33 | `CONTINUE_ACTION` | 0x268 | 0 |  |  |  |
+| 0x35 | `GET_ITEM_INFO_LIST` | 0x26E | varies | yes | `ItemsDetails` | **Receives, not confirmed** |
+| 0x36 | `GATHER_MATERIAL` | 0x26D | 16 |  |  |  |
+| 0x37 | `GET_TRASHBOX_INFO` | 0x26C | 2 |  |  |  |
+| 0x38 | `EXG_TRASHBOX_ITEM` | 0x263 | 3 |  |  |  |
+| 0x39 | `MOVE_TRASHBOX_ITEM` | 0x262 | 7 |  |  |  |
+| 0x3A | `EXG_TRASHBOX_IVTR` | 0x261 | 3 |  |  |  |
+| 0x3B | `TRASHBOX_ITEM_TO_IVTR` | 0x260 | 7 |  |  |  |
+| 0x3C | `IVTR_ITEM_TO_TRASHBOX` | 0x267 | 7 |  |  |  |
+| 0x3D | `EXG_TRASHBOX_MONEY` | 0x266 | 9 |  |  |  |
+| 0x3E | `TRICK_ACTION` | 0x265 | 1 |  |  |  |
+| 0x3F | `SET_ADV_DATA` | 0x264 | 8 |  |  |  |
+| 0x41 | `TEAM_ASK_TO_JOIN` | 0x21A | 4 |  |  |  |
+| 0x42 | `TEAM_REPLY_JOIN_ASK` | 0x219 | 5 |  |  |  |
+| 0x43 | `QUERY_PLAYER_INFO_1` | 0x218 | varies |  |  |  |
+| 0x44 | `QUERY_NPC_INFO_1` | 0x21F | varies |  |  |  |
+| 0x45 | `SESSION_EMOTE` | 0x21E | 2 |  |  |  |
+| 0x46 | `CON_EMOTE_REQUEST` | 0x21D | 6 |  |  |  |
+| 0x48 | `CHANGE_TEAM_LEADER` | 0x213 | 4 |  |  |  |
+| 0x4B | `ENTER_SANCTUARY` | 0x210 | 4 | yes | `EnterSafeZone` | **Receives, not used yet** |
+| 0x4C | `OPEN_BOOTH` | 0x217 | varies |  |  |  |
+| 0x4D | `CLOSE_BOOTH` | 0x216 | 0 |  |  |  |
+| 0x4E | `QUERY_BOOTH_NAME` | 0x215 | varies | yes | `StallNames` | **Receives, not used yet** |
+| 0x50 | `CAST_INSTANT_SKILL` | 0x20B | varies | yes | `CastInstantSkill` | **Receives** |
+| 0x52 | `ENABLE_PVP_STATE` | 0x209 | 0 |  |  |  |
+| 0x53 | `DISABLE_PVP_STATE` | 0x208 | 0 |  |  |  |
+| 0x54 | `OPEN_BOOTH_TEST` | 0x20F | 0 |  |  |  |
+| 0x55 | `SWITCH_FASHION_MODE` | 0x20E | 0 |  |  |  |
+| 0x56 | `ENTER_INSTANCE` | 0x20D | 8 |  |  |  |
+| 0x57 | `REVIVAL_AGREE` | 0x20C | 4 |  |  |  |
+| 0x58 | `NOTIFY_POS_IN_TEAM` | 0x203 | 0 |  |  |  |
+| 0x59 | `CAST_POS_SKILL` | 0x202 | varies |  |  |  |
+| 0x5A | `ACTIVE_RUSH_FLY` | 0x201 | 4 |  |  |  |
+| 0x5B | `QUERY_DOUBLE_EXP` | 0x200 | 0 |  |  |  |
+| 0x5C | `DUEL_REQUEST` | 0x207 | 4 |  |  |  |
+| 0x5D | `DUEL_REPLY` | 0x206 | 8 |  |  |  |
+| 0x5E | `BIND_PLAYER_REQUEST` | 0x205 | 8 |  |  |  |
+| 0x5F | `BIND_PLAYER_INVITE` | 0x204 | 8 |  |  |  |
+| 0x60 | `BIND_PLAYER_REQUEST_REPLY` | 0x23B | 12 |  |  |  |
+| 0x61 | `BIND_PLAYER_INVITE_REPLY` | 0x23A | 12 |  |  |  |
+| 0x62 | `CANCEL_BIND_PLAYER` | 0x239 | 0 |  |  |  |
+| 0x63 | `GET_OTHER_EQUIP_DETAIL` | 0x238 | 4 | yes | `Inspect` | **Receives, not confirmed** |
+| 0x64 | `SUMMON_PET` | 0x23F | 4 | yes | `SummonPet` | **Receives** |
+| 0x65 | `RECALL_PET` | 0x23E | 0 |  | `RecallPet` | **Receives** |
+| 0x66 | `BANISH_PET` | 0x23D | 4 |  | `BanishPet` | **Receives, not confirmed** |
+| 0x67 | `PET_CTRL` | 0x23C | varies |  |  |  |
+| 0x68 | `DEBUG_DELIVER_CMD` | 0x233 | varies |  |  |  |
+| 0x69 | `DEBUG_GS_CMD` | 0x232 | varies |  |  |  |
+| 0x6A | `MALL_SHOPPING` | 0x231 | varies |  |  |  |
+| 0x6D | `USE_ITEM_WITH_ARG` | 0x236 | varies |  |  |  |
+| 0x6E | `QUERY_CASH_INFO` | 0x235 | 0 | yes | `Cash` | **Receives, not confirmed** |
+| 0x6F | `ELF_ADD_ATTRIBUTE` | 0x234 | 8 |  |  |  |
+| 0x70 | `ELF_ADD_GENIUS` | 0x22B | 10 |  |  |  |
+| 0x71 | `ELF_PLAYER_INSERT_EXP` | 0x22A | 5 |  |  |  |
+| 0x72 | `ELF_EQUIP_ITEM` | 0x229 | 1 |  |  |  |
+| 0x73 | `ELF_CHANGE_SECURE_STATUS` | 0x228 | 1 |  |  |  |
+| 0x74 | `CAST_ELF_SKILL` | 0x22F | varies | yes | `CastGenieSkill` | **Receives, not used yet** |
+| 0x75 | `RECHARGE_EQUIPPED_ELF` | 0x22E | 5 |  |  |  |
+| 0x76 | `GET_MALL_ITEM_PRICE` | 0x22D | 4 | yes | `CashShopPrices` | **Receives, not confirmed** |
+| 0x77 | `EQUIP_FASHION_ITEM` | 0x22C | 6 |  |  |  |
+| 0x78 | `CHECK_SECURITY_PASSWD` | 0x223 | varies | yes | `CheckStoragePassword` | **Receives, not confirmed** |
+| 0x79 | `NOTIFY_FORCE_ATTACK` | 0x222 | 2 | yes | `ForceAttack` | **Receives, no answer** |
+| 0x7A | `DIVIDEND_MALL_SHOPPING` | 0x221 | varies |  |  |  |
+| 0x7B | `GET_DIVIDEND_MALL_ITEM_PRICE` | 0x220 | 4 |  |  |  |
+| 0x7C | `CHOOSE_MULTI_EXP` | 0x227 | 4 |  |  |  |
+| 0x7D | `TOGGLE_MULTI_EXP` | 0x226 | 1 |  |  |  |
+| 0x7E | `MULTI_EXCHANGE_ITEM` | 0x225 | varies |  |  |  |
+| 0x7F | `SYSAUCTION_OP` | 0x224 | varies | yes | `SystemAuction` | **Receives, not confirmed** |
+| 0x80 | `CALC_NETWORK_DELAY` | 0x2DB | 4 | yes | `Ping` | **Receives** |
+| 0x81 | `GET_FACTION_FORTRESS_INFO` | 0x2DA | 0 |  |  |  |
+| 0x82 | `CONGREGATE_REPLY` | 0x2D9 | 6 |  |  |  |
+| 0x83 | `GET_FORCE_GLOBAL_DATA` | 0x2D8 | 0 |  |  |  |
+| 0x84 | `PRODUCE4_CHOOSE` | 0x2DF | 1 |  |  |  |
+| 0x85 | `RECHARGE_ONLINE_AWARD` | 0x2DE | varies |  |  |  |
+| 0x86 | `TOGGLE_ONLINE_AWARD` | 0x2DD | 5 |  |  |  |
+| 0x87 | `QUERY_PROFIT_TIME` | 0x2DC | 0 |  |  |  |
+| 0x88 | `ENTER_PK_PROTECTED` | 0x2D3 | 0 | yes | `EnterPvpProtection` | **Receives, no answer** |
+| 0x89 | `COUNTRYBATTLE_GET_PERSONAL_SCORE` | 0x2D2 | 0 |  |  |  |
+| 0x8A | `GET_SERVER_TIMESTAMP` | 0x2D1 | 0 | yes | `ServerTime` | **Receives** |
+| 0x8B | `COUNTRYBATTLE_LEAVE` | 0x2D0 | 0 |  |  |  |
+| 0x8C | `GET_CASH_MONEY_EXCHG_RATE` | 0x2D7 | 0 | yes | `CashExchangeRate` | **Receives, not confirmed** |
+| 0x8D | `EVOLUTION_PET` | 0x2D6 | 8 |  |  |  |
+| 0x8E | `ADD_PET_EXP` | 0x2D5 | 8 |  |  |  |
+| 0x8F | `REBUILD_PET_NATURE` | 0x2D4 | 8 |  |  |  |
+| 0x90 | `REBUILD_PET_INHERIT_RATIO` | 0x2CB | 8 |  |  |  |
+| 0x91 | `PET_REBUILD_INHERIT_CHOOSE` | 0x2CA | 1 |  |  |  |
+| 0x92 | `PET_REBUILD_NATURE_CHOOSE` | 0x2C9 | 1 |  |  |  |
+| 0x93 | `EXCHANGE_WANMEI_YINPIAO` | 0x2C8 | 5 |  |  |  |
+| 0x95 | `PLAYER_ASK_FOR_PRESENT` | 0x2CE | 16 |  |  |  |
+| 0x96 | `MERIDIANS_IMPACT` | 0x2CD | 4 |  |  |  |
+| 0x97 | `COUNTRYBATTLE_GET_STRONGHOLD_STATE` | 0x2CC | 0 |  |  |  |
+| 0x98 | `QUERY_TOUCH_POINT` | 0x2C3 | 0 |  |  |  |
+| 0x99 | `SPEND_TOUCH_POINT` | 0x2C2 | 24 |  |  |  |
+| 0x9A | `QUERY_TITLE` | 0x2C1 | 4 | yes | `Titles` | **Receives, not confirmed** |
+| 0x9B | `CHANGE_CURR_TITLE` | 0x2C0 | 2 |  |  |  |
+| 0x9C | `DAILY_SIGNIN` | 0x2C7 | 0 |  |  |  |
+| 0x9D | `LATE_SIGNIN` | 0x2C6 | 5 |  |  |  |
+| 0x9E | `APPLY_SIGNINAWARD` | 0x2C5 | 0 |  |  |  |
+| 0x9F | `REFRESH_SIGNIN` | 0x2C4 | 0 |  |  |  |
+| 0xA0 | `SWITCH_IN_PARALLEL_WORLD` | 0x2FB | 4 |  |  |  |
+| 0xA1 | `QUERY_PARALLEL_WORLD` | 0x2FA | 0 | yes | `ParallelWorlds` | **Receives, not confirmed** |
+| 0xA2 | `GET_REINCARNATION_TOME` | 0x2F9 | 0 | yes | `ReincarnationBook` | **Receives, not confirmed** |
+| 0xA3 | `REWRITE_REINCARNATION_TOME` | 0x2F8 | 8 |  |  |  |
+| 0xA4 | `ACTIVATE_REINCARNATION_TOME` | 0x2FF | 1 |  |  |  |
+| 0xA5 | `QUERY_UNIQUE_DATA` | 0x2FE | varies | yes | `WorldValues` | **Receives, not confirmed** |
+| 0xA6 | `AUTO_TEAM_SET_GOAL` | 0x2FD | 6 | yes | `AutoTeamGoal` | **Receives, not confirmed** |
+| 0xA7 | `AUTO_TEAM_JUMP_TO_GOAL` | 0x2FC | 4 |  |  |  |
+| 0xA8 | `TRICKBATTLE_LEAVE` | 0x2F3 | 0 |  |  |  |
+| 0xA9 | `TRICKBATTLE_UPGRADE_CHARIOT` | 0x2F2 | 4 |  |  |  |
+| 0xAA | `SWALLOW_GENERALCARD` | 0x2F1 | 7 |  |  |  |
+| 0xAB | `EQUIP_TRASHBOX_ITEM` | 0x2F0 | 3 |  |  |  |
+| 0xAC | `QUERY_TRICKBATTLE_CHARIOTS` | 0x2F7 | 0 |  |  |  |
+| 0xAD | `QUERY_BATTLE_LIVE_SHOW` | 0x2F6 | 0 |  |  |  |
+| 0xAE | `SEND_MASS_MAIL` | 0x2F5 | varies |  |  |  |
+| 0xAF | `RANDOM_MALL_SHOPPING` | 0x2F4 | 12 | yes | `RandomShop` | **Receives, no answer** |
+| 0xB0 | `QUERY_MAFIA_PVP_INFO` | 0x2EB | 4 |  |  |  |
+| 0xB1 | `QUERY_CAN_INHERIT_ADDONS` | 0x2EA | 5 |  |  |  |
+| 0xB2 | `ACTIVATE_REGION_WAYPOINTS` | 0x2E9 | varies | yes | `RegionPlaces` | **Receives, no answer** |
+| 0xB3 | `INSTANCE_REENTER_REQUEST` | 0x2E8 | 1 |  |  |  |
+| 0xB4 | `ASTROLABE_OPERATE_REQUEST` | 0x2EF | varies |  |  |  |
+| 0xB5 | `SOLO_CHALLENGE_OPERATE_REQUEST` | 0x2EE | varies |  |  |  |
+| 0xB6 | `SELF_FIGHT_SCORE_REQUEST` | 0x2ED | 4 |  |  |  |
+| 0xB7 | `MNFACTION_GET_DOMAIN_DATA` | 0x2EC | 0 |  |  |  |
+| 0xB8 | `PICK_UP_ALL` | 0x2E3 | varies |  |  |  |
+| 0xB9 | `FIX_POSITION_TRANSMIT_OPERATE_REQUEST` | 0x2E2 | varies |  |  |  |
+| 0xBA | `REMOTE_REPAIR` | 0x2E1 | 0 |  |  |  |
+| 0xBB | `GET_VIP_CASH_MALL_ITEM_PRICE` | 0x2E0 | 4 | yes | `VipShopPrices` | **Receives, not confirmed** |
+| 0xBC | `VIP_CASH_MALL_SHOPPING` | 0x2E7 | varies |  |  |  |
+| 0xBD | `UPDATE_ENEMYLIST` | 0x2E6 | 5 |  |  |  |
+| 0xBE | `LOCKUP_ENEMY` | 0x2E5 | 4 |  |  |  |
+| 0xBF | `RESURRECT_BY_CASH` | 0x2E4 | 4 |  |  |  |
+| 0xC0 | `HOME_OPERATE_REQUEST` | 0x29B | varies |  |  |  |
+| 0xC1 | `HOME_LEAVE` | 0x29A | 1 |  |  |  |
+| 0xC2 | `HOME_REFRESH_TASK` | 0x299 | 1 |  |  |  |
+| 0xC3 | `HOME_KICKOUT_PLAYERS` | 0x298 | varies |  |  |  |
+| 0xC4 | `HOME_ENTER_REQUEST` | 0x29F | 12 |  |  |  |
+| 0xC5 | `LOTTERY_TICKET_OPERATE_REQUEST` | 0x29E | varies |  |  |  |
+| 0xC6 | `HOME_MIRROR_OPERATE_REQUEST` | 0x29D | varies |  |  |  |
+| 0xC7 | `PLAYER_ADDITION_TRASHBOX_OPERATE_REQUEST` | 0x29C | 12 |  |  |  |
+| 0xC8 | `PGP_ONLINE_INFO` | 0x293 | 1 |  |  |  |
+| 0xC9 | `ARENA_OPERATE_REQUEST` | 0x292 | varies |  |  |  |
+| 0xCA | `PLAYER_RUNES_OPERATE` | 0x291 | varies | yes | `Runes` | **Receives, not confirmed** |
+| 0xCB | `ARENA_CHANGE_DS_REQUEST` | 0x290 | 4 |  |  |  |
+| 0xCC | `ARENA_BATTLE_LEAVE` | 0x297 | 0 |  |  |  |
+| 0xCD | `CARRIER_OPERATE_UP` | 0x296 | 12 |  |  |  |
+| 0xCE | `CARRIER_OPERATE_DOWN` | 0x295 | 8 |  |  |  |
+| 0xCF | `PLAYER_VOTE` | 0x294 | 8 |  |  |  |
+| 0xD0 | `ARENA_INVITE_REFUSE` | 0x28B | 8 |  |  |  |
+| 0xD1 | `FACTION_FIELD_BATTLE_OPERATE_REQUEST` | 0x28A | varies |  |  |  |
+| 0xD2 | `FACTION_OPERATE_REQUEST` | 0x289 | varies |  |  |  |
+| 0xD3 | `DEBUG_FACTION_CMD` | 0x288 | varies |  |  |  |
+| 0xD4 | `DRIFTBOTTLE_OPERATE_REQUEST` | 0x28F | varies |  |  |  |
+| 0xD5 | `GET_FACTION_PET_INFO` | 0x28E | 0 |  |  |  |
+| 0xD6 | `GET_FACTION_FORTRESS_FARM_INFO` | 0x28D | 0 |  |  |  |
+| 0xD7 | `ENTER_CHARACTER_LIMIT_REGION` | 0x28C | 0 |  |  |  |
+| 0xD8 | `LEAVE_SPECAIL_REGION` | 0x283 | 0 |  |  |  |
+| 0xD9 | `FACTION_CROSS_BATTLE_OPERATE_REQUEST` | 0x282 | varies |  |  |  |
+| 0xDA | `GENERALCARD_OPERATOR` | 0x281 | 24 |  |  |  |
+| 0xDB | `FACTION_FORTRESS_LEAVE` | 0x280 | 0 |  |  |  |
+| 0xDC | `OFFLINE_WAR_ENTER_LEAVE` | 0x287 | 8 |  |  |  |
+| 0xDD | `ENGRAVE_CHOOSE` | 0x286 | 1 |  |  |  |
+| 0xDE | `MASTER_OPERATE_REQUEST` | 0x285 | varies |  |  |  |
+| 0xDF | `TASK_STORY_OPT` | 0x284 | varies |  |  |  |
+| 0xE0 | `EQUIP_SET_ADDON_CHOOSE` | 0x2BB | 8 |  |  |  |
+| 0xE1 | `ITEM_HORCRUX_OPERATE` | 0x2BA | varies |  |  |  |
+| 0xE2 | `ITEM_SPRITE_OPERATE` | 0x2B9 | varies |  |  |  |
+| 0xE3 | `CAST_INDEPENDENT_SKILL` | 0x2B8 | varies |  |  |  |
+| 0xE4 | `SPOUSE_OPERATE_REQUEST` | 0x2BF | 4 |  |  |  |
+| 0xE5 | `GET_FIRST_RECHARGE_GIFT` | 0x2BE | 4 |  |  |  |
+| 0xE6 | `QUIZ_OPERATE` | 0x2BD | 8 | yes | `Quiz` | **Receives, no answer** |
+| 0xE7 | `USE_ITEM_WITH_TARGET2` | 0x2BC | 12 |  |  |  |
+| 0xE8 | `USE_ITEM_WITH_SELF` | 0x2B3 | 8 |  |  |  |
+| 0xE9 | `SAFE_LOCK_PASSWD` | 0x2B2 | varies |  |  |  |
+| 0xEA | `MONEY_CONVERT` | 0x2B1 | 5 |  |  |  |
+| 0xEB | `COSMEITC_END` | 0x2B0 | 4 |  |  |  |
+| 0xEC | `LOTTERY_TICKET2_OPT_REQUEST` | 0x2B7 | 5 |  |  |  |
+| 0xED | `QUERY_PLAYER_VIR_PROP_INFO` | 0x2B6 | 8 |  |  |  |
+| 0xEE | `RED_BOOK_OPERATE_REQUEST` | 0x2B5 | 12 |  |  |  |
+| 0xEF | `RECALL_BIND_REQUEST` | 0x2B4 | 17 |  |  |  |
+| 0xF0 | `CAMP_OPERATE_REQUEST` | 0x2AB | 8 | yes | `Camp` | **Receives, not confirmed** |
+| 0xF1 | `CAMP_TOKEN_OPERATE` | 0x2AA | varies |  |  |  |
+| 0xF2 | `QUERY_TASK_RANK_INFO` | 0x2A9 | varies | yes | `QuestRankings` | **Receives, not confirmed** |
+| 0xF3 | `EDIT_PET_SKILL` | 0x2A8 | 8 |  |  |  |
+| 0xF4 | `GET_PET_PROP` | 0x2AF | 0 |  |  |  |
+| 0xF5 | `PET_SKIN_OPERATE` | 0x2AE | 12 |  |  |  |
+| 0xF6 | `WARDROBE_COLLECT` | 0x2AD | 4 |  |  |  |
+| 0xF7 | `ILLUSTRATION_REWARD` | 0x2AC | 8 |  |  |  |
+| 0xF8 | `WARDROBE_COVER` | 0x2A3 | 12 |  |  |  |
+| 0xF9 | `WARDROBE_EQUIP` | 0x2A2 | varies |  |  |  |
+| 0xFA | `WARDROBE_INFO` | 0x2A1 | 12 | yes | `Wardrobe` | **Receives, no answer** |
+| 0xFB | `AIRPORT_COLLECT` | 0x2A0 | 4 |  |  |  |
+| 0xFC | `AIRPORT_EQUIP` | 0x2A7 | 4 |  |  |  |
+| 0xFF | `ZOO_COLLECT` | 0x2A4 | 4 |  |  |  |
+| 0x100 | `ZOO_INSTALL` | 0x35B | 4 |  |  |  |
+| 0x101 | `ZOO_DEL` | 0x35A | 4 |  |  |  |
+| 0x102 | `ILLUSTRATION_TOTAL_REWARD` | 0x359 | 4 |  |  |  |
+| 0x103 | `WARDROBE_COLLECT_EGG` | 0x358 | 24 |  |  |  |
+| 0x104 | `CROSS_MATCH_OPERATE` | 0x35F | 12 |  |  |  |
+| 0x105 | `CROSS_MATCH_CHANGE_DS_REQUEST` | 0x35E | 4 |  |  |  |
+| 0x106 | `ESCAPE_CHOOSE_POS` | 0x35D | 8 |  |  |  |
+| 0x107 | `ESCAPE_CHANGE_EUQ` | 0x35C | 12 |  |  |  |
+| 0x108 | `ESCAPE_BATTLE_LEAVE` | 0x353 | 0 |  |  |  |
+| 0x109 | `KID_OPERATION` | 0x352 | 2 |  |  |  |
+| 0x10A | `KID_EQUIP` | 0x351 | 2 |  |  |  |
+| 0x10B | `KID_COMPOSITE` | 0x350 | 3 |  |  |  |
+| 0x10C | `MATURE_CHILD_OPERATE` | 0x357 | varies |  |  |  |
+| 0x10D | `SIGNIN_REWARD` | 0x356 | 8 |  |  |  |
+| 0x10E | `NEWHAND_ACTIVITY` | 0x355 | 16 |  |  |  |
+| 0x10F | `SWITCH_HIDE_FASHION_WEAPON` | 0x354 | 0 |  |  |  |
+| 0x111 | `GET_ACTIVE_TASK_REWARD` | 0x34A | varies |  |  |  |
+| 0x112 | `OB_EXIT_GUILD_WAR` | 0x349 | 0 |  |  |  |
+| 0x113 | `EXIT_CROSS_ROOM` | 0x348 | 0 |  |  |  |
+| 0x114 | `SYNC_DIRECTION` | 0x34F | 12 |  |  |  |
+| 0x115 | `REFLUX_OP` | 0x34E | 16 |  |  |  |
+| 0x116 | `FIGHTRECORD_SNAPSLOT_QUERY` | 0x34D | 4 |  |  |  |
+| 0x117 | `FIGHTRECORD_SNAPSLOT_SAVE` | 0x34C | 4 |  |  |  |
+| 0x118 | `FIGHTRECORD_SNAPSLOT_DEL` | 0x343 | 4 |  |  |  |
+| 0x119 | `BLIND_BOX` | 0x342 | 8 |  |  |  |
+| 0x11A | `EQUIP_AVATAR` | 0x341 | 4 |  |  |  |
+| 0x11B | `FASHION_ILLUSION` | 0x340 | 4 |  |  |  |
+| 0x11C | `CANCEL_BAOYUAN` | 0x347 | 4 |  |  |  |
+| 0x11D | `BATTLE_OPT_REQUEST` | 0x346 | 12 |  |  |  |
+| 0x11E | `PEAK_CHANGE_DS_REQUEST` | 0x345 | 4 |  |  |  |
+| 0x120 | `WARTOKEN_REWARD` | 0x37B | 5 |  |  |  |
+| 0x121 | `WARTOKEN_ITEM_BUY` | 0x37A | 5 |  |  |  |
+| 0x122 | `GET_WEEK_ACTIVE_PHASE_REWARD` | 0x379 | 0 |  |  |  |
+| 0x123 | `GACHA_REQUEST` | 0x378 | 8 |  |  |  |
+| 0x124 | `GACHA_MOVE_ITEM_TO_INVENTORY` | 0x37F | 4 |  |  |  |
+| 0x125 | `JUMP_TO_GLOBAL_WAYPOINT` | 0x37E | 4 |  |  |  |
+| 0x126 | `WATCH_ARENA_PEAK` | 0x37D | 8 |  |  |  |
+| 0x127 | `FASHION_RETURN_GACHA` | 0x37C | 4 |  |  |  |
+| 0x128 | `GET_CHANGE_PROF_RECORDS` | 0x373 | 0 | yes | `ClassChanges` | **Receives, not confirmed** |
+| 0x129 | `GET_ACHIEVEMENT_REWARD` | 0x372 | 4 |  |  |  |
+| 0x12A | `PANGU_WEAR_QIHUN_EQUIPMENT` | 0x371 | 8 |  |  |  |
+| 0x12B | `PANGU_FORTIFY_QIHUN_EQUIPMENT` | 0x370 | varies |  |  |  |
+| 0x12D | `PANGU_SYSTEM_REQUEST` | 0x376 | 6 |  |  |  |
+| 0x12E | `RELIC_REINCARNATION` | 0x375 | 20 |  |  |  |
+| 0x12F | `DONGLU_PRODUCE` | 0x374 | 12 |  |  |  |
+| 0x130 | `PRELICSHOP_SELL` | 0x36B | 8 |  |  |  |
+| 0x131 | `PRELICSHOP_CANCEL_SELL` | 0x36A | 8 |  |  |  |
+| 0x132 | `PRELICSHOP_BUY` | 0x369 | 16 |  |  |  |
+| 0x133 | `TASK_TAKEAWAY_SPEC_ITEM` | 0x368 | 8 |  |  |  |
+| 0x134 | `RELIC_LOCK` | 0x36F | 9 |  |  |  |
+| 0x135 | `PRELICSHOP_DRAW_CASH` | 0x36E | 0 |  |  |  |
+| 0x137 | `TIGER_MARKET_SELL` | 0x36C | 4 |  |  |  |
+| 0x138 | `TIGER_MARKET_GET_ITEM` | 0x363 | 0 |  |  |  |
+| 0x13A | `TOURNAMENT_CANCEL_PAIR` | 0x361 | 0 |  |  |  |
+| 0x13B | `TOURNAMENT_GET_REWARD` | 0x360 | 2 |  |  |  |
+| 0x13C | `TOURNAMENT_RESET_LIFE` | 0x367 | 0 |  |  |  |
+| 0x13D | `TEAM_CHANGE_POSITION` | 0x366 | 8 |  |  |  |
+| 0x13E | `TEAM_CHANGE_PICKUP` | 0x365 | 4 |  |  |  |
+| 0x13F | `TEAM_CHANGE_PICKUP_ANSWER` | 0x364 | 9 |  |  |  |
+| 0x140 | `QUESTIONNAIRE2024_SUBMIT` | 0x31B | varies |  |  |  |
+| 0x141 | `LEARN_SKILL` | 0x31A | 4 | yes | `LearnSkill` | **Receives** |
+| 0x142 | `GET_ALL_DATA_FINISH` | 0x319 | 0 | yes | `AllDataReceived` | **Receives** |
+| 0x143 | `LDBATTLE_OB_REQUEST` | 0x318 | 8 |  |  |  |
+| 0x144 | `TOWER_CHALLENGE2025_OPT` | 0x31F | 5 |  |  |  |
+| 0x2711 | `GM_MOVETO_PLAYER` | 0x254A | 4 |  |  |  |
+| 0x2712 | `GM_CALLIN_PLAYER` | 0x2549 | 4 |  |  |  |
+| 0x2714 | `GM_INVISIBLE` | 0x254F | 0 |  |  |  |
+| 0x2715 | `GM_INVINCIBLE` | 0x254E | 0 |  |  |  |
+| 0x2716 | `GM_GENERATE` | 0x254D | 4 |  |  |  |
+| 0x2717 | `GM_ACTIVE_SPAWNER` | 0x254C | 5 |  |  |  |
+| 0x2718 | `GM_GENERATE_MOB` | 0x2543 | varies |  |  |  |
+| 0x2721 | `GM_GET_COMMON_VALUE` | 0x257A | 4 |  |  |  |
+| 0x2722 | `GM_QUERY_SPEC_ITEM` | 0x2579 | 8 |  |  |  |
+| 0x2723 | `GM_REMOVE_SPEC_ITEM` | 0x2578 | 14 |  |  |  |
+| 0x2724 | `GM_OPEN_ACTIVITY` | 0x257F | 5 |  |  |  |
+| 0x2725 | `GM_CHANGE_DS` | 0x257E | 4 |  |  |  |
+| 0x2726 | `GM_QUERY_UNIQUE_DATA` | 0x257D | 4 |  |  |  |
+| 0x2727 | `GM_DELETE_DRIFTBOTTLE_REPLY` | 0x257C | 8 |  |  |  |
+| 0x2728 | `GM_ENTER_ONLINE_BATTLE` | 0x2573 | 4 |  |  |  |
+| 0x2729 | `GM_PERSONAL_VALUE` | 0x2572 | 16 |  |  |  |
+| 0x272B | `GM_MODIFY_TRADE_TIME_CREDIT` | 0x2570 | 12 |  |  |  |
 
 ### NPC services
 
