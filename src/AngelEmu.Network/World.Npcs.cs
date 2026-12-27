@@ -209,14 +209,14 @@ internal sealed partial class World
     {
         return player is { Fighter.IsDead: false }
             && player.VisibleNpcs.FirstOrDefault(n => n.Id == targetId) is Npc { MaxHealth: > 0, Health: > 0 } npc
-            && player.Position.DistanceTo(npc.Position) <= SkillDistance ? npc : null;
+            && MeasureCombat(player, npc.Position) <= SkillDistance ? npc : null;
     }
 
     private static Npc? FindAttackTarget(Presence? player)
     {
         return player is { Fighter.IsDead: false }
             && player.VisibleNpcs.FirstOrDefault(n => n.Id == player.TargetId) is Npc { MaxHealth: > 0, Health: > 0 } npc
-            && player.Position.DistanceTo(npc.Position) <= Math.Max(AttackDistance, player.Fighter.Stats.AttackRange + 4) ? npc : null;
+            && MeasureCombat(player, npc.Position) <= Math.Max(AttackDistance, player.Fighter.Stats.AttackRange + 4) ? npc : null;
     }
 
     /// <summary>Completes when the players know about the death. It appears again later.</summary>

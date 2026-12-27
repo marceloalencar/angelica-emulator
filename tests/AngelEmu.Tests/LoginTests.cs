@@ -622,6 +622,40 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MonstersDoNotReachWhoFliesHigh()
+    {
+        NpcSpawn[] npcs = [new(10, 1290, 219.6f, 1130, Health: 100_000, RespawnSeconds: 60)];
+        GameCatalog catalog = new(CharacterRules.Default,
+            new Dictionary<int, ItemInfo> { [1] = new(1, ItemKind.Wings, 1, 1, 1, 1 << 12) { FlySpeed = 1, FlyTime = 900, Level = 1 } },
+            new Dictionary<int, MonsterInfo>
+            {
+                [10] = new(10, 1, 1, 1) { Damage = 1, MaxDamage = 1, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 10, IsAggressive = true, SightRange = 60 }
+            }, new Dictionary<int, NpcServices>(), []);
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        using TestClient client = await EnterWorldAsync("test", "Pilot", 1, port: server.Port, prepare: character =>
+            character.Items = """[{"Bag":1,"Slot":12,"Template":1,"Count":1}]""");
+        const string monster = "01001084", hit = "1A00" + monster, ping = "DB02", pong = "2301";
+        await client.SendAsync(client.Encrypt(GameMessage(StopAt(1286))));
+        await WaitForAsync(client, hit);
+
+        await client.SendAsync(client.Encrypt(GameMessage("7302" + "01" + "0C00" + "01000000" + "01000000")));
+        await WaitForAsync(client, "6000");
+        await client.SendAsync(client.Encrypt(GameMessage(StopAt(1286, 250))));
+        await client.SendAsync(client.Encrypt(GameMessage(ping + "01000000")));
+        await WaitForAsync(client, pong + "01000000");
+
+        // It does not reach the character, which does not reach it either.
+        await client.SendAsync(client.Encrypt(GameMessage("5902" + monster)));
+        await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
+        await Task.Delay(1500);
+        await client.SendAsync(client.Encrypt(GameMessage(ping + "02000000")));
+        Assert.Equal(pong + "02000000", await WaitForAsync(client, pong, hit, "1800"));
+
+        await client.SendAsync(client.Encrypt(GameMessage(StopAt(1286, 220))));
+        await WaitForAsync(client, hit);
+    }
+
+    [Fact]
     public async Task SkillsHealAndStrengthen()
     {
         SkillInfo Skill(int id, SupportEffect support, int castTime = 0) => new(id, 8, SkillType.Blessing,
@@ -1359,9 +1393,9 @@ public sealed class LoginTests : IAsyncLifetime
         return [.. messages];
     }
 
-    private static string StopAt(float x)
+    private static string StopAt(float x, float height = 219.60785f)
     {
-        return "5C02" + Convert.ToHexString(BitConverter.GetBytes(x)) + "9C9B5B43" + "00408D44" + "4408" + "77" + "28" + "0400" + "2001";
+        return "5C02" + Convert.ToHexString(BitConverter.GetBytes(x)) + Convert.ToHexString(BitConverter.GetBytes(height)) + "00408D44" + "4408" + "77" + "28" + "0400" + "2001";
     }
 
     private static byte[] GameMessage(string content)

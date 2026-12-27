@@ -83,24 +83,28 @@ internal sealed partial class World
         if (npc.TargetId == null && info.IsAggressive)
         {
             npc.TargetId = _characters.Values
-                .Where(p => p.Fighter is { IsDead: false, IsProtected: false } && p.Position.DistanceTo(npc.Position) <= info.SightRange)
-                .MinBy(p => p.Position.DistanceTo(npc.Position))?.Id;
+                .Where(p => p.Fighter is { IsDead: false, IsProtected: false } && MeasureCombat(p, npc.Position) <= info.SightRange)
+                .MinBy(p => MeasureCombat(p, npc.Position))?.Id;
         }
 
         if (npc.TargetId is int id)
         {
             if (_characters.TryGetValue(id, out Presence? target) && target.Fighter is { IsDead: false, IsProtected: false }
-                && target.Position.DistanceTo(npc.Spawn.Position) <= ChaseDistance)
+                && MeasureCombat(target, npc.Spawn.Position) <= ChaseDistance)
             {
                 float range = Math.Max(MinAttackRange, info.AttackRange);
-                float distance = target.Position.DistanceTo(npc.Position);
                 if (npc.Skill != null)
                 {
                     ActWithSkill(npc, info, target, now);
                     return false;
                 }
-                if (distance > range)
-                    return Walk(npc, info, target.Position, distance - range / 2);
+                if (MeasureCombat(target, npc.Position) > range)
+                {
+                    // It stays on the ground, under who flies.
+                    // TODO: the monsters that also fly.
+                    Position destination = target.Fighter.IsFlying ? target.Position with { Height = npc.Position.Height } : target.Position;
+                    return Walk(npc, info, destination, destination.DistanceTo(npc.Position) - range / 2);
+                }
                 if (!ActWithSkill(npc, info, target, now) && now >= npc.NextAttack)
                 {
                     npc.NextAttack = now + (long)(Math.Max(0.5f, info.AttackInterval) * 1000);
@@ -117,6 +121,15 @@ internal sealed partial class World
             return Walk(npc, info, npc.Spawn.Position, away);
         npc.Health = npc.MaxHealth;
         return false;
+    }
+
+    /// <summary>
+    /// The height only counts for who flies: without the terrain, the server does not know
+    /// the real height of the monsters, and nobody should escape by jumping.
+    /// </summary>
+    private static float MeasureCombat(Presence player, Position other)
+    {
+        return player.Fighter.IsFlying ? player.Position.DistanceInSpaceTo(other) : player.Position.DistanceTo(other);
     }
 
     /// <param name="distance">How far to go in that direction.</param>

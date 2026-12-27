@@ -23,5 +23,10 @@ public readonly record struct Position(float X, float Height, float Z)
     /// <summary>Without the height.</summary>
     public float DistanceTo(Position other) => MathF.Sqrt((X - other.X) * (X - other.X) + (Z - other.Z) * (Z - other.Z));
 
+    public float DistanceInSpaceTo(Position other)
+    {
+        return new System.Numerics.Vector3(X - other.X, Height - other.Height, Z - other.Z).Length();
+    }
+
     public bool IsFinite => float.IsFinite(X) && float.IsFinite(Height) && float.IsFinite(Z);
 }
