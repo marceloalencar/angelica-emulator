@@ -6,7 +6,7 @@ and which of them AngelEmu implements.
 | Kind | In the client | Implemented |
 |---|---|---|
 | [Packets](#packets-1) | 651 | 65 |
-| [Game messages from the server](#game-messages-from-the-server) | 636 | 68 |
+| [Game messages from the server](#game-messages-from-the-server) | 636 | 69 |
 | [Game messages from the client](#game-messages-from-the-client) | 319 | 34 |
 
 "Implemented" means that AngelEmu reads or sends it, not that the feature is
@@ -1074,7 +1074,7 @@ does something with the message.
 | 0x170 | 8 | yes |  |  |  |
 | 0x171 | varies | yes | yes |  |  |
 | 0x172 | 1 | yes |  |  |  |
-| 0x173 | varies | yes | yes |  |  |
+| 0x173 | varies | yes | yes | `WorldValuesData` | **Sends** |
 | 0x174 | 32 | yes |  |  |  |
 | 0x175 | 12 | yes | yes |  |  |
 | 0x176 | 5 | yes |  |  |  |

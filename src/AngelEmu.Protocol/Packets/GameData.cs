@@ -192,6 +192,25 @@ public sealed record TeleportPointsData(IReadOnlyCollection<int> Places) : GameD
     }
 }
 
+/// <summary>Numbered values about the whole world. Without the first one, zooming the map crashes the client.</summary>
+public sealed record WorldValuesData(params (int Id, int Value)[] Values) : GameData(0x173)
+{
+    /// <summary>Which version of the world this is, which chooses the pictures of the map.</summary>
+    public const int Version = 0;
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Values.Length);
+        foreach ((int id, int value) in Values)
+        {
+            writer.WriteInt32LittleEndian(id);
+            writer.WriteInt32LittleEndian(1);   // An integer
+            writer.WriteInt32LittleEndian(4);   // Size
+            writer.WriteInt32LittleEndian(value);
+        }
+    }
+}
+
 /// <summary>Puts the player's own character somewhere, loading the map if needed.</summary>
 public sealed record OwnPlaceData(Position Position) : GameData(0x0E)
 {

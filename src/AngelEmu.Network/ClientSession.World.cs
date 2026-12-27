@@ -205,6 +205,8 @@ internal sealed partial class ClientSession
                     // TODO: the official server gives them with quests.
                     new TeleportPointsData(catalog.TeleportPoints),
                     new ServerTimeData(DateTimeOffset.Now),
+                    // The same version as the official server.
+                    new WorldValuesData((WorldValuesData.Version, 32)),
                     new QuestsData([], [], []),
                     new AllDataSent()), cancellation);
                 world.ShowOwnBuffs(_character!.Id, this);
