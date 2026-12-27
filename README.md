@@ -21,21 +21,22 @@ characters, and starts entering the world.
 | Chat: world and private | Not confirmed |
 | Interface settings | Works |
 | Other players: appearing, walking, sitting, emotes, leaving | Not confirmed |
-| NPCs and monsters: appearing, selecting, greeting | Not confirmed |
+| NPCs and monsters: appearing, selecting, greeting | Works |
 | Attacking monsters, experience and spirit | Works |
 | Levels, attribute points, and health and mana by class | Not confirmed |
 | Bag, equipment, potions | Works |
 | Loot | Not confirmed |
 | Monsters fighting back, dying, reviving in a town | Works |
-| Monsters using their attack skills | Not confirmed, and their damage is an approximation |
+| Monsters using their attack skills | Works, but their damage is an approximation |
 | NPCs: teleporting, teaching skills | Works |
 | NPCs: buying, selling, healing | Not confirmed |
-| Attack skills | Works. The damage of the main ones up to level 59 is not confirmed, and the one of the others is an approximation |
-| Wings and flying | Not confirmed. Without the faster flight |
-| Pets: hatching, riding, turning into an egg, letting go | Not confirmed. Only the ones to ride |
-| Genies: experience, levels and energy | Not confirmed. Without their skills and attributes |
+| Attack skills | Works, but only some of them were tried. The damage follows the client's data for the main ones up to level 59, and is an approximation for the others |
+| Wings and flying | Works, without the faster flight. How the monsters react to who flies is an approximation |
+| Pets: hatching, riding, turning into an egg | Works, but only the ones to ride |
+| Pets: letting go | Not confirmed |
+| Genies: experience, levels and energy | Works, without their skills and attributes |
 | Reputation | Not confirmed |
-| Items that start quests | Not confirmed |
+| Items that start quests | Works |
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Not confirmed |

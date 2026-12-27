@@ -712,50 +712,50 @@ does something with the message.
 | 0x06 |  | no |  |  |  |
 | 0x07 |  | no |  |  |  |
 | 0x08 | varies | yes | yes | `OwnCharacterData` | **Sends** |
-| 0x09 | varies | yes | yes | `NpcsNearbyData` | **Sends, not confirmed** |
+| 0x09 | varies | yes | yes | `NpcsNearbyData` | **Sends** |
 | 0x0A | varies | yes | yes | `ItemsNearbyData` | **Sends, not confirmed** |
-| 0x0B | varies | yes | yes | `NpcAppearedData` | **Sends, not confirmed** |
+| 0x0B | varies | yes | yes | `NpcAppearedData` | **Sends** |
 | 0x0C | varies | yes | yes | `CharacterAppearedData` | **Sends, not confirmed** |
 | 0x0D | 4 | yes | yes | `CharacterDisappearedData` | **Sends, not confirmed** |
 | 0x0E | 20 | yes | yes | `OwnPlaceData` | **Sends** |
-| 0x0F | 21 | yes | yes | `CharacterMovedData` | **Sends, not confirmed** |
+| 0x0F | 21 | yes | yes | `CharacterMovedData` | **Sends** |
 | 0x10 | varies | yes | yes |  |  |
 | 0x11 | varies | yes | yes |  |  |
-| 0x12 | varies | yes | yes | `ItemAppearedData` | **Sends, not confirmed** |
+| 0x12 | varies | yes | yes | `ItemAppearedData` | **Sends** |
 | 0x13 | 4 | yes |  |  |  |
-| 0x14 | 8 | yes | yes | `NpcDiedData` | **Sends, not confirmed** |
+| 0x14 | 8 | yes | yes | `NpcDiedData` | **Sends** |
 | 0x15 | 4 | yes | yes |  |  |
 | 0x16 |  | no |  |  |  |
-| 0x17 | 4 | yes | yes | `AttackStoppedData` | **Sends, not confirmed** |
-| 0x18 | 17 | yes | yes | `AttackResultData` | **Sends, not confirmed** |
+| 0x17 | 4 | yes | yes | `AttackStoppedData` | **Sends** |
+| 0x18 | 17 | yes | yes | `AttackResultData` | **Sends** |
 | 0x19 | 4 | yes | yes |  |  |
-| 0x1A | 18 | yes | yes | `OwnDamageData` | **Sends, not confirmed** |
+| 0x1A | 18 | yes | yes | `OwnDamageData` | **Sends** |
 | 0x1B | 8 | yes |  | `CharacterDiedData` | **Sends, not confirmed** |
-| 0x1C | 16 | yes |  | `OwnDeathData` | **Sends, not confirmed** |
-| 0x1D | 18 | yes |  | `CharacterRevivedData` | **Sends, not confirmed** |
+| 0x1C | 16 | yes |  | `OwnDeathData` | **Sends** |
+| 0x1D | 18 | yes |  | `CharacterRevivedData` | **Sends** |
 | 0x1E | 5 | yes | yes | `MoneyPickedUpData` | **Sends, not confirmed** |
-| 0x1F | 22 | yes | yes | `ItemReceivedData` | **Sends, not confirmed** |
+| 0x1F | 22 | yes | yes | `ItemReceivedData` | **Sends** |
 | 0x20 | 40 | yes | yes | `CharacterStatusData` | **Sends, not confirmed** |
-| 0x21 | 24 | yes | yes | `NpcStatusData` | **Sends, not confirmed** |
+| 0x21 | 24 | yes | yes | `NpcStatusData` | **Sends** |
 | 0x22 | varies | yes | yes | `ManyDisappearedData` | **Sends, not confirmed** |
 | 0x23 | 20 | yes | yes | `CharacterStoppedData` | **Sends, not confirmed** |
-| 0x24 | 8 | yes | yes | `ExperienceGainedData` | **Sends, not confirmed** |
+| 0x24 | 8 | yes | yes | `ExperienceGainedData` | **Sends** |
 | 0x25 | 4 | yes | yes | `LevelUpData` | **Sends, not confirmed** |
 | 0x26 | 44 | yes | yes | `OwnStatusData` | **Sends** |
 | 0x27 | varies | yes | yes | `TargetClearedData` | **Sends, not confirmed** |
-| 0x28 | varies | yes | yes | `ItemDetailsData` | **Sends, not confirmed** |
+| 0x28 | varies | yes | yes | `ItemDetailsData` | **Sends** |
 | 0x29 | 2 | yes |  |  |  |
 | 0x2A | varies | yes | yes |  |  |
 | 0x2B | varies | yes | yes | `BagData` | **Sends** |
-| 0x2C | 2 | yes |  | `ItemsExchangedData` | **Sends, not confirmed** |
-| 0x2D | 6 | yes |  | `ItemMovedData` | **Sends, not confirmed** |
-| 0x2E | 11 | yes | yes | `ItemLostData` | **Sends, not confirmed** |
+| 0x2C | 2 | yes |  | `ItemsExchangedData` | **Sends** |
+| 0x2D | 6 | yes |  | `ItemMovedData` | **Sends** |
+| 0x2E | 11 | yes | yes | `ItemLostData` | **Sends** |
 | 0x2F | 2 | yes |  | `EquipmentExchangedData` | **Sends, not confirmed** |
-| 0x30 | 10 | yes | yes | `ItemEquippedData` | **Sends, not confirmed** |
+| 0x30 | 10 | yes | yes | `ItemEquippedData` | **Sends** |
 | 0x31 | 6 | yes |  |  |  |
 | 0x32 | 460 | yes | yes | `OwnPropertiesData` | **Sends** |
 | 0x33 | 20 | yes | yes | `AttributesAddedData` | **Sends, not confirmed** |
-| 0x34 | 4 | yes | yes | `TargetSelectedData` | **Sends, not confirmed** |
+| 0x34 | 4 | yes | yes | `TargetSelectedData` | **Sends** |
 | 0x35 | 40 | yes |  |  |  |
 | 0x36 | 20 | yes | yes | `OwnSpeedData` | **Sends** |
 | 0x37 | 72 | yes |  |  |  |
@@ -773,7 +773,7 @@ does something with the message.
 | 0x43 | varies | yes | yes |  |  |
 | 0x44 | 2 | yes |  |  |  |
 | 0x45 | 12 | yes |  |  |  |
-| 0x46 | 4 | yes | yes | `NpcGreetingData` | **Sends, not confirmed** |
+| 0x46 | 4 | yes | yes | `NpcGreetingData` | **Sends** |
 | 0x47 | varies | yes |  |  |  |
 | 0x48 | varies | yes | yes | `ItemsPurchasedData` | **Sends, not confirmed** |
 | 0x49 | 22 | yes |  | `ItemSoldData` | **Sends, not confirmed** |
@@ -786,21 +786,21 @@ does something with the message.
 | 0x50 | 4 | yes |  |  |  |
 | 0x51 | 18 | yes |  |  |  |
 | 0x52 | 16 | yes | yes | `MoneyData` | **Sends** |
-| 0x53 | 1 | yes | yes | `AttackMadeData` | **Sends, not confirmed** |
-| 0x54 | 7 | yes | yes | `AttackStartedData` | **Sends, not confirmed** |
-| 0x55 | 15 | yes | yes | `SkillCastData` | **Sends, not confirmed** |
+| 0x53 | 1 | yes | yes | `AttackMadeData` | **Sends** |
+| 0x54 | 7 | yes | yes | `AttackStartedData` | **Sends** |
+| 0x55 | 15 | yes | yes | `SkillCastData` | **Sends** |
 | 0x56 | 4 | yes |  | `SkillInterruptedData` | **Sends, not confirmed** |
 | 0x57 | 1 | yes |  | `OwnSkillInterruptedData` | **Sends, not confirmed** |
-| 0x58 | varies | yes | yes | `OwnSkillCompletedData` | **Sends, not confirmed** |
+| 0x58 | varies | yes | yes | `OwnSkillCompletedData` | **Sends** |
 | 0x59 |  | no |  |  |  |
 | 0x5A | varies | yes | yes | `SkillsData` | **Sends** |
-| 0x5B | 8 | yes | yes | `ItemUsedData` | **Sends, not confirmed** |
+| 0x5B | 8 | yes | yes | `ItemUsedData` | **Sends** |
 | 0x5C | 2 | yes |  |  |  |
 | 0x5D | 6 | yes |  |  |  |
-| 0x5E | 4 | yes | yes | `SpiritSpentData` | **Sends, not confirmed** |
-| 0x5F | 8 | yes | yes | `SkillLearnedData` | **Sends, not confirmed** |
-| 0x60 | 4 | yes | yes | `FlightStartedData` | **Sends, not confirmed** |
-| 0x61 | 4 | yes | yes | `FlightEndedData` | **Sends, not confirmed** |
+| 0x5E | 4 | yes | yes | `SpiritSpentData` | **Sends** |
+| 0x5F | 8 | yes | yes | `SkillLearnedData` | **Sends** |
+| 0x60 | 4 | yes | yes | `FlightStartedData` | **Sends** |
+| 0x61 | 4 | yes | yes | `FlightEndedData` | **Sends** |
 | 0x62 | 6 | yes |  |  |  |
 | 0x63 | 23 | yes |  |  |  |
 | 0x64 | 8 | yes |  |  |  |
@@ -814,8 +814,8 @@ does something with the message.
 | 0x6C | 4 | yes |  |  |  |
 | 0x6D | 8 | yes |  |  |  |
 | 0x6E | 14 | yes |  |  |  |
-| 0x6F | 4 | yes | yes | `CharacterSatDownData` | **Sends, not confirmed** |
-| 0x70 | 4 | yes | yes | `CharacterStoodUpData` | **Sends, not confirmed** |
+| 0x6F | 4 | yes | yes | `CharacterSatDownData` | **Sends** |
+| 0x70 | 4 | yes | yes | `CharacterStoodUpData` | **Sends** |
 | 0x71 | 6 | yes | yes | `EmoteData` | **Sends, not confirmed** |
 | 0x72 | 12 | yes | yes | `ServerTimeData` | **Sends** |
 | 0x73 | 16 | yes |  |  |  |
@@ -825,8 +825,8 @@ does something with the message.
 | 0x77 | 4 | yes |  |  |  |
 | 0x78 | 21 | yes |  |  |  |
 | 0x79 | 13 | yes |  |  |  |
-| 0x7A | 12 | yes | yes | `EffectDamageData` | **Sends, not confirmed** |
-| 0x7B | varies | yes | yes | `OwnSkillFinishedData` | **Sends, not confirmed** |
+| 0x7A | 12 | yes | yes | `EffectDamageData` | **Sends** |
+| 0x7B | varies | yes | yes | `OwnSkillFinishedData` | **Sends** |
 | 0x7C | 40 | yes | yes | `VisibleEffectsData` | **Sends** |
 | 0x7D | varies | yes | yes | `BuffsData` | **Sends** |
 | 0x7E | 9 | yes |  |  |  |
@@ -845,9 +845,9 @@ does something with the message.
 | 0x8B | 19 | yes | yes | `SupportResultData` | **Sends** |
 | 0x8C | 13 | yes |  |  |  |
 | 0x8D | 5 | yes | yes |  |  |
-| 0x8E | 22 | yes | yes | `SkillResultData` | **Sends, not confirmed** |
+| 0x8E | 22 | yes | yes | `SkillResultData` | **Sends** |
 | 0x8F | 26 | yes | yes | `SkillHitSeenData` | **Sends, not confirmed** |
-| 0x90 | 23 | yes | yes | `OwnSkillDamageData` | **Sends, not confirmed** |
+| 0x90 | 23 | yes | yes | `OwnSkillDamageData` | **Sends** |
 | 0x91 | 12 | yes |  |  |  |
 | 0x92 | 4 | yes |  |  |  |
 | 0x93 | 5 | yes | yes |  |  |
@@ -859,7 +859,7 @@ does something with the message.
 | 0x99 | 17 | yes |  |  |  |
 | 0x9A | varies | yes |  |  |  |
 | 0x9B | varies | yes |  |  |  |
-| 0x9C | 18 | yes | yes | `QuestItemReceivedData` | **Sends, not confirmed** |
+| 0x9C | 18 | yes | yes | `QuestItemReceivedData` | **Sends** |
 | 0x9D | 8 | yes | yes | `ReputationGainedData` | **Sends, not confirmed** |
 | 0x9E | 8 | yes | yes | `QuestExperienceData` | **Sends** |
 | 0x9F | 12 | yes | yes | `QuestMoneyData` | **Sends** |
@@ -884,7 +884,7 @@ does something with the message.
 | 0xB2 | 13 | yes | yes | `InstantSkillCastData` | **Sends** |
 | 0xB3 | 2 | yes |  |  |  |
 | 0xB4 | varies | yes | yes | `TeleportPointsData` | **Sends** |
-| 0xB5 | 3 | yes | yes | `SlotUnlockedData` | **Sends, not confirmed** |
+| 0xB5 | 3 | yes | yes | `SlotUnlockedData` | **Sends** |
 | 0xB6 | 4 | no |  |  |  |
 | 0xB7 | 5 | yes | yes |  |  |
 | 0xB8 | 5 | yes | yes |  |  |
@@ -930,20 +930,20 @@ does something with the message.
 | 0xE0 | 12 | yes |  |  |  |
 | 0xE1 | 44 | yes |  |  |  |
 | 0xE2 | 4 | yes |  |  |  |
-| 0xE3 | 10 | yes | yes | `MountedData` | **Sends, not confirmed** |
+| 0xE3 | 10 | yes | yes | `MountedData` | **Sends** |
 | 0xE4 | varies | yes | yes | `InspectedCharacterData` | **Sends, not confirmed** |
 | 0xE5 | 4 | yes |  |  |  |
 | 0xE6 | 4 | yes |  |  |  |
-| 0xE7 | 196 | yes | yes | `PetAddedData` | **Sends, not confirmed** |
-| 0xE8 | 8 | yes |  | `PetRemovedData` | **Sends, not confirmed** |
-| 0xE9 | 16 | yes | yes | `PetSummonedData` | **Sends, not confirmed** |
-| 0xEA | 9 | yes | yes | `PetRecalledData` | **Sends, not confirmed** |
-| 0xEB | 16 | yes | yes | `PetSummoningData` | **Sends, not confirmed** |
-| 0xEC | varies | yes | yes | `PetActionEndedData` | **Sends, not confirmed** |
+| 0xE7 | 196 | yes | yes | `PetAddedData` | **Sends** |
+| 0xE8 | 8 | yes |  | `PetRemovedData` | **Sends** |
+| 0xE9 | 16 | yes | yes | `PetSummonedData` | **Sends** |
+| 0xEA | 9 | yes | yes | `PetRecalledData` | **Sends** |
+| 0xEB | 16 | yes | yes | `PetSummoningData` | **Sends** |
+| 0xEC | varies | yes | yes | `PetActionEndedData` | **Sends** |
 | 0xED | 12 | yes |  |  |  |
 | 0xEE | 16 | yes |  |  |  |
-| 0xEF | varies | yes | yes | `PetsData` | **Sends, not confirmed** |
-| 0xF0 | 4 | yes | yes | `PetCapacityData` | **Sends, not confirmed** |
+| 0xEF | varies | yes | yes | `PetsData` | **Sends** |
+| 0xF0 | 4 | yes | yes | `PetCapacityData` | **Sends** |
 | 0xF1 | 8 | yes |  |  |  |
 | 0xF2 | 8 | yes |  |  |  |
 | 0xF3 | 12 | yes |  |  |  |
@@ -965,10 +965,10 @@ does something with the message.
 | 0x103 | varies | yes |  |  |  |
 | 0x104 | 8 | yes |  |  |  |
 | 0x105 | 10 | yes | yes |  |  |
-| 0x106 | 12 | yes | yes | `GenieEnergyData` | **Sends, not confirmed** |
+| 0x106 | 12 | yes | yes | `GenieEnergyData` | **Sends** |
 | 0x107 | 8 | yes | yes |  |  |
 | 0x108 | 4 | yes | yes |  |  |
-| 0x109 | 16 | yes | yes | `GenieLevelUpData` | **Sends, not confirmed** |
+| 0x109 | 16 | yes | yes | `GenieLevelUpData` | **Sends** |
 | 0x10A | varies | yes |  |  |  |
 | 0x10B | varies | yes | yes |  |  |
 | 0x10C | 5 | yes |  |  |  |
@@ -986,7 +986,7 @@ does something with the message.
 | 0x118 | 4 | yes | yes |  |  |
 | 0x119 | varies | yes |  |  |  |
 | 0x11A | 3 | yes |  |  |  |
-| 0x11B | 4 | yes | yes | `GenieExperienceData` | **Sends, not confirmed** |
+| 0x11B | 4 | yes | yes | `GenieExperienceData` | **Sends** |
 | 0x11C | 20 | yes |  |  |  |
 | 0x11D | varies | yes |  |  |  |
 | 0x11E | 8 | yes | yes |  |  |
@@ -1306,7 +1306,7 @@ does something with the message.
 | 0x258 | varies | yes |  |  |  |
 | 0x259 | 4 | yes |  |  |  |
 | 0x25A | 20 | yes |  |  |  |
-| 0x25B | 20 | yes | yes | `EffectSourceData` | **Sends, not confirmed** |
+| 0x25B | 20 | yes | yes | `EffectSourceData` | **Sends** |
 | 0x25C | 176 | yes |  |  |  |
 | 0x25D | 20 | yes |  |  |  |
 | 0x25E | varies | yes | yes |  |  |
@@ -1373,21 +1373,21 @@ without the message number.
 |---|---|---|---|---|---|
 | 0x00 | 0x25B | varies | yes | `Move` | **Receives** |
 | 0x01 | 0x25A | 4 | yes | `Logout` | **Receives** |
-| 0x02 | 0x259 | 4 | yes | `SelectTarget` | **Receives, not confirmed** |
-| 0x03 | 0x258 | 1 | yes | `Attack` | **Receives, not confirmed** |
-| 0x04 | 0x25F | 4 |  | `ReviveInTown` | **Receives, not confirmed** |
+| 0x02 | 0x259 | 4 | yes | `SelectTarget` | **Receives** |
+| 0x03 | 0x258 | 1 | yes | `Attack` | **Receives** |
+| 0x04 | 0x25F | 4 |  | `ReviveInTown` | **Receives** |
 | 0x05 | 0x25E | 4 |  |  |  |
 | 0x06 | 0x25D | 8 | yes | `PickUp` | **Receives, not confirmed** |
 | 0x07 | 0x25C | 20 | yes | `StopMoving` | **Receives** |
-| 0x08 | 0x253 | 0 | yes | `ClearTarget` | **Receives, not confirmed** |
+| 0x08 | 0x253 | 0 | yes | `ClearTarget` | **Receives** |
 | 0x09 | 0x252 | 2 | yes | `ItemDetails` | **Receives, not confirmed** |
-| 0x0B | 0x250 | 1 |  | `BagDetails` | **Receives, not confirmed** |
-| 0x0C | 0x257 | 2 |  | `ExchangeItems` | **Receives, not confirmed** |
-| 0x0D | 0x256 | 6 |  | `MoveItem` | **Receives, not confirmed** |
-| 0x0E | 0x255 | 5 |  | `DropItem` | **Receives, not confirmed** |
+| 0x0B | 0x250 | 1 |  | `BagDetails` | **Receives** |
+| 0x0C | 0x257 | 2 |  | `ExchangeItems` | **Receives** |
+| 0x0D | 0x256 | 6 |  | `MoveItem` | **Receives** |
+| 0x0E | 0x255 | 5 |  | `DropItem` | **Receives** |
 | 0x0F | 0x254 | 1 |  | `DropEquipment` | **Receives, not confirmed** |
 | 0x10 | 0x24B | 2 |  | `ExchangeEquipment` | **Receives, not confirmed** |
-| 0x11 | 0x24A | 2 | yes | `Equip` | **Receives, not confirmed** |
+| 0x11 | 0x24A | 2 | yes | `Equip` | **Receives** |
 | 0x12 | 0x249 | 2 |  |  |  |
 | 0x13 | 0x248 | 12 |  |  |  |
 | 0x14 | 0x24F | 4 |  |  |  |
@@ -1401,20 +1401,20 @@ without the message number.
 | 0x20 | 0x27B | varies |  |  |  |
 | 0x21 | 0x27A | varies | yes | `Equipment` | **Receives** |
 | 0x22 | 0x279 | 2 |  |  |  |
-| 0x23 | 0x278 | 4 | yes | `Greet` | **Receives, not confirmed** |
+| 0x23 | 0x278 | 4 | yes | `Greet` | **Receives** |
 | 0x24 | 0x27F | 4 |  |  |  |
-| 0x25 | 0x27E | varies | yes | `NpcService` | **Receives, not confirmed** |
+| 0x25 | 0x27E | varies | yes | `NpcService` | **Receives** |
 | 0x27 | 0x27C | 3 | yes | `AllData` | **Receives** |
-| 0x28 | 0x273 | 11 | yes | `UseItem` | **Receives, not confirmed** |
-| 0x29 | 0x272 | varies | yes | `CastSkill` | **Receives, not confirmed** |
-| 0x2A | 0x271 | 0 | yes | `CancelAction` | **Receives, not confirmed** |
+| 0x28 | 0x273 | 11 | yes | `UseItem` | **Receives** |
+| 0x29 | 0x272 | varies | yes | `CastSkill` | **Receives** |
+| 0x2A | 0x271 | 0 | yes | `CancelAction` | **Receives** |
 | 0x2B | 0x270 | 5 |  |  |  |
 | 0x2C | 0x277 | 10 |  |  |  |
 | 0x2D | 0x276 | 8 |  |  |  |
-| 0x2E | 0x275 | 0 | yes | `SitDown` | **Receives, not confirmed** |
-| 0x2F | 0x274 | 0 | yes | `StandUp` | **Receives, not confirmed** |
+| 0x2E | 0x275 | 0 | yes | `SitDown` | **Receives** |
+| 0x2F | 0x274 | 0 | yes | `StandUp` | **Receives** |
 | 0x30 | 0x26B | 2 |  | `Emote` | **Receives, not confirmed** |
-| 0x31 | 0x26A | varies | yes | `Quest` | **Receives, not confirmed** |
+| 0x31 | 0x26A | varies | yes | `Quest` | **Receives** |
 | 0x32 | 0x269 | 4 |  |  |  |
 | 0x33 | 0x268 | 0 |  |  |  |
 | 0x35 | 0x26E | varies | yes | `ItemsDetails` | **Receives, not confirmed** |
@@ -1458,8 +1458,8 @@ without the message number.
 | 0x61 | 0x23A | 12 |  |  |  |
 | 0x62 | 0x239 | 0 |  |  |  |
 | 0x63 | 0x238 | 4 | yes | `Inspect` | **Receives, not confirmed** |
-| 0x64 | 0x23F | 4 | yes | `SummonPet` | **Receives, not confirmed** |
-| 0x65 | 0x23E | 0 |  | `RecallPet` | **Receives, not confirmed** |
+| 0x64 | 0x23F | 4 | yes | `SummonPet` | **Receives** |
+| 0x65 | 0x23E | 0 |  | `RecallPet` | **Receives** |
 | 0x66 | 0x23D | 4 |  | `BanishPet` | **Receives, not confirmed** |
 | 0x67 | 0x23C | varies |  |  |  |
 | 0x68 | 0x233 | varies |  |  |  |
@@ -1669,7 +1669,7 @@ without the message number.
 | 0x13E | 0x365 | 4 |  |  |  |
 | 0x13F | 0x364 | 9 |  |  |  |
 | 0x140 | 0x31B | varies |  |  |  |
-| 0x141 | 0x31A | 4 | yes | `LearnSkill` | **Receives, not confirmed** |
+| 0x141 | 0x31A | 4 | yes | `LearnSkill` | **Receives** |
 | 0x142 | 0x319 | 0 | yes | `AllDataReceived` | **Receives** |
 | 0x143 | 0x318 | 8 |  |  |  |
 | 0x144 | 0x31F | 5 |  |  |  |
