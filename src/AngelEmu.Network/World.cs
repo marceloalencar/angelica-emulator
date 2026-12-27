@@ -135,6 +135,8 @@ internal sealed partial class World
         {
             if (Find(characterId, session) is not Presence moving)
                 return;
+            if (moving.Position != position)
+                moving.Fighter.IsSitting = false;
             moving.Position = position;
             moving.Direction = direction ?? moving.Direction;
 
@@ -168,6 +170,17 @@ internal sealed partial class World
             }
             UpdateVisibleNpcs(moving);
             UpdateVisibleItems(moving);
+        }
+    }
+
+    public void Sit(int characterId, ClientSession session, bool sits)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not { Fighter.IsDead: false } character)
+                return;
+            character.Fighter.IsSitting = sits;
+            Show(characterId, session, sits ? new CharacterSatDownData(characterId) : new CharacterStoodUpData(characterId));
         }
     }
 

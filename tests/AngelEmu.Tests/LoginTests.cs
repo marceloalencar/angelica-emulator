@@ -658,6 +658,16 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.StartsWith("2000" + two + "0100" + "0000" + "7800000000000000" + "9600000000000000", await WaitForAsync(healer, "2000"));
         Assert.StartsWith("2600" + "0100" + "0000" + "7800000000000000" + "9600000000000000", await WaitForAsync(patient, "2600"));
 
+        // Sitting recovers faster: 1 as always, and 1 + 150 / 50.
+        await patient.SendAsync(patient.Encrypt(GameMessage("7502")));
+        Assert.Equal("6F00" + two, await WaitForAsync(patient, "6F00"));
+        int before = await ReadHealthAsync();
+        Assert.Equal(5, await ReadHealthAsync() - before);
+        await patient.SendAsync(patient.Encrypt(GameMessage("7402")));
+        Assert.Equal("7000" + two, await WaitForAsync(patient, "7000"));
+        before = await ReadHealthAsync();
+        Assert.Equal(1, await ReadHealthAsync() - before);
+
         // Without cast time. It runs faster for 2 seconds, and then as before.
         await healer.SendAsync(healer.Encrypt(GameMessage("0B02" + two + "00" + "01" + one)));
         Assert.Equal("5800", await WaitForAsync(healer, "5800", "5500"));
@@ -683,6 +693,9 @@ public sealed class LoginTests : IAsyncLifetime
         buff = await WaitForAsync(patient, "7D00");
         Assert.StartsWith("7D00" + two + "0100" + "1C00" + "0000" + "0100", buff);
         Assert.InRange(BitConverter.ToInt32(Convert.FromHexString(buff[^16..^8])) - end, 0, 5);
+
+        async Task<int> ReadHealthAsync() =>
+            BitConverter.ToInt32(Convert.FromHexString((await WaitForAsync(patient, "2600"))[12..20]));
 
         static string Speeds(float walk, float run) =>
             string.Concat(new[] { walk, run, 3, 5 }.Select(s => Convert.ToHexString(BitConverter.GetBytes(s))));

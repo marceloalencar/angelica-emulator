@@ -25,6 +25,9 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     // Not from the official server, where it is not known.
     private const long ProtectionTime = 30_000;
 
+    // Also not from the official server: sitting restores this part of the maximum every second.
+    private const int SittingPart = 50;
+
     private readonly List<Buff> _buffs = [];
     private long _protectedUntil = long.MinValue;
 
@@ -42,6 +45,10 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     public int Health { get; set; } = health is int h ? Math.Clamp(h, Math.Min(stats.Health, Math.Max(1, stats.Health / 10)), stats.Health) : stats.Health;
     public int Mana { get; set; } = mana is int m ? Math.Clamp(m, 0, stats.Mana) : stats.Mana;
     public bool IsDead => Health <= 0;
+
+    /// <summary>Who sits recovers faster, until it moves or attacks.</summary>
+    public bool IsSitting { get; set; }
+
     public ushort EquipmentChecksum { get; set; }
 
     /// <summary>When it last hit or was hit, as in <see cref="Environment.TickCount64"/>.</summary>
@@ -55,6 +62,7 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     public void StartFight()
     {
         LastFight = Environment.TickCount64;
+        IsSitting = false;
         _protectedUntil = long.MinValue;
     }
 
@@ -81,6 +89,17 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
             return;
         Health = (int)Math.Clamp((long)Health + health, 1, Stats.Health);
         Mana = (int)Math.Clamp((long)Mana + mana, 0, Stats.Mana);
+    }
+
+    /// <summary>For every second.</summary>
+    /// <returns>False when nothing changed.</returns>
+    public bool Recover()
+    {
+        if (IsDead || IsFighting || Health >= Stats.Health && Mana >= Stats.Mana)
+            return false;
+        Restore(Stats.HealthRecovery + (IsSitting ? 1 + Stats.Health / SittingPart : 0),
+            Stats.ManaRecovery + (IsSitting ? 1 + Stats.Mana / SittingPart : 0));
+        return true;
     }
 
     /// <summary>For who comes back to the world, before anything else.</summary>

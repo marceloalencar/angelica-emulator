@@ -125,6 +125,7 @@ internal sealed partial class World
         ShowStatus(target);
         if (!fighter.IsDead)
             return;
+        fighter.IsSitting = false;
         if (fighter.RemoveBuffs(_ => true))
             ShowBuffs(target);
 
@@ -145,13 +146,8 @@ internal sealed partial class World
     {
         foreach (Presence player in _characters.Values)
         {
-            Fighter fighter = player.Fighter;
-            if (fighter.IsDead || fighter.IsFighting
-                || fighter.Health >= fighter.Stats.Health && fighter.Mana >= fighter.Stats.Mana)
-                continue;
-            fighter.Health = Math.Min(fighter.Stats.Health, fighter.Health + fighter.Stats.HealthRecovery);
-            fighter.Mana = Math.Min(fighter.Stats.Mana, fighter.Mana + fighter.Stats.ManaRecovery);
-            ShowStatus(player);
+            if (player.Fighter.Recover())
+                ShowStatus(player);
         }
     }
 

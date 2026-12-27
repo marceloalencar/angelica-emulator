@@ -230,11 +230,11 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.SitDown:
-                world.Show(_character!.Id, this, new CharacterSatDownData(_character.Id));
+                world.Sit(_character!.Id, this, true);
                 break;
 
             case GameDataRequest.StandUp:
-                world.Show(_character!.Id, this, new CharacterStoodUpData(_character.Id));
+                world.Sit(_character!.Id, this, false);
                 break;
 
             case GameDataRequest.Emote:
