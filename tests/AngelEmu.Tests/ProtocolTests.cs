@@ -88,6 +88,29 @@ public class ProtocolTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(1024)]
+    public void CompressedStreamCanArriveInParts(int size)
+    {
+        Random random = new(2);
+        MppcCompressor compressor = new();
+        MppcDecompressor decompressor = new();
+        for (int i = 0; i < 20; i++)
+        {
+            byte[] data = new byte[random.Next(6000)];
+            int values = random.Next(1, 257);
+            for (int j = 0; j < data.Length; j++)
+                data[j] = (byte)(random.Next(values) + 256 - values);
+
+            List<byte> received = [];
+            foreach (byte[] part in compressor.Compress(data).Chunk(size))
+                received.AddRange(decompressor.DecompressPart(part));
+            Assert.Equal(data, received);
+        }
+    }
+
     [Fact]
     public void RepeatedDataShrinks()
     {

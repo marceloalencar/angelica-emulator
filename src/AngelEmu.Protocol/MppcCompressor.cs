@@ -74,7 +74,9 @@ public sealed class MppcCompressor
         while (_position < end)
             WriteLiteral(output, _history[_position++]);
 
-        WriteOffset(output, 0); // End of block
+        // End of block. The client only accepts something when at least 8 more bits follow
+        // it, so without this the end of each packet would wait for the next one.
+        WriteOffset(output, 0);
         output.PadToByte();
     }
 

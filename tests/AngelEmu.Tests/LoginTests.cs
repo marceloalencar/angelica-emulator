@@ -1549,7 +1549,7 @@ public sealed class LoginTests : IAsyncLifetime
                     return [];
                 byte[] data = buffer[..count];
                 _input?.Transform(data);
-                _framer.Append(_input == null ? data : _decompressor.Decompress(data));
+                _framer.Append(_input == null ? data : _decompressor.DecompressPart(data));
             }
         }
 
