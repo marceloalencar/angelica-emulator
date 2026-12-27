@@ -216,6 +216,8 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
         Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
 
+        Assert.Equal([2392, 2387], elements.ReadMonsters(new HashSet<int> { 44591 })[44591].Skills);
+
         GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 13641, 44674, 2974, 9305, 29029 });
         // The first NPC gives this quest, and the other one receives it, as seen in the client.
         NpcServices giver = catalog.FindServices(2974)!, taker = catalog.FindServices(9305)!;
@@ -279,6 +281,7 @@ public sealed class ClientDataTests : IDisposable
             }
             Assert.True(wrong.Count == 0, string.Join('\n', wrong));
             Assert.Equal((110, 642.7), (skills.Find(126)!.Levels[0].Attack!.Equipment, Math.Round(skills.Find(126)!.Levels[0].Attack!.Extra, 1)));
+            Assert.Equal((127, 1200), (skills.Find(2392)!.Class, skills.Find(2392)!.Levels[0].CastTime.TotalMilliseconds));
 
             static double Sum(SkillLevel level) => level.Attack!.Equipment + level.Attack.Extra + level.Attack.Later;
             static AttackEffect Round(AttackEffect e) => e with { Equipment = Math.Round(e.Equipment, 1), Extra = Math.Round(e.Extra, 1), Later = Math.Round(e.Later, 1) };

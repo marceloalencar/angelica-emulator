@@ -27,6 +27,7 @@ characters, and starts entering the world.
 | Bag, equipment, potions | Works |
 | Loot | Not confirmed |
 | Monsters fighting back, dying, reviving in a town | Works |
+| Monsters using their attack skills | Not confirmed, and their damage is an approximation |
 | NPCs: teleporting, teaching skills | Works |
 | NPCs: buying, selling, healing | Not confirmed |
 | Attack skills | Works. The damage of the main ones up to level 59 is not confirmed, and the one of the others is an approximation |

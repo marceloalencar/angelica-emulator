@@ -1104,19 +1104,20 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SkillsDoTheirDamage()
+    public async Task SkillsDoTheirDamageAndMonstersUseThem()
     {
         SkillInfo[] skills =
         [
             new(5, 8, SkillType.Attack, [new SkillLevel(1, 3, 0, 10, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(50))
-                { Attack = new AttackEffect(false) { Base = 200, Equipment = 50, Extra = 5, Later = 1000, Seconds = 3, Icon = 17 } }])
+                { Attack = new AttackEffect(false) { Base = 200, Equipment = 50, Extra = 5, Later = 1000, Seconds = 3, Icon = 17 } }]),
+            new(9, 127, SkillType.Attack, [new SkillLevel(0, 0, 0, 0, TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(600))])
         ];
         NpcSpawn[] npcs = [new(10, 1285, 219.6f, 1130, Health: 200, Experience: 7, RespawnSeconds: 60)];
         GameCatalog catalog = new(CharacterRules.Default,
             new Dictionary<int, ItemInfo> { [2] = new(2, ItemKind.Weapon, 1, 10, 50, 1) { Damage = 30, MaxDamage = 30, AttackInterval = 1, AttackRange = 3 } },
             new Dictionary<int, MonsterInfo>
             {
-                [10] = new(10, 25, 1, 1) { Damage = 4, MaxDamage = 4, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 4 }
+                [10] = new(10, 25, 1, 1) { Damage = 4, MaxDamage = 4, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 4, Skills = [9, 77] }
             }, new Dictionary<int, NpcServices>(), [], id => Array.Find(skills, s => s.Id == id));
         await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
         Assert.True(_accounts.TryCreate("other", Hash("secret")));
@@ -1137,6 +1138,13 @@ public sealed class LoginTests : IAsyncLifetime
         Assert.Equal("7C00" + monster + "0040" + new string('0', 68), await WaitForAsync(client, "7C00"));
         Assert.StartsWith("7D00" + monster + "0100" + "1100" + "0000" + "0100", await WaitForAsync(other, "7D00"));
         Assert.Equal("7B00", await WaitForAsync(client, "7B00"));
+
+        // It answers with its own skill: 4 * 2.5, and the defense takes a little.
+        Assert.Equal("5500" + monster + one + "09000000" + "5802" + "01", await WaitForAsync(client, "5500" + monster));
+        string hit = await WaitForAsync(client, "9000");
+        Assert.StartsWith("9000" + monster + "09000000" + "0900000000000000" + "7F", hit);
+        Assert.Equal(2 * (2 + 23), hit.Length);
+        Assert.StartsWith("8F00" + monster + one + "09000000" + "0900000000000000", await WaitForAsync(other, "8F00"));
 
         // Bleeding ends it.
         Assert.Equal("7A00" + monster + "E803000000000000", await WaitForAsync(client, "7A00"));

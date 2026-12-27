@@ -132,6 +132,9 @@ public sealed record MonsterInfo(int Level, int Health, int Experience, int Spir
     /// <summary>Attacks the players without being attacked first.</summary>
     public bool IsAggressive { get; init; }
 
+    /// <summary>What it uses while it fights. Some of the numbers may not be skills of monsters.</summary>
+    public IReadOnlyList<int> Skills { get; init; } = [];
+
     public int DropRolls { get; init; }
     public IReadOnlyList<float> DropCounts { get; init; } = [];
     public IReadOnlyList<Drop> Drops { get; init; } = [];

@@ -16,17 +16,70 @@ using AngelEmu.Protocol.Packets;
 
 namespace AngelEmu.Network;
 
-/// <summary>Damage that continues after a skill.</summary>
+/// <summary>The skills of the monsters, and damage that continues after a skill.</summary>
 internal sealed partial class World
 {
     // The same as in the official server.
     private const int DamageInterval = 3;
+
+    // Not from the client, where it is not known. The recorded skills did a little more than twice a normal hit.
+    private const float MonsterSkillPower = 2.5f;
+
+    // The class of the skills that only monsters have. The client's data about some monsters
+    // has other numbers in the place of the skills, and they are not of this class.
+    private const int MonsterClass = 127;
+
+    // As recorded. The client does not know it: these skills have no cooldown there.
+    private static readonly TimeSpan MonsterSkillInterval = TimeSpan.FromSeconds(10);
 
     // What is seen around who bleeds. The ones of the other effects are not known.
     private const int BleedingIcon = 17;
     private const int VisibleBleeding = 14;
 
     private readonly List<LaterDamage> _laterDamage = [];
+
+    /// <returns>True when the monster is using a skill, or just started one.</returns>
+    private bool ActWithSkill(Npc npc, MonsterInfo info, Presence target, long now)
+    {
+        if (npc.Skill is MonsterSkill current)
+        {
+            if (now < current.End)
+                return true;
+            npc.Skill = null;
+            Damage(npc, target, (int)(Roll(info.Damage, info.MaxDamage) * MonsterSkillPower), info, now,
+                damage => new OwnSkillDamageData(npc.Id, current.Id, damage), damage => new SkillHitSeenData(npc.Id, target.Id, current.Id, damage));
+            return true;
+        }
+        if (now < npc.NextAttack || info.Skills.Count == 0)
+            return false;
+
+        // Each one waits for its own time, also in the beginning of the fight.
+        npc.NextSkills ??= FindAttacks(info).ToDictionary(s => s.Id, s => now + GetInterval(s));
+        foreach (SkillInfo skill in FindAttacks(info))
+        {
+            if (now < npc.NextSkills.GetValueOrDefault(skill.Id))
+                continue;
+            SkillLevel numbers = skill.Levels[0];
+            npc.NextSkills[skill.Id] = now + GetInterval(skill);
+            npc.NextAttack = now + (long)(Math.Max(0.5f, info.AttackInterval) * 1000);
+            npc.Skill = new MonsterSkill(skill.Id, now + (long)numbers.CastTime.TotalMilliseconds);
+            ShowToViewers(npc, new SkillCastData(npc.Id, target.Id, skill.Id, (ushort)Math.Min(numbers.CastTime.TotalMilliseconds, ushort.MaxValue), 1));
+            return true;
+        }
+        return false;
+    }
+
+    // TODO: the ones that weaken the characters or help the monsters.
+    private IEnumerable<SkillInfo> FindAttacks(MonsterInfo info)
+    {
+        return info.Skills.Select(_catalog.FindSkill).OfType<SkillInfo>().Where(s => s is { Type: SkillType.Attack, Class: MonsterClass, Levels.Count: > 0 });
+    }
+
+    private static long GetInterval(SkillInfo skill)
+    {
+        TimeSpan cooldown = skill.Levels[0].Cooldown;
+        return (long)(cooldown > TimeSpan.Zero ? cooldown : MonsterSkillInterval).TotalMilliseconds;
+    }
 
     private void ShowToViewers(Npc npc, params GameData[] items)
     {
@@ -84,6 +137,9 @@ internal sealed partial class World
             new BuffsData(npc.Id, [.. effects.Select(d => new ActiveBuff(d.Icon, d.End))])
         ];
     }
+
+    /// <param name="End">As in <see cref="Environment.TickCount64"/>.</param>
+    private sealed record MonsterSkill(int Id, long End);
 
     /// <param name="damage">Each time.</param>
     private sealed class LaterDamage(int attackerId, ClientSession session, Npc npc, int skillId, int damage, int icon, DateTimeOffset end)

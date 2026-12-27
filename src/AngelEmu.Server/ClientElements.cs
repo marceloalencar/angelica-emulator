@@ -116,6 +116,7 @@ public sealed class ClientElements
             AttackInterval = ReadSingle(r, 676),
             RunSpeed = ReadSingle(r, 736),
             IsAggressive = ReadInt32(r, 772) == 1,
+            Skills = [.. Enumerable.Range(0, 4).Select(i => ReadInt32(r, 1716 + 4 * i)).Where(id => id > 0)],
             DropCounts = [.. Enumerable.Range(0, 4).Select(i => ReadSingle(r, 1284 + 4 * i))],
             DropRolls = Math.Clamp(ReadInt32(r, 1300), 0, 100),
             Drops = [.. Enumerable.Range(0, 32).Select(i => new Drop(ReadInt32(r, 1308 + 8 * i), ReadSingle(r, 1312 + 8 * i)))

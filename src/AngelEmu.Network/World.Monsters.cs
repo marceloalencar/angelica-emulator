@@ -94,16 +94,21 @@ internal sealed partial class World
             {
                 float range = Math.Max(MinAttackRange, info.AttackRange);
                 float distance = target.Position.DistanceTo(npc.Position);
+                if (npc.Skill != null)
+                {
+                    ActWithSkill(npc, info, target, now);
+                    return false;
+                }
                 if (distance > range)
                     return Walk(npc, info, target.Position, distance - range / 2);
-                if (now >= npc.NextAttack)
+                if (!ActWithSkill(npc, info, target, now) && now >= npc.NextAttack)
                 {
                     npc.NextAttack = now + (long)(Math.Max(0.5f, info.AttackInterval) * 1000);
                     Hit(npc, info, target, now);
                 }
                 return false;
             }
-            npc.TargetId = null;
+            npc.StopFight();
         }
 
         // Back to its place, where it recovers.
@@ -141,11 +146,26 @@ internal sealed partial class World
 
     private void Hit(Npc npc, MonsterInfo info, Presence target, long now)
     {
+        Damage(npc, target, Roll(info.Damage, info.MaxDamage), info, now,
+            damage => new OwnDamageData(npc.Id, damage, (byte)Math.Clamp(info.AttackInterval * 20, 1, 255)));
+    }
+
+    /// <param name="describe">Tells the player about it, from what remained of the damage.</param>
+    /// <param name="describeToOthers">The same for those who see the player, or null for nothing.</param>
+    private void Damage(Npc npc, Presence target, int damage, MonsterInfo info, long now,
+        Func<int, GameData> describe, Func<int, GameData>? describeToOthers = null)
+    {
         Fighter fighter = target.Fighter;
-        int damage = Reduce(Roll(info.Damage, info.MaxDamage), fighter.Stats.Defense, info.Level);
+        damage = Reduce(damage, fighter.Stats.Defense, info.Level);
         fighter.Health = Math.Max(0, fighter.Health - damage);
         fighter.LastFight = now;
-        target.Session.Post(new GameDataPacket(new OwnDamageData(npc.Id, damage, (byte)Math.Clamp(info.AttackInterval * 20, 1, 255))));
+        target.Session.Post(new GameDataPacket(describe(damage)));
+        if (describeToOthers != null)
+        {
+            GameDataPacket seen = new(describeToOthers(damage));
+            foreach (Presence other in target.Visible)
+                other.Session.Post(seen);
+        }
         ShowStatus(target);
         if (!fighter.IsDead)
             return;
@@ -153,7 +173,7 @@ internal sealed partial class World
         if (fighter.RemoveBuffs(_ => true))
             ShowBuffs(target);
 
-        npc.TargetId = null;
+        npc.StopFight();
         target.Session.Post(new GameDataPacket(new OwnDeathData(npc.Id, target.Position)));
         GameDataPacket death = new(new CharacterDiedData(npc.Id, target.Id));
         foreach (Presence other in target.Visible)

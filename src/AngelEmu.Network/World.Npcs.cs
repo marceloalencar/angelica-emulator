@@ -246,7 +246,7 @@ internal sealed partial class World
         {
             npc.Health = npc.MaxHealth;
             npc.Position = npc.Spawn.Position;
-            npc.TargetId = null;
+            npc.StopFight();
             npc.IsPresent = true;
             foreach (Presence player in _characters.Values)
                 UpdateVisibleNpcs(player);
@@ -309,6 +309,19 @@ internal sealed partial class World
 
         /// <summary>As in <see cref="Environment.TickCount64"/>.</summary>
         public long NextAttack { get; set; }
+
+        /// <summary>The one that it is using, or null.</summary>
+        public MonsterSkill? Skill { get; set; }
+
+        /// <summary>When it can use each one, or null before the fight.</summary>
+        public Dictionary<int, long>? NextSkills { get; set; }
+
+        public void StopFight()
+        {
+            TargetId = null;
+            Skill = null;
+            NextSkills = null;
+        }
 
         /// <summary>When the idle animation starts or stops.</summary>
         public long NextAnimation { get; set; }
