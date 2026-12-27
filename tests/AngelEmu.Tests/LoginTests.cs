@@ -565,6 +565,7 @@ public sealed class LoginTests : IAsyncLifetime
 
         // The skills window only teaches the ones of the character's class.
         await client.SendAsync(client.Encrypt(GameMessage("1A03" + "06000000")));
+        Assert.Equal("1900" + "16000000", await WaitForAsync(client, "1900", "5F00"));
         await client.SendAsync(client.Encrypt(GameMessage("1A03" + "07000000")));
         Assert.Equal("5F00" + "07000000" + "01000000", await WaitForAsync(client, "5F00"));
         await WaitForAsync(client, "0B00" + weak);

@@ -36,6 +36,16 @@ public abstract record GameData(ushort Id)
     protected abstract void WriteBody(PacketWriter writer);
 }
 
+/// <summary>One that only has integers.</summary>
+public abstract record NumbersData(ushort Id, params int[] Numbers) : GameData(Id)
+{
+    protected sealed override void WriteBody(PacketWriter writer)
+    {
+        foreach (int number in Numbers)
+            writer.WriteInt32LittleEndian(number);
+    }
+}
+
 /// <summary>Carries one or more <see cref="GameData"/>.</summary>
 public sealed record GameDataPacket(params GameData[] Items) : ServerPacket(PacketId.GameData)
 {
@@ -243,6 +253,27 @@ public sealed record PingData(byte[] Stamp) : GameData(0x123)
 public sealed record CharacterLeftData(int CharacterId) : GameData(0xA5)
 {
     protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+/// <summary>Something that the player asked for was refused. The client shows the reason.</summary>
+public sealed record RefusedData(RefusalReason Reason) : NumbersData(0x19, (int)Reason);
+
+/// <summary>The numbers of the texts in the client's configs/server_error.txt.</summary>
+public enum RefusalReason
+{
+    WrongTarget = 1,
+    TooFar = 2,
+    CannotPickUp = 6,
+    BagIsFull = 7,
+    CannotEquip = 8,
+    ServiceNotAvailable = 14,
+    NotEnoughMoney = 16,
+    ItemNotAvailable = 18,
+    QuestNotAvailable = 19,
+    SkillNotAvailable = 20,
+    CannotLearnSkill = 22,
+    CannotHatch = 76,
+    CannotRestoreEgg = 77
 }
 
 /// <summary>Ends the reply to <see cref="GameDataRequest.AllData"/>.</summary>

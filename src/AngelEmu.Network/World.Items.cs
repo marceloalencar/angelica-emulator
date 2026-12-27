@@ -53,7 +53,10 @@ internal sealed partial class World
                 return;
 
             if (keep(ground.Item.Template, ground.Count) is not GameDataPacket received)
+            {
+                session.Post(new GameDataPacket(new RefusedData(RefusalReason.BagIsFull)));
                 return;
+            }
             GameDataPacket taken = new(new ItemTakenData(itemId, characterId));
             _items.Remove(ground);
             foreach (Presence other in _characters.Values)

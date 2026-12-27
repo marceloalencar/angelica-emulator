@@ -215,6 +215,7 @@ internal sealed partial class ClientSession
         if (!inventory.TryEquip(slot, equipmentSlot, new CharacterInfo(character.Info).Class, catalog.Rules.GetStats(character)))
         {
             logger.LogInformation("Character {Name} cannot use the item in slot {Slot} as equipment {Equipment}", character.Name, slot, equipmentSlot);
+            Refuse(RefusalReason.CannotEquip);
             return;
         }
         Post(new GameDataPacket(new ItemEquippedData(slot, equipmentSlot,
@@ -306,6 +307,7 @@ internal sealed partial class ClientSession
         if (world.FindServices(character.Id, this) is not NpcServices services)
         {
             logger.LogInformation("Character {Name} asked for service {Service}, but talks with nobody who has it", character.Name, request.Service);
+            Refuse(RefusalReason.ServiceNotAvailable);
             return;
         }
         switch (request.Service)
@@ -336,6 +338,7 @@ internal sealed partial class ClientSession
                 {
                     logger.LogInformation("Character {Name} cannot teleport to {Number}, which needs level {Level} and {Price} coins",
                         character.Name, number, destination?.Level, destination?.Price);
+                    Refuse(destination != null && character.Money < destination.Price ? RefusalReason.NotEnoughMoney : RefusalReason.ServiceNotAvailable);
                     break;
                 }
                 Teleport(destination.Position);

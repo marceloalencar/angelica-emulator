@@ -52,11 +52,13 @@ internal sealed partial class ClientSession
             || catalog.FindItem(egg) is not { Kind: ItemKind.Egg, Mount: MountInfo mount } info || character.Money < info.HatchPrice)
         {
             logger.LogInformation("Character {Name} cannot hatch item {Item}: it is not the egg of a mount, or there is not enough money", character.Name, egg);
+            Refuse(RefusalReason.CannotHatch);
             return;
         }
         if (_pets!.TryAdd(mount.Template, egg) is not OwnPet pet)
         {
             logger.LogInformation("Character {Name} has no place for another pet", character.Name);
+            Refuse(RefusalReason.CannotHatch);
             return;
         }
         TryPay(info.HatchPrice);
@@ -72,6 +74,7 @@ internal sealed partial class ClientSession
             || character.Money < info.RestorePrice || Keep(pet.Egg, 1) is not GameDataPacket received)
         {
             logger.LogInformation("Character {Name} cannot turn pet {Index} into an egg: there is not enough money or room, or no such pet", character.Name, index);
+            Refuse(RefusalReason.CannotRestoreEgg);
             return;
         }
         TryPay(info.RestorePrice);

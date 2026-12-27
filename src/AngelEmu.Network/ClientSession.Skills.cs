@@ -48,6 +48,7 @@ internal sealed partial class ClientSession
             || skill.Class != new CharacterInfo(character.Info).Class && (teacher == null || skill.Class != SkillInfo.AnyClass))
         {
             logger.LogInformation("Character {Name} cannot learn level {Level} of skill {Skill} here", character.Name, level, skillId);
+            Refuse(RefusalReason.CannotLearnSkill);
             return;
         }
         // TODO: some skills also need others, or a book.
@@ -56,6 +57,7 @@ internal sealed partial class ClientSession
         {
             logger.LogInformation("Character {Name} needs level {RequiredLevel}, {Spirit} of spirit and {Money} coins for level {Level} of skill {Skill}",
                 character.Name, next.RequiredLevel, next.Spirit, next.Money, level, skillId);
+            Refuse(character.Money < next.Money ? RefusalReason.NotEnoughMoney : RefusalReason.CannotLearnSkill);
             return;
         }
         character.Spirit -= next.Spirit;

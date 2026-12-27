@@ -432,6 +432,9 @@ internal sealed partial class ClientSession
         return ids;
     }
 
+    /// <summary>The client shows the reason to the player.</summary>
+    private void Refuse(RefusalReason reason) => Post(new GameDataPacket(new RefusedData(reason)));
+
     private async Task SendBaseInfoAsync(BaseInfoRequest request, CancellationToken cancellation)
     {
         foreach (int id in request.Targets.Take(MaxCharactersPerRequest))
