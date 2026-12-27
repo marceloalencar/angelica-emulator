@@ -88,6 +88,9 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public MountInfo? Mount { get; init; }
     public int HatchPrice { get; init; }
 
+    /// <summary>What it costs to turn the pet into the egg again.</summary>
+    public int RestorePrice { get; init; }
+
     // Of the genies.
     public float GrowthFactor { get; init; }
     public IReadOnlyList<int> Skills { get; init; } = [];

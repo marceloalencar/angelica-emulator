@@ -1159,7 +1159,7 @@ public sealed class LoginTests : IAsyncLifetime
             new Dictionary<int, ItemInfo>
             {
                 [1] = new(1, ItemKind.Wings, 1, 1, 1, 1 << 12) { FlySpeed = 1, FastFlySpeed = 2, FlyTime = 900, TimePerElement = 15, Level = 1 },
-                [2] = new(2, ItemKind.Egg, 1, 0, 0) { Mount = horse, HatchPrice = 100 }
+                [2] = new(2, ItemKind.Egg, 1, 0, 0) { Mount = horse, HatchPrice = 100, RestorePrice = 5 }
             },
             new Dictionary<int, MonsterInfo>(),
             new Dictionary<int, NpcServices> { [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) }, []);
@@ -1169,7 +1169,7 @@ public sealed class LoginTests : IAsyncLifetime
         const string one = "01000000", talker = "01001084";
         using TestClient client = await EnterWorldAsync("test", "Pilot", 1, port: server.Port, prepare: character =>
         {
-            character.Money = 150;
+            character.Money = 250;
             character.Items = """[{"Bag":1,"Slot":12,"Template":1,"Count":1},{"Bag":0,"Slot":5,"Template":2,"Count":1}]""";
         });
         await client.SendAsync(client.Encrypt(GameMessage("7C02")));
@@ -1194,7 +1194,7 @@ public sealed class LoginTests : IAsyncLifetime
         await client.SendAsync(client.Encrypt(GameMessage("7802" + talker)));
         await client.SendAsync(client.Encrypt(GameMessage(hatch)));
         await client.SendAsync(client.Encrypt(GameMessage(hatch)));
-        Assert.StartsWith("5200" + "32000000", await WaitForAsync(client, "5200"));
+        Assert.StartsWith("5200" + "96000000", await WaitForAsync(client, "5200"));
         string pet = await WaitForAsync(client, "E700");
         Assert.StartsWith("E700" + "00000000" + "00000000" + "01000000" + "00000000" + "32000000" + "00000000" + "02000000" + "00000000" + "0000803F" + "0100", pet);
         Assert.Equal(2 * (2 + 4 + 192), pet.Length);
@@ -1219,13 +1219,27 @@ public sealed class LoginTests : IAsyncLifetime
         await client.SendAsync(client.Encrypt(GameMessage(wings)));
         Assert.Equal("EC00", await WaitForAsync(client, "EC00", "E300"));
 
+        // Turns the pet into the egg again while riding it, once, and hatches it.
+        await client.SendAsync(client.Encrypt(GameMessage(wings)));
+        await client.SendAsync(client.Encrypt(GameMessage("3F02" + "00000000")));
+        Assert.Equal("E300" + one + "32000000" + "0000", await WaitForAsync(client, "E300"));
+        const string restore = "7E02" + "1D000000" + "04000000" + "00000000";
+        await client.SendAsync(client.Encrypt(GameMessage(restore)));
+        await client.SendAsync(client.Encrypt(GameMessage(restore)));
+        Assert.StartsWith("5200" + "91000000", await WaitForAsync(client, "5200"));
+        Assert.Equal("E300" + one + "00000000" + "0000", await WaitForAsync(client, "E300"));
+        Assert.Equal("E800" + "00000000" + "32000000", await WaitForAsync(client, "E800"));
+        Assert.Equal("1F00" + "02000000" + "0000000000000000" + "01000000" + "01000000" + "00" + "00", await WaitForAsync(client, "1F00"));
+        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "1C000000" + "08000000" + "00000000" + "02000000")));
+        Assert.StartsWith("E700" + "00000000", await WaitForAsync(client, "E700"));
+
         // Lets the pet go. Everything is kept.
         await client.SendAsync(client.Encrypt(GameMessage("3D02" + "00000000")));
         Assert.Equal("E800" + "00000000" + "32000000", await WaitForAsync(client, "E800"));
         await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
         await WaitForAsync(client, "A500");
         Character stored = _characters.Find(1)!;
-        Assert.Equal(("{}", 50), (stored.Pets, stored.Money));
+        Assert.Equal(("{}", 45), (stored.Pets, stored.Money));
         Assert.Empty(new Inventory(stored, catalog)[Bag.Inventory]);
     }
 

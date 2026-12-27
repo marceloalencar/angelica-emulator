@@ -288,6 +288,7 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     public const int AcceptQuest = 7;
     public const int LearnSkill = 9;
     public const int HatchPet = 0x1C;
+    public const int RestoreEgg = 0x1D;
 
     private const int MaxItems = 256;
 

@@ -32,7 +32,7 @@ characters, and starts entering the world.
 | NPCs: buying, selling, healing | Not confirmed |
 | Attack skills | Works. The damage of the main ones up to level 59 is not confirmed, and the one of the others is an approximation |
 | Wings and flying | Not confirmed. Without the faster flight |
-| Pets: hatching, riding, letting go | Not confirmed. Only the ones to ride |
+| Pets: hatching, riding, turning into an egg, letting go | Not confirmed. Only the ones to ride |
 | Genies: experience and levels | Not confirmed. Without their skills and attributes |
 | Reputation | Not confirmed |
 | Items that start quests | Not confirmed |

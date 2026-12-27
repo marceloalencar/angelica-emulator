@@ -356,6 +356,10 @@ internal sealed partial class ClientSession
                 Unlock(Bag.Inventory, (ushort)place);
                 break;
 
+            case NpcServiceRequest.RestoreEgg:
+                RestoreEgg(request.ParseNumber());
+                break;
+
             case NpcServiceRequest.LearnSkill:
                 Learn(services, request.ParseNumber());
                 break;

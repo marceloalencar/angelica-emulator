@@ -64,6 +64,21 @@ internal sealed partial class ClientSession
         Post(new GameDataPacket(new PetAddedData(pet), new ItemUsedData(Bag.Inventory, (byte)slot, egg, 1)));
     }
 
+    /// <summary>Turns a pet into the egg that it came from.</summary>
+    private void RestoreEgg(int index)
+    {
+        Character character = _character!;
+        if (_pets!.Find(index) is not OwnPet pet || catalog.FindItem(pet.Egg) is not ItemInfo info
+            || character.Money < info.RestorePrice || Keep(pet.Egg, 1) is not GameDataPacket received)
+        {
+            logger.LogInformation("Character {Name} cannot turn pet {Index} into an egg: there is not enough money or room, or no such pet", character.Name, index);
+            return;
+        }
+        TryPay(info.RestorePrice);
+        Banish(index);
+        Post(received);
+    }
+
     private void Summon(int index)
     {
         Character character = _character!;

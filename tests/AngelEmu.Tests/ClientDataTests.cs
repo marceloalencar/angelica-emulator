@@ -223,7 +223,7 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal("84030000" + "84030000" + "0100" + "0100" + "18400000" + "0F000000" + "0000803F" + "00000040" + "01000302", Convert.ToHexString(items[45781].CreateData()));
         ItemInfo egg = items[56628];
         Assert.Equal(new MountInfo(56627, 56628, 1, 0x1FFFF, 10), egg.Mount);
-        Assert.Equal(10_000, egg.HatchPrice);
+        Assert.Equal((10_000, 1), (egg.HatchPrice, egg.RestorePrice));
         Assert.Equal("01000000" + "FFFF0100" + "00000000" + "33DD0000" + "00000000" + "34DD0000" + "00000000" + "01000000" + new string('0', 56),
             Convert.ToHexString(egg.CreateData()));
         ItemInfo genie = items[23753];

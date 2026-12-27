@@ -223,6 +223,7 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> eggs = ReadRecords(Eggs).Select(r => new ItemInfo(ReadInt32(r, 0), ItemKind.Egg, Stack(r, 608), 0, 0)
         {
             HatchPrice = Math.Max(0, ReadInt32(r, 612)),
+            RestorePrice = Math.Max(0, ReadInt32(r, 616)),
             Mount = mounts.TryGetValue(ReadInt32(r, 324), out byte[]? pet)
                 ? new MountInfo(ReadInt32(pet, 0), ReadInt32(r, 0), ReadInt32(pet, 464), ReadInt32(pet, 456), ReadSingle(pet, 512)) : null
         });
