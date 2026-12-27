@@ -76,6 +76,20 @@ public sealed record OwnSkillCompletedData() : GameData(0x58)
     }
 }
 
+/// <summary>The animation after <see cref="OwnSkillCompletedData"/> also ended.</summary>
+public sealed record OwnSkillFinishedData() : GameData(0x7B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+    }
+}
+
+/// <summary>What learning a skill cost.</summary>
+public sealed record SpiritSpentData(int Amount) : GameData(0x5E)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(Amount);
+}
+
 /// <summary>For the player who used the skill.</summary>
 public sealed record SkillResultData(int TargetId, int SkillId, long Damage, byte Speed) : GameData(0x8E)
 {

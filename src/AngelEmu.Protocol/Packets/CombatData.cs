@@ -236,3 +236,13 @@ public sealed record CharacterRevivedData(int CharacterId, Position Position) : 
         writer.WritePosition(Position);
     }
 }
+
+/// <summary>The player took money from a monster. The total is in <see cref="MoneyData"/>.</summary>
+public sealed record MoneyPickedUpData(int Amount) : GameData(0x1E)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Amount);
+        writer.WriteByte(1);                        // Always 1 when recorded
+    }
+}

@@ -23,12 +23,16 @@ namespace AngelEmu.Network;
 /// <summary>Learning and using skills.</summary>
 internal sealed partial class ClientSession
 {
+    // Between casting a skill and the end of its animation. It depends on the skill, and this is the average of the recorded ones.
+    private static readonly TimeSpan AnimationTime = TimeSpan.FromSeconds(0.8);
+
     // TODO: find the damage of each skill. The client only has it inside the descriptions.
     private const float SkillDamage = 1.5f;
     private const float SkillDamagePerLevel = 0.1f;
 
     private readonly Dictionary<int, long> _nextCast = [];
     private Dictionary<int, int> _skills = [];
+    private int _lastCast;
 
     private static Dictionary<int, int> ReadSkills(Character character)
     {
@@ -57,7 +61,7 @@ internal sealed partial class ClientSession
         character.Spirit -= next.Spirit;
         _skills[skillId] = level;
         character.Skills = JsonSerializer.Serialize(_skills);
-        Post(new GameDataPacket(new SkillLearnedData(skillId, level)));
+        Post(new GameDataPacket(new SpiritSpentData(next.Spirit), new SkillLearnedData(skillId, level)));
         PostStatus();
     }
 
@@ -85,8 +89,17 @@ internal sealed partial class ClientSession
             return;
 
         StopAttack();
+        _lastCast++;
         _attack = new CancellationTokenSource();
         _ = CastAsync(_character!, skill, level, target, _attack.Token);
+    }
+
+    /// <param name="number">Another one means that the player already used another skill.</param>
+    private async Task FinishCastAsync(Character character, int number)
+    {
+        await Task.Delay(AnimationTime);
+        if (_lastCast == number)
+            PostInWorld(character, new GameDataPacket(new OwnSkillFinishedData()));
     }
 
     private async Task CastAsync(Character character, SkillInfo skill, int level, int target, CancellationToken cancellation)
@@ -104,6 +117,7 @@ internal sealed partial class ClientSession
 
             _nextCast[skill.Id] = Environment.TickCount64 + (long)numbers.Cooldown.TotalMilliseconds;
             PostInWorld(character, new GameDataPacket(new OwnSkillCompletedData(), new CooldownData(CooldownData.FirstSkill + skill.Id, numbers.Cooldown)));
+            _ = FinishCastAsync(character, _lastCast);
             if (instant)
                 world.Show(character.Id, this, new InstantSkillCastData(character.Id, target, skill.Id, (byte)level));
             if (numbers.Support is SupportEffect support)

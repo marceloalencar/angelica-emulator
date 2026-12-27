@@ -93,6 +93,8 @@ internal sealed partial class ClientSession
         characters.Update(character);
         await kill.Death;
         PostInWorld(character, new GameDataPacket(new ExperienceGainedData(kill.Experience, kill.Spirit)));
+        if (kill.Money > 0)
+            PostInWorld(character, new GameDataPacket(new MoneyPickedUpData(kill.Money)));
         AddMoney(character, kill.Money);
         lock (_stateLock)
         {
