@@ -149,6 +149,8 @@ internal sealed partial class World
     {
         if (DescribeEffects(player) is { Effects.Count: > 0 } effects)
             to.Session.Post(new GameDataPacket(effects));
+        if (player.Team != null)
+            to.Session.Post(new GameDataPacket(DescribeTeamState(player)));
     }
 
     private static VisibleEffectsData DescribeEffects(Presence player)

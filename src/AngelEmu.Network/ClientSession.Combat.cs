@@ -102,6 +102,29 @@ internal sealed partial class ClientSession
         });
     }
 
+    /// <summary>An item that someone of the team picked up for this character. Does not wait for anything.</summary>
+    public void Receive(int characterId, int template, int count)
+    {
+        _ = Task.Run(() =>
+        {
+            lock (_stateLock)
+            {
+                if (!_inWorld || _character is not Character character || character.Id != characterId)
+                    return;
+                if (Keep(template, count) is GameDataPacket received)
+                {
+                    Post(received);
+                    characters.Update(character);
+                }
+                else
+                {
+                    Refuse(RefusalReason.BagIsFull);
+                    world.Drop(characterId, this, template, count);
+                }
+            }
+        });
+    }
+
     /// <summary>What a kill gives. Completes after the monster fell.</summary>
     private async Task ReceiveAsync(Character character, World.Kill kill)
     {

@@ -25,7 +25,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AngelEmu.Tests;
 
 /// <summary>Drives a real listener over TCP, as the game client would.</summary>
-public sealed class LoginTests : IAsyncLifetime
+public sealed partial class LoginTests : IAsyncLifetime
 {
     private static readonly ServerInfo Server = new([1, 2, 3], false, true, true, true, 1.5);
 

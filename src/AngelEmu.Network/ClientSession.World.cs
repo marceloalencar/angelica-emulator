@@ -70,6 +70,7 @@ internal sealed partial class ClientSession
         _fighter = new Fighter(
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
+            Cultivation = (byte)_character.Cultivation,
             EquipmentChecksum = _inventory.EquipmentChecksum,
             Genie = DescribeGenie()
         };
@@ -299,7 +300,7 @@ internal sealed partial class ClientSession
                 break;
 
             case GameDataRequest.Equipment:
-                foreach (int id in ParseEquipmentRequest(request.Data))
+                foreach (int id in ParseIds(request.Data))
                 {
                     if (characters.Find(id) is Character wearer)
                         await SendAsync(new GameDataPacket(DescribeEquipment(id, new Inventory(wearer, catalog))), cancellation);
@@ -321,7 +322,7 @@ internal sealed partial class ClientSession
                 break;
 
             default:
-                if (TryHandleItems(request))
+                if (TryHandleItems(request) || TryHandleTeam(request))
                     break;
                 if (AnswerMissingFeature(request) is ServerPacket[] answer)
                 {
@@ -418,6 +419,10 @@ internal sealed partial class ClientSession
                 world.Broadcast(new WorldChat(_character!.Id, _character.Name, message));
                 break;
 
+            case PublicChatRequest.Team:
+                world.SayToTeam(_character!.Id, this, new ChatMessage(_character.Id, _character.Level, message));
+                break;
+
             default:
                 logger.LogWarning("Chat channel {Channel} is not supported yet", message.Channel);
                 break;
@@ -452,7 +457,8 @@ internal sealed partial class ClientSession
         }
     }
 
-    private static int[] ParseEquipmentRequest(ReadOnlySpan<byte> data)
+    /// <summary>Characters or NPCs, after how many there are.</summary>
+    private static int[] ParseIds(ReadOnlySpan<byte> data)
     {
         PacketReader reader = new(data);
         int[] ids = new int[Math.Min(reader.ReadUInt16LittleEndian(), (ushort)MaxCharactersPerRequest)];

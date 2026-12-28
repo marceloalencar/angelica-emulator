@@ -181,6 +181,39 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>The client measures the time until the same number comes back.</summary>
     public const ushort Ping = 0x80;
 
+    /// <summary>With the character. Everything about teams comes from the client's code, since it was not recorded.</summary>
+    public const ushort InviteToTeam = 0x1B;
+
+    /// <summary>With the leader and the number of <see cref="TeamInvitationData"/>.</summary>
+    public const ushort AcceptTeamInvitation = 0x1C;
+    public const ushort RefuseTeamInvitation = 0x1D;
+    public const ushort LeaveTeam = 0x1E;
+    public const ushort KickFromTeam = 0x1F;
+
+    /// <summary>Asks for <see cref="TeamMemberPositionData"/> of some members, after their count.</summary>
+    public const ushort TeamPositions = 0x20;
+
+    /// <summary>The player teleported, and wants the others to know where it is.</summary>
+    public const ushort ShowPositionToTeam = 0x58;
+    public const ushort AskToJoinTeam = 0x41;
+
+    /// <summary>With who asked, and if the leader accepts it.</summary>
+    public const ushort AnswerTeamJoinRequest = 0x42;
+    public const ushort ChangeTeamLeader = 0x48;
+
+    /// <summary>With two places of the team's window.</summary>
+    public const ushort MoveInTeam = 0x13D;
+
+    /// <summary>See <see cref="PickUpMode"/>. The first one is for before there is a team.</summary>
+    public const ushort SetPickUpMode = 0x22;
+    public const ushort ChangePickUpMode = 0x13E;
+
+    /// <summary>Answers <see cref="PickUpModeVoteData"/>.</summary>
+    public const ushort VoteOnPickUpMode = 0x13F;
+
+    /// <summary>Selects what someone of the team has selected.</summary>
+    public const ushort SelectTargetOf = 0x32;
+
     // Most of the next ones belong to features that don't exist yet. The answers are the ones for a new character.
 
     /// <summary>See <see cref="CastGenieSkillRequest"/>.</summary>

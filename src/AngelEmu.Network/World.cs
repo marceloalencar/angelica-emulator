@@ -258,6 +258,9 @@ internal sealed partial class World
 
     private void Remove(Presence leaving)
     {
+        if (leaving.Team != null)
+            RemoveFromTeam(leaving, TeamLeaveReason.Left);
+        ForgetQuestions(leaving.Id);
         _characters.Remove(leaving.Id);
         foreach (Presence other in leaving.Visible)
         {
@@ -288,6 +291,14 @@ internal sealed partial class World
 
         /// <summary>The character or NPC that the player selected, or null.</summary>
         public int? TargetId { get; set; }
+
+        public Team? Team { get; set; }
+
+        /// <summary>In the team's window.</summary>
+        public int TeamPlace { get; set; }
+
+        /// <summary>For the team that it may create.</summary>
+        public PickUpMode PickUpMode { get; set; } = PickUpMode.Free;
 
         public NearbyCharacter Describe() =>
             new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0);

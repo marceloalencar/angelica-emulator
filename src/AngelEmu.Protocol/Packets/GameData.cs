@@ -278,12 +278,17 @@ public enum RefusalReason
     CannotPickUp = 6,
     BagIsFull = 7,
     CannotEquip = 8,
+    CannotInvite = 10,
+    CannotJoin = 11,
+    AlreadyInvited = 12,
+    InvitationExpired = 13,
     ServiceNotAvailable = 14,
     NotEnoughMoney = 16,
     ItemNotAvailable = 18,
     QuestNotAvailable = 19,
     SkillNotAvailable = 20,
     CannotLearnSkill = 22,
+    TeamRequestRefused = 38,
     CannotHatch = 76,
     CannotRestoreEgg = 77
 }

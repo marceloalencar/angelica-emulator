@@ -21,6 +21,7 @@ public sealed record PublicChatRequest(byte Channel, byte Emotion, byte[] Text, 
 {
     public const byte Local = 0;
     public const byte World = 1;
+    public const byte Team = 2;
 
     public static PublicChatRequest Parse(ReadOnlySpan<byte> body)
     {
@@ -33,7 +34,7 @@ public sealed record PublicChatRequest(byte Channel, byte Emotion, byte[] Text, 
     }
 }
 
-/// <summary>Something said nearby. The client finds out the name from the id.</summary>
+/// <summary>Something said nearby or in the team. The client finds out the name from the id.</summary>
 public sealed record ChatMessage(int CharacterId, int Level, PublicChatRequest Message) : ServerPacket(PacketId.ChatMessage)
 {
     protected override void WriteBody(PacketWriter writer)

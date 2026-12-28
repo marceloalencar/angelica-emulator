@@ -201,7 +201,30 @@ internal sealed partial class World
         if (npc.Health > 0)
             return null;
         _laterDamage.RemoveAll(d => d.Npc == npc);
-        return new Kill(npc.Spawn.Template, npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, attackerId));
+        return Share(npc, attackerId, new Kill(
+            npc.Spawn.Template, npc.Spawn.Experience ?? 0, npc.Spawn.Spirit ?? 0, RollMoney(npc.Info), DieAsync(npc, attackerId)));
+    }
+
+    /// <summary>
+    /// Gives the same to everyone of the team who is near, and lets it count for
+    /// the quests of them all. How the official server shares it is not known.
+    /// </summary>
+    /// <returns>The part of who killed it.</returns>
+    private Kill Share(Npc npc, int killerId, Kill kill)
+    {
+        if (!_characters.TryGetValue(killerId, out Presence? killer) || killer.Team == null)
+            return kill;
+        Presence[] others = [.. FindTeamNear(killer).Where(m => m != killer && m.Position.DistanceTo(npc.Position) <= AppearDistance)];
+        int count = others.Length + 1;
+        Kill part = kill with
+        {
+            Experience = (kill.Experience + count - 1) / count,
+            Spirit = (kill.Spirit + count - 1) / count,
+            Money = (kill.Money + count - 1) / count
+        };
+        foreach (Presence member in others)
+            member.Session.Receive(member.Id, part);
+        return part;
     }
 
     // The client only casts from the skill's own range, which the server does not know.

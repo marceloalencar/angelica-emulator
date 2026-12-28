@@ -43,6 +43,9 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     public int ExtraDamage => _buffs.Sum(b => b.ExtraDamage);
     public int Level { get; private set; } = level;
 
+    /// <summary>Only to show it to the others.</summary>
+    public byte Cultivation { get; set; }
+
     // Someone who left while dead comes back with a little health.
     public int Health { get; set; } = health is int h ? Math.Clamp(h, Math.Min(stats.Health, Math.Max(1, stats.Health / 10)), stats.Health) : stats.Health;
     public int Mana { get; set; } = mana is int m ? Math.Clamp(m, 0, stats.Mana) : stats.Mana;

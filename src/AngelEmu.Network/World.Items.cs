@@ -42,6 +42,7 @@ internal sealed partial class World
         }
     }
 
+    /// <summary>Takes an item from the ground, for the character or for someone else of its team.</summary>
     /// <param name="keep">Puts the item in the bag, from its template and count. Null when it does not fit.</param>
     public void PickUp(int characterId, ClientSession session, int itemId, Func<int, int, GameDataPacket?> keep)
     {
@@ -52,9 +53,12 @@ internal sealed partial class World
                 || player.Position.DistanceTo(ground.Item.Position) > PickUpDistance)
                 return;
 
-            if (keep(ground.Item.Template, ground.Count) is not GameDataPacket received)
+            Presence[] team = player.Team?.Mode == PickUpMode.Random ? FindTeamNear(player) : [player];
+            Presence receiver = team[Random.Shared.Next(team.Length)];
+            GameDataPacket? received = receiver == player ? keep(ground.Item.Template, ground.Count) : null;
+            if (receiver == player && received == null)
             {
-                session.Post(new GameDataPacket(new RefusedData(RefusalReason.BagIsFull)));
+                Refuse(player, RefusalReason.BagIsFull);
                 return;
             }
             GameDataPacket taken = new(new ItemTakenData(itemId, characterId));
@@ -64,7 +68,12 @@ internal sealed partial class World
                 if (other.VisibleItems.Remove(ground))
                     other.Session.Post(taken);
             }
-            session.Post(received);     // After it left the ground, as recorded
+            if (received != null)
+                session.Post(received);     // After it left the ground, as recorded
+            else
+                receiver.Session.Receive(receiver.Id, ground.Item.Template, ground.Count);
+            foreach (Presence member in player.Team?.Members.Where(m => m != receiver) ?? [])
+                member.Session.Post(new GameDataPacket(new TeamItemPickedUpData(receiver.Id, ground.Item.Template, ground.Count)));
         }
     }
 

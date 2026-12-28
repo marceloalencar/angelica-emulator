@@ -17,9 +17,13 @@ using System.Text;
 namespace AngelEmu.Protocol.Packets;
 
 /// <summary>Tells those who see a character if it is in a team.</summary>
-/// <param name="State">2 in the recorded ones. The others are not known.</param>
-public sealed record TeamStateData(int CharacterId, byte State = 2) : GameData(0x93)
+/// <param name="State">Only <see cref="Member"/> was recorded. The others come from the older versions.</param>
+public sealed record TeamStateData(int CharacterId, byte State = TeamStateData.Member) : GameData(0x93)
 {
+    public const byte None = 0;
+    public const byte Leader = 1;
+    public const byte Member = 2;
+
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(CharacterId);

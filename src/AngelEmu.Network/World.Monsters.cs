@@ -72,6 +72,7 @@ internal sealed partial class World
         {
             AdvanceBuffs(now);
             Recover();
+            UpdateTeams(now);
         }
     }
 
