@@ -17,33 +17,33 @@ characters, and starts entering the world.
 | Entering the world | Works |
 | Movement of the own character | Works |
 | Returning to the stored position | Works |
-| Chat: local | Works, with one player |
-| Chat: world and private | Not confirmed |
+| Chat: local, world and private | Works |
 | Interface settings | Works |
-| Other players: appearing, walking, sitting, emotes, leaving | Not confirmed |
+| Other players: appearing, walking, sitting, emotes, leaving | Works |
 | NPCs and monsters: appearing, selecting, greeting | Works |
 | Attacking monsters, experience and spirit | Works |
-| Levels, attribute points, and health and mana by class | Not confirmed |
+| Attribute points | Works |
+| Levels, and health and mana by class | Works |
 | Bag, equipment, potions | Works |
-| Loot | Not confirmed |
+| Loot | Works |
 | Monsters fighting back, dying, reviving in a town | Works |
 | Monsters going around walls and other obstacles | Not confirmed. They still go straight to who stands on a floor that the map of obstacles does not have |
 | Monsters using their attack skills | Works, but their damage is an approximation |
-| NPCs: teleporting, teaching skills | Works |
-| NPCs: buying, selling, healing | Not confirmed |
+| NPCs: teleporting, teaching skills, buying, selling | Works |
+| NPCs: healing | Not confirmed. In the game, the NPCs that heal only serve the faction that owns the territory, and there are no factions yet |
 | Attack skills | Works, but only some of them were tried. The damage follows the client's data for the main ones up to level 59, and is an approximation for the others |
 | Wings and flying | Works, without the faster flight. How the monsters react to who flies is an approximation |
 | Pets: hatching, riding, turning into an egg | Works, but only the ones to ride |
-| Pets: letting go | Not confirmed |
+| Pets: letting go | Not confirmed. The client can ask for it, but its windows have no button for that |
 | Genies: experience, levels and energy | Works, without their skills and attributes |
-| Reputation | Not confirmed |
+| Reputation | Works |
 | Items that start quests | Works |
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
-| Inspecting other players | Not confirmed |
+| Inspecting other players | Works |
 | Refusing moves that are too fast | Normal moves are not refused. The rest is not confirmed |
-| Quests: accepting, killing, handing in, giving up, and drawing the ones of the day | Works, but only part of the quests, see below |
-| Quests: collecting, reaching places | Not confirmed |
+| Quests: accepting, killing, collecting, handing in, giving up, and drawing the ones of the day | Works, but only part of the quests, see below |
+| Quests: reaching places | Not confirmed |
 | Other skills, other items, refining | Not started |
 
 The target client is version 1.8.7. The real client creates

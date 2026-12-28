@@ -70,7 +70,7 @@ never sends `ACRemoteCode`, which has a program for the client to run, or `ACQue
 | 0x5A | `KeepAlive` | login, characters, world | both | **Receives and sends** |
 | 0x5B | `PlayerBaseInfo` |  | client | **Receives** |
 | 0x5C | `PlayerBaseInfo_Re` * | world | server | **Sends** |
-| 0x60 | `PrivateChat` | world |  | **Receives and sends, not confirmed** |
+| 0x60 | `PrivateChat` | world |  | **Receives and sends** |
 | 0x62 | `PlayerBaseInfoCRC` |  |  |  |
 | 0x63 | `PlayerBaseInfoCRC_Re` | world |  |  |
 | 0x64 | `SetCustomData` |  |  | **Receives** |
@@ -90,7 +90,7 @@ never sends `ACRemoteCode`, which has a program for the client to run, or `ACQue
 | 0x81 | `SetHelpStates_Re` | world | server | **Sends** |
 | 0x82 | `GetHelpStates` |  | client | **Receives** |
 | 0x83 | `GetHelpStates_Re` | world | server | **Sends** |
-| 0x85 | `WorldChat` | characters, world | server | **Sends, not confirmed** |
+| 0x85 | `WorldChat` | characters, world | server | **Sends** |
 | 0x8A | `UserCoupon` |  |  |  |
 | 0x8B | `UserCoupon_Re` | world |  |  |
 | 0x8C | `UserCouponExchange` |  |  |  |
@@ -328,11 +328,11 @@ never sends `ACRemoteCode`, which has a program for the client to run, or `ACQue
 | 0x10E8 | `WebTradeRolePreCancelPost` |  |  |  |
 | 0x10E9 | `WebTradeRoleGetDetail` |  |  |  |
 | 0x10FF | `SysAuctionList` |  |  |  |
-| 0x1100 | `SysAuctionList_Re` | world | server | **Sends, always empty, not confirmed** |
+| 0x1100 | `SysAuctionList_Re` | world | server | **Sends, always empty** |
 | 0x1101 | `SysAuctionGetItem` |  |  |  |
 | 0x1102 | `SysAuctionGetItem_Re` | world |  |  |
 | 0x1103 | `SysAuctionAccount` |  |  |  |
-| 0x1104 | `SysAuctionAccount_Re` | world | server | **Sends, always empty, not confirmed** |
+| 0x1104 | `SysAuctionAccount_Re` | world | server | **Sends, always empty** |
 | 0x1105 | `SysAuctionBid` |  |  |  |
 | 0x1106 | `SysAuctionBid_Re` | world |  |  |
 | 0x1107 | `SysAuctionCashTransfer` |  |  |  |
@@ -710,7 +710,7 @@ does something with the message.
 | 0x01 | `PLAYER_INFO_2` |  | no |  |  |  |
 | 0x02 | `PLAYER_INFO_3` |  | no |  |  |  |
 | 0x03 | `PLAYER_INFO_4` |  | no |  |  |  |
-| 0x04 | `PLAYER_INFO_1_LIST` | varies | yes | yes | `CharactersNearbyData` | **Sends, not confirmed** |
+| 0x04 | `PLAYER_INFO_1_LIST` | varies | yes | yes | `CharactersNearbyData` | **Sends** |
 | 0x05 | `PLAYER_INFO_2_LIST` |  | no |  |  |  |
 | 0x06 | `PLAYER_INFO_3_LIST` |  | no |  |  |  |
 | 0x07 | `PLAYER_INFO_23_LIST` |  | no |  |  |  |
@@ -718,16 +718,16 @@ does something with the message.
 | 0x09 | `NPC_INFO_LIST` | varies | yes | yes | `NpcsNearbyData` | **Sends** |
 | 0x0A | `MATTER_INFO_LIST` | varies | yes | yes | `ItemsNearbyData` | **Sends, not confirmed** |
 | 0x0B | `NPC_ENTER_SLICE` | varies | yes | yes | `NpcAppearedData` | **Sends** |
-| 0x0C | `PLAYER_ENTER_SLICE` | varies | yes | yes | `CharacterAppearedData` | **Sends, not confirmed** |
-| 0x0D | `OBJECT_LEAVE_SLICE` | 4 | yes | yes | `CharacterDisappearedData` | **Sends, not confirmed** |
+| 0x0C | `PLAYER_ENTER_SLICE` | varies | yes | yes | `CharacterAppearedData` | **Sends** |
+| 0x0D | `OBJECT_LEAVE_SLICE` | 4 | yes | yes | `CharacterDisappearedData` | **Sends** |
 | 0x0E | `NOTIFY_HOSTPOS` | 20 | yes | yes | `OwnPlaceData` | **Sends** |
 | 0x0F | `OBJECT_MOVE` | 21 | yes | yes | `CharacterMovedData` | **Sends** |
-| 0x10 | `NPC_ENTER_WORLD` | varies | yes | yes | `NpcRespawnedData` | **Sends, not confirmed** |
-| 0x11 | `PLAYER_ENTER_WORLD` | varies | yes | yes | `CharacterEnteredData` | **Sends, not confirmed** |
+| 0x10 | `NPC_ENTER_WORLD` | varies | yes | yes | `NpcRespawnedData` | **Sends** |
+| 0x11 | `PLAYER_ENTER_WORLD` | varies | yes | yes | `CharacterEnteredData` | **Sends** |
 | 0x12 | `MATTER_ENTER_WORLD` | varies | yes | yes | `ItemAppearedData` | **Sends** |
 | 0x13 | `PLAYER_LEAVE_WORLD` | 4 | yes |  |  |  |
 | 0x14 | `NPC_DIED` | 8 | yes | yes | `NpcDiedData` | **Sends** |
-| 0x15 | `OBJECT_DISAPPEAR` | 4 | yes | yes | `GroundItemGoneData` | **Sends, not confirmed** |
+| 0x15 | `OBJECT_DISAPPEAR` | 4 | yes | yes | `GroundItemGoneData` | **Sends** |
 | 0x16 | `OBJECT_STARTATTACK` |  | no |  |  |  |
 | 0x17 | `HOST_STOPATTACK` | 4 | yes | yes | `AttackStoppedData` | **Sends** |
 | 0x18 | `HOST_ATTACKRESULT` | 17 | yes | yes | `AttackResultData` | **Sends** |
@@ -736,14 +736,14 @@ does something with the message.
 | 0x1B | `PLAYER_DIED` | 8 | yes |  | `CharacterDiedData` | **Sends, not confirmed** |
 | 0x1C | `HOST_DIED` | 16 | yes |  | `OwnDeathData` | **Sends** |
 | 0x1D | `PLAYER_REVIVE` | 18 | yes |  | `CharacterRevivedData` | **Sends** |
-| 0x1E | `PICKUP_MONEY` | 5 | yes | yes | `MoneyPickedUpData` | **Sends, not confirmed** |
+| 0x1E | `PICKUP_MONEY` | 5 | yes | yes | `MoneyPickedUpData` | **Sends** |
 | 0x1F | `PICKUP_ITEM` | 22 | yes | yes | `ItemReceivedData` | **Sends** |
-| 0x20 | `PLAYER_INFO_00` | 40 | yes | yes | `CharacterStatusData` | **Sends, not confirmed** |
+| 0x20 | `PLAYER_INFO_00` | 40 | yes | yes | `CharacterStatusData` | **Sends** |
 | 0x21 | `NPC_INFO_00` | 24 | yes | yes | `NpcStatusData` | **Sends** |
 | 0x22 | `OUT_OF_SIGHT_LIST` | varies | yes | yes | `ManyDisappearedData` | **Sends, not confirmed** |
-| 0x23 | `OBJECT_STOP_MOVE` | 20 | yes | yes | `CharacterStoppedData` | **Sends, not confirmed** |
+| 0x23 | `OBJECT_STOP_MOVE` | 20 | yes | yes | `CharacterStoppedData` | **Sends** |
 | 0x24 | `RECEIVE_EXP` | 8 | yes | yes | `ExperienceGainedData` | **Sends** |
-| 0x25 | `LEVEL_UP` | 4 | yes | yes | `LevelUpData` | **Sends, not confirmed** |
+| 0x25 | `LEVEL_UP` | 4 | yes | yes | `LevelUpData` | **Sends** |
 | 0x26 | `SELF_INFO_00` | 44 | yes | yes | `OwnStatusData` | **Sends** |
 | 0x27 | `UNSELECT` | varies | yes | yes | `TargetClearedData` | **Sends, not confirmed** |
 | 0x28 | `OWN_ITEM_INFO` | varies | yes | yes | `ItemDetailsData` | **Sends** |
@@ -757,7 +757,7 @@ does something with the message.
 | 0x30 | `EQUIP_ITEM` | 10 | yes | yes | `ItemEquippedData` | **Sends** |
 | 0x31 | `MOVE_EQUIP_ITEM` | 6 | yes |  |  |  |
 | 0x32 | `OWN_EXT_PROP` | 460 | yes | yes | `OwnPropertiesData` | **Sends** |
-| 0x33 | `ADD_STATUS_POINT` | 20 | yes | yes | `AttributesAddedData` | **Sends, not confirmed** |
+| 0x33 | `ADD_STATUS_POINT` | 20 | yes | yes | `AttributesAddedData` | **Sends** |
 | 0x34 | `SELECT_TARGET` | 4 | yes | yes | `TargetSelectedData` | **Sends** |
 | 0x35 | `PLAYER_EXT_PROP_BASE` | 40 | yes |  |  |  |
 | 0x36 | `PLAYER_EXT_PROP_MOVE` | 20 | yes | yes | `OwnSpeedData` | **Sends** |
@@ -773,13 +773,13 @@ does something with the message.
 | 0x40 | `TEAM_MEMBER_DATA` | varies | yes |  |  |  |
 | 0x41 | `TEAM_MEMBER_POS` | 21 | yes |  |  |  |
 | 0x42 | `EQUIP_DATA` | varies | yes | yes | `EquipmentData` | **Sends** |
-| 0x43 | `EQUIP_DATA_CHANGED` | varies | yes | yes | `EquipmentChangedData` | **Sends, not confirmed** |
+| 0x43 | `EQUIP_DATA_CHANGED` | varies | yes | yes | `EquipmentChangedData` | **Sends** |
 | 0x44 | `EQUIP_DAMAGED` | 2 | yes |  |  |  |
 | 0x45 | `TEAM_MEMBER_PICKUP` | 12 | yes |  |  |  |
 | 0x46 | `NPC_GREETING` | 4 | yes | yes | `NpcGreetingData` | **Sends** |
 | 0x47 | `NPC_SERVICE_CONTENT` | varies | yes |  |  |  |
-| 0x48 | `PURCHASE_ITEM` | varies | yes | yes | `ItemsPurchasedData` | **Sends, not confirmed** |
-| 0x49 | `ITEM_TO_MONEY` | 22 | yes |  | `ItemSoldData` | **Sends, not confirmed** |
+| 0x48 | `PURCHASE_ITEM` | varies | yes | yes | `ItemsPurchasedData` | **Sends** |
+| 0x49 | `ITEM_TO_MONEY` | 22 | yes |  | `ItemSoldData` | **Sends** |
 | 0x4A | `REPAIR_ALL` | 4 | yes |  |  |  |
 | 0x4B | `REPAIR` | 6 | yes |  |  |  |
 | 0x4C | `RENEW` |  | no |  |  |  |
@@ -819,7 +819,7 @@ does something with the message.
 | 0x6E | `OBJECT_START_USE_T` | 14 | yes |  |  |  |
 | 0x6F | `OBJECT_SIT_DOWN` | 4 | yes | yes | `CharacterSatDownData` | **Sends** |
 | 0x70 | `OBJECT_STAND_UP` | 4 | yes | yes | `CharacterStoodUpData` | **Sends** |
-| 0x71 | `OBJECT_DO_EMOTE` | 6 | yes | yes | `EmoteData` | **Sends, not confirmed** |
+| 0x71 | `OBJECT_DO_EMOTE` | 6 | yes | yes | `EmoteData` | **Sends** |
 | 0x72 | `SERVER_TIME` | 12 | yes | yes | `ServerTimeData` | **Sends** |
 | 0x73 | `OBJECT_ROOT` | 16 | yes |  |  |  |
 | 0x74 | `HOST_DISPEL_ROOT` | 1 | yes |  |  |  |
@@ -849,7 +849,7 @@ does something with the message.
 | 0x8C | `HOST_NOTIFY_ROOT` | 13 | yes |  |  |  |
 | 0x8D | `OBJECT_DO_ACTION` | 5 | yes | yes | `CharacterActionData` | **Ready, not used yet** |
 | 0x8E | `HOST_SKILL_ATTACK_RESULT` | 22 | yes | yes | `SkillResultData` | **Sends** |
-| 0x8F | `OBJECT_SKILL_ATTACK_RESULT` | 26 | yes | yes | `SkillHitSeenData` | **Sends, not confirmed** |
+| 0x8F | `OBJECT_SKILL_ATTACK_RESULT` | 26 | yes | yes | `SkillHitSeenData` | **Sends** |
 | 0x90 | `HOST_SKILL_ATTACKED` | 23 | yes | yes | `OwnSkillDamageData` | **Sends** |
 | 0x91 | `PLAYER_SET_ADV_DATA` | 12 | yes |  |  |  |
 | 0x92 | `PLAYER_CLR_ADV_DATA` | 4 | yes |  |  |  |
@@ -858,12 +858,12 @@ does something with the message.
 | 0x95 | `OBJECT_EMOTE_RESTORE` | 6 | yes |  |  |  |
 | 0x96 | `CON_EMOTE_REQUEST` | 6 | yes |  |  |  |
 | 0x97 | `DO_CONCURRENT_EMOTE` | 10 | yes |  |  |  |
-| 0x98 | `MATTER_PICKUP` | 8 | yes | yes | `ItemTakenData` | **Sends, not confirmed** |
+| 0x98 | `MATTER_PICKUP` | 8 | yes | yes | `ItemTakenData` | **Sends** |
 | 0x99 | `MAFIA_INFO_NOTIFY` | 17 | yes |  |  |  |
 | 0x9A | `MAFIA_TRADE_START` | varies | yes |  |  |  |
 | 0x9B | `MAFIA_TRADE_END` | varies | yes |  |  |  |
 | 0x9C | `TASK_DELIVER_ITEM` | 18 | yes | yes | `QuestItemReceivedData` | **Sends** |
-| 0x9D | `TASK_DELIVER_REP` | 8 | yes | yes | `ReputationGainedData` | **Sends, not confirmed** |
+| 0x9D | `TASK_DELIVER_REP` | 8 | yes | yes | `ReputationGainedData` | **Sends** |
 | 0x9E | `TASK_DELIVER_EXP` | 8 | yes | yes | `QuestExperienceData` | **Sends** |
 | 0x9F | `TASK_DELIVER_MONEY` | 12 | yes | yes | `QuestMoneyData` | **Sends** |
 | 0xA0 | `TASK_DELIVER_LEVEL2` | 8 | yes | yes | `QuestCultivationData` | **Sends, not confirmed** |
@@ -912,7 +912,7 @@ does something with the message.
 | 0xCB | `PLAYER_CHG_FACE` | 6 | yes |  |  |  |
 | 0xCC | `OBJECT_CAST_POS_SKILL` | 27 | yes |  |  |  |
 | 0xCD | `SET_MOVE_STAMP` | 2 | yes |  |  |  |
-| 0xCE | `INST_DATA_CHECKOUT` | 24 | yes | yes | `MapFilesData` | **Sends, not confirmed** |
+| 0xCE | `INST_DATA_CHECKOUT` | 24 | yes | yes | `MapFilesData` | **Sends** |
 | 0xCF | `HOST_RUSH_FLY` | 1 | yes |  |  |  |
 | 0xD0 | `TRASHBOX_SIZE` | 6 | yes | yes | `StorageSizeData` | **Sends, always empty, not confirmed** |
 | 0xD1 | `NPC_DIED2` | 8 | yes |  |  |  |
@@ -934,7 +934,7 @@ does something with the message.
 | 0xE1 | `PLAYER_BIND_START` | 44 | yes |  |  |  |
 | 0xE2 | `PLAYER_BIND_STOP` | 4 | yes |  |  |  |
 | 0xE3 | `PLAYER_MOUNTING` | 10 | yes | yes | `MountedData` | **Sends** |
-| 0xE4 | `PLAYER_EQUIP_DETAIL` | varies | yes | yes | `InspectedCharacterData` | **Sends, not confirmed** |
+| 0xE4 | `PLAYER_EQUIP_DETAIL` | varies | yes | yes | `InspectedCharacterData` | **Sends** |
 | 0xE5 | `PLAYER_DUEL_START` | 4 | yes |  |  |  |
 | 0xE6 | `PARIAH_TIME` | 4 | yes |  |  |  |
 | 0xE7 | `GAIN_PET` | 196 | yes | yes | `PetAddedData` | **Sends** |
@@ -959,7 +959,7 @@ does something with the message.
 | 0xFA | `PET_AI_STATE` | 2 | yes |  |  |  |
 | 0xFB | `REFINE_RESULT` | 4 | yes |  |  |  |
 | 0xFC | `PET_SET_COOLDOWN` | 12 | yes |  |  |  |
-| 0xFD | `PLAYER_CASH` | 4 | yes | yes | `CashData` | **Sends, always empty, not confirmed** |
+| 0xFD | `PLAYER_CASH` | 4 | yes | yes | `CashData` | **Sends, always empty** |
 | 0xFE | `PLAYER_BIND_SUCCESS` | 6 | yes |  |  |  |
 | 0xFF | `CHANGE_IVTR_SIZE` | 4 | yes |  |  |  |
 | 0x100 | `PVP_MODE` | 1 | yes | yes | `PvpModeData` | **Sends, always empty, not confirmed** |
@@ -976,7 +976,7 @@ does something with the message.
 | 0x10B | `COMMON_DATA_LIST` | varies | yes | yes | `MapValuesData` | **Sends, always empty, not confirmed** |
 | 0x10C | `ELF_REFINE_ACTIVATE` | 5 | yes |  |  |  |
 | 0x10D | `CAST_ELF_SKILL` | 13 | yes | yes | `GenieSkillCastData` | **Ready, not used yet** |
-| 0x10E | `MALL_ITEM_PRICE` | varies | yes | yes | `CashShopPricesData` | **Sends, always empty, not confirmed** |
+| 0x10E | `MALL_ITEM_PRICE` | varies | yes | yes | `CashShopPricesData` | **Sends, always empty** |
 | 0x10F | `MALL_ITEM_BUY_FAILED` | 3 | yes |  |  |  |
 | 0x110 | `GOBLIN_LEVEL_UP` | 4 | yes | yes | `GenieLevelUpSeenData` | **Sends, not confirmed** |
 | 0x111 | `PLAYER_PROPERTY` | 128 | yes |  |  |  |
@@ -1052,7 +1052,7 @@ does something with the message.
 | 0x157 | `DEFENSE_RUNE_ENABLED` | 2 | yes |  |  |  |
 | 0x158 | `COUNTRYBATTLE_INFO` | 8 | yes |  |  |  |
 | 0x159 | `SET_PROFIT_TIME` | 1 | yes |  |  |  |
-| 0x15A | `CASH_MONEY_EXCHG_RATE` | 5 | yes | yes | `CashExchangeRateData` | **Sends, always empty, not confirmed** |
+| 0x15A | `CASH_MONEY_EXCHG_RATE` | 5 | yes | yes | `CashExchangeRateData` | **Sends, always empty** |
 | 0x15B | `PET_REBUILD_INHERIT_START` | 8 | yes |  |  |  |
 | 0x15C | `PET_REBUILD_INHERIT_INFO` | 32 | yes |  |  |  |
 | 0x15D | `PET_REBUILD_INHERIT_END` | 4 | yes |  |  |  |
@@ -1069,7 +1069,7 @@ does something with the message.
 | 0x168 | `QUERY_TOUCH_POINT` | 20 | yes |  |  |  |
 | 0x169 | `SPEND_TOUCH_POINT` | 32 | yes |  |  |  |
 | 0x16A | `TOTAL_RECHARGE` | 8 | yes |  |  |  |
-| 0x16B | `QUERY_TITLE_RE` | varies | yes | yes | `TitlesData` | **Sends, always empty, not confirmed** |
+| 0x16B | `QUERY_TITLE_RE` | varies | yes | yes | `TitlesData` | **Sends, always empty** |
 | 0x16C | `CHANGE_CURR_TITLE_RE` | 6 | yes |  |  |  |
 | 0x16D | `MODIFY_TITLE_NOFIFY` | 7 | yes |  |  |  |
 | 0x16E | `REFRESH_SIGNIN` | 18 | yes | yes | `DailyGiftData` | **Sends, always empty, not confirmed** |
@@ -1096,7 +1096,7 @@ does something with the message.
 | 0x183 | `FACTION_PVP_MASK_MODIFY` | 5 | yes |  |  |  |
 | 0x184 | `PLAYER_WORLD_CONTRIBUTION` | varies | yes | yes | `WorldContributionData` | **Sends, always empty, not confirmed** |
 | 0x185 | `RANDOM_MAP_ORDER` | varies | yes |  |  |  |
-| 0x186 | `SCENE_SERVICE_NPC_LIST` | varies | yes | yes | `ServiceNpcsData` | **Sends, not confirmed** |
+| 0x186 | `SCENE_SERVICE_NPC_LIST` | varies | yes | yes | `ServiceNpcsData` | **Always empty** |
 | 0x187 | `NPC_VISIBLE_TID_NOTIFY` | 8 | yes |  |  |  |
 | 0x188 | `CLIENT_SCREEN_EFFECT` | 12 | yes |  |  |  |
 | 0x189 | `EQUIP_CAN_INHERIT_ADDONS` | varies | yes |  |  |  |
@@ -1127,7 +1127,7 @@ does something with the message.
 | 0x1A2 | `FIX_POSITION_TRANSMIT_RENAME` | 36 | yes |  |  |  |
 | 0x1A3 | `FIX_POSITION_TRANSMIT_ENERGY_INFO` | 5 | yes | yes | `SavedPlacesEnergyData` | **Sends, always empty, not confirmed** |
 | 0x1A4 | `FIX_POSITION_TRANSMIT_ALL_INFO` | varies | yes | yes | `SavedPlacesData` | **Sends, always empty, not confirmed** |
-| 0x1A5 | `VIP_CASH_MALL_ITEM_PRICE` | varies | yes | yes | `VipShopPricesData` | **Sends, always empty, not confirmed** |
+| 0x1A5 | `VIP_CASH_MALL_ITEM_PRICE` | varies | yes | yes | `VipShopPricesData` | **Sends, always empty** |
 | 0x1A6 | `VIP_CASH_MALL_ITEM_BUY_RESULT` | 4 | yes |  |  |  |
 | 0x1A7 | `VIP_CASH_INFO_NOTIFY` | 8 | yes | yes | `VipData` | **Sends, always empty, not confirmed** |
 | 0x1A8 | `SHOP_BUY_LIMIT_INFO_NOTIFY` | varies | yes | yes | `PurchaseLimitsData` | **Sends, always empty, not confirmed** |
@@ -1150,8 +1150,8 @@ does something with the message.
 | 0x1B9 | `ARENA_TEAM_INVITE` | 8 | yes |  |  |  |
 | 0x1BA | `ARENA_PLAYER_FACTION_INFO` | 92 | yes |  |  |  |
 | 0x1BB | `ARENA_BATTLE_GROUND_INFO` | varies | yes |  |  |  |
-| 0x1BC | `NOTIFY_RUNES_DATA` | 12 | yes | yes | `RunesStateData` | **Sends, always empty, not confirmed** |
-| 0x1BD | `NOTIFY_RUNES_SKILL` | varies | yes | yes | `OwnRunesData` | **Sends, always empty, not confirmed** |
+| 0x1BC | `NOTIFY_RUNES_DATA` | 12 | yes | yes | `RunesStateData` | **Sends, always empty** |
+| 0x1BD | `NOTIFY_RUNES_SKILL` | varies | yes | yes | `OwnRunesData` | **Sends, always empty** |
 | 0x1BE | `ARENA_BATTLE_RESULT` | varies | yes |  |  |  |
 | 0x1BF | `PLAYER_INFO_01` | 37 | yes |  |  |  |
 | 0x1C0 | `OBJECT_STATE_NOTIFY00` | varies | yes |  |  |  |
@@ -1380,7 +1380,7 @@ without the message number.
 | 0x03 | `NORMAL_ATTACK` | 1 | yes | `Attack` | **Receives** |
 | 0x04 | `REVIVE_VILLAGE` | 4 |  | `ReviveInTown` | **Receives** |
 | 0x05 | `REVIVE_ITEM` | 4 |  |  |  |
-| 0x06 | `PICKUP` | 8 | yes | `PickUp` | **Receives, not confirmed** |
+| 0x06 | `PICKUP` | 8 | yes | `PickUp` | **Receives** |
 | 0x07 | `STOP_MOVE` | 20 | yes | `StopMoving` | **Receives** |
 | 0x08 | `UNSELECT` | 0 | yes | `ClearTarget` | **Receives** |
 | 0x09 | `GET_ITEM_INFO` | 2 | yes | `ItemDetails` | **Receives, not confirmed** |
@@ -1388,14 +1388,14 @@ without the message number.
 | 0x0C | `EXG_IVTR_ITEM` | 2 |  | `ExchangeItems` | **Receives** |
 | 0x0D | `MOVE_IVTR_ITEM` | 6 |  | `MoveItem` | **Receives** |
 | 0x0E | `DROP_IVTR_ITEM` | 5 |  | `DropItem` | **Receives** |
-| 0x0F | `DROP_EQUIP_ITEM` | 1 |  | `DropEquipment` | **Receives, not confirmed** |
+| 0x0F | `DROP_EQUIP_ITEM` | 1 |  | `DropEquipment` | **Receives** |
 | 0x10 | `EXG_EQUIP_ITEM` | 2 |  | `ExchangeEquipment` | **Receives, not confirmed** |
 | 0x11 | `EQUIP_ITEM` | 2 | yes | `Equip` | **Receives** |
 | 0x12 | `MOVE_ITEM_TO_EQUIP` | 2 |  |  |  |
 | 0x13 | `GOTO` | 12 |  |  |  |
 | 0x14 | `THROW_MONEY` | 4 |  |  |  |
 | 0x15 | `GET_EXT_PROP` | 0 | yes | `OwnProperties` | **Receives, not confirmed** |
-| 0x16 | `SET_STATUS_POINT` | 16 | yes | `AddAttributes` | **Receives, not confirmed** |
+| 0x16 | `SET_STATUS_POINT` | 16 | yes | `AddAttributes` | **Receives** |
 | 0x1B | `TEAM_INVITE` | 4 |  |  |  |
 | 0x1C | `TEAM_AGREE_INVITE` | 8 |  |  |  |
 | 0x1D | `TEAM_REJECT_INVITE` | 4 |  |  |  |
@@ -1416,7 +1416,7 @@ without the message number.
 | 0x2D | `USE_ITEM_T` | 8 |  |  |  |
 | 0x2E | `SIT_DOWN` | 0 | yes | `SitDown` | **Receives** |
 | 0x2F | `STAND_UP` | 0 | yes | `StandUp` | **Receives** |
-| 0x30 | `EMOTE_ACTION` | 2 |  | `Emote` | **Receives, not confirmed** |
+| 0x30 | `EMOTE_ACTION` | 2 |  | `Emote` | **Receives** |
 | 0x31 | `TASK_NOTIFY` | varies | yes | `Quest` | **Receives** |
 | 0x32 | `ASSIST_SELECT` | 4 |  |  |  |
 | 0x33 | `CONTINUE_ACTION` | 0 |  |  |  |
@@ -1460,16 +1460,16 @@ without the message number.
 | 0x60 | `BIND_PLAYER_REQUEST_REPLY` | 12 |  |  |  |
 | 0x61 | `BIND_PLAYER_INVITE_REPLY` | 12 |  |  |  |
 | 0x62 | `CANCEL_BIND_PLAYER` | 0 |  |  |  |
-| 0x63 | `GET_OTHER_EQUIP_DETAIL` | 4 | yes | `Inspect` | **Receives, not confirmed** |
+| 0x63 | `GET_OTHER_EQUIP_DETAIL` | 4 | yes | `Inspect` | **Receives** |
 | 0x64 | `SUMMON_PET` | 4 | yes | `SummonPet` | **Receives** |
 | 0x65 | `RECALL_PET` | 0 |  | `RecallPet` | **Receives** |
-| 0x66 | `BANISH_PET` | 4 |  | `BanishPet` | **Receives, not confirmed** |
+| 0x66 | `BANISH_PET` | 4 |  | `BanishPet` | **Receives, not confirmed**, no button in the client |
 | 0x67 | `PET_CTRL` | varies |  |  |  |
 | 0x68 | `DEBUG_DELIVER_CMD` | varies |  |  |  |
 | 0x69 | `DEBUG_GS_CMD` | varies |  |  |  |
 | 0x6A | `MALL_SHOPPING` | varies |  |  |  |
 | 0x6D | `USE_ITEM_WITH_ARG` | varies |  |  |  |
-| 0x6E | `QUERY_CASH_INFO` | 0 | yes | `Cash` | **Receives, not confirmed** |
+| 0x6E | `QUERY_CASH_INFO` | 0 | yes | `Cash` | **Receives** |
 | 0x6F | `ELF_ADD_ATTRIBUTE` | 8 |  |  |  |
 | 0x70 | `ELF_ADD_GENIUS` | 10 |  |  |  |
 | 0x71 | `ELF_PLAYER_INSERT_EXP` | 5 |  |  |  |
@@ -1477,7 +1477,7 @@ without the message number.
 | 0x73 | `ELF_CHANGE_SECURE_STATUS` | 1 |  |  |  |
 | 0x74 | `CAST_ELF_SKILL` | varies | yes | `CastGenieSkill` | **Receives, not used yet** |
 | 0x75 | `RECHARGE_EQUIPPED_ELF` | 5 |  |  |  |
-| 0x76 | `GET_MALL_ITEM_PRICE` | 4 | yes | `CashShopPrices` | **Receives, not confirmed** |
+| 0x76 | `GET_MALL_ITEM_PRICE` | 4 | yes | `CashShopPrices` | **Receives** |
 | 0x77 | `EQUIP_FASHION_ITEM` | 6 |  |  |  |
 | 0x78 | `CHECK_SECURITY_PASSWD` | varies | yes | `CheckStoragePassword` | **Receives, not confirmed** |
 | 0x79 | `NOTIFY_FORCE_ATTACK` | 2 | yes | `ForceAttack` | **Receives, no answer** |
@@ -1486,7 +1486,7 @@ without the message number.
 | 0x7C | `CHOOSE_MULTI_EXP` | 4 |  |  |  |
 | 0x7D | `TOGGLE_MULTI_EXP` | 1 |  |  |  |
 | 0x7E | `MULTI_EXCHANGE_ITEM` | varies |  |  |  |
-| 0x7F | `SYSAUCTION_OP` | varies | yes | `SystemAuction` | **Receives, not confirmed** |
+| 0x7F | `SYSAUCTION_OP` | varies | yes | `SystemAuction` | **Receives** |
 | 0x80 | `CALC_NETWORK_DELAY` | 4 | yes | `Ping` | **Receives** |
 | 0x81 | `GET_FACTION_FORTRESS_INFO` | 0 |  |  |  |
 | 0x82 | `CONGREGATE_REPLY` | 6 |  |  |  |
@@ -1499,7 +1499,7 @@ without the message number.
 | 0x89 | `COUNTRYBATTLE_GET_PERSONAL_SCORE` | 0 |  |  |  |
 | 0x8A | `GET_SERVER_TIMESTAMP` | 0 | yes | `ServerTime` | **Receives** |
 | 0x8B | `COUNTRYBATTLE_LEAVE` | 0 |  |  |  |
-| 0x8C | `GET_CASH_MONEY_EXCHG_RATE` | 0 | yes | `CashExchangeRate` | **Receives, not confirmed** |
+| 0x8C | `GET_CASH_MONEY_EXCHG_RATE` | 0 | yes | `CashExchangeRate` | **Receives** |
 | 0x8D | `EVOLUTION_PET` | 8 |  |  |  |
 | 0x8E | `ADD_PET_EXP` | 8 |  |  |  |
 | 0x8F | `REBUILD_PET_NATURE` | 8 |  |  |  |
@@ -1512,7 +1512,7 @@ without the message number.
 | 0x97 | `COUNTRYBATTLE_GET_STRONGHOLD_STATE` | 0 |  |  |  |
 | 0x98 | `QUERY_TOUCH_POINT` | 0 |  |  |  |
 | 0x99 | `SPEND_TOUCH_POINT` | 24 |  |  |  |
-| 0x9A | `QUERY_TITLE` | 4 | yes | `Titles` | **Receives, not confirmed** |
+| 0x9A | `QUERY_TITLE` | 4 | yes | `Titles` | **Receives** |
 | 0x9B | `CHANGE_CURR_TITLE` | 2 |  |  |  |
 | 0x9C | `DAILY_SIGNIN` | 0 |  |  |  |
 | 0x9D | `LATE_SIGNIN` | 5 |  |  |  |
@@ -1545,7 +1545,7 @@ without the message number.
 | 0xB8 | `PICK_UP_ALL` | varies |  |  |  |
 | 0xB9 | `FIX_POSITION_TRANSMIT_OPERATE_REQUEST` | varies |  |  |  |
 | 0xBA | `REMOTE_REPAIR` | 0 |  |  |  |
-| 0xBB | `GET_VIP_CASH_MALL_ITEM_PRICE` | 4 | yes | `VipShopPrices` | **Receives, not confirmed** |
+| 0xBB | `GET_VIP_CASH_MALL_ITEM_PRICE` | 4 | yes | `VipShopPrices` | **Receives** |
 | 0xBC | `VIP_CASH_MALL_SHOPPING` | varies |  |  |  |
 | 0xBD | `UPDATE_ENEMYLIST` | 5 |  |  |  |
 | 0xBE | `LOCKUP_ENEMY` | 4 |  |  |  |
@@ -1560,7 +1560,7 @@ without the message number.
 | 0xC7 | `PLAYER_ADDITION_TRASHBOX_OPERATE_REQUEST` | 12 |  |  |  |
 | 0xC8 | `PGP_ONLINE_INFO` | 1 |  |  |  |
 | 0xC9 | `ARENA_OPERATE_REQUEST` | varies |  |  |  |
-| 0xCA | `PLAYER_RUNES_OPERATE` | varies | yes | `Runes` | **Receives, not confirmed** |
+| 0xCA | `PLAYER_RUNES_OPERATE` | varies | yes | `Runes` | **Receives** |
 | 0xCB | `ARENA_CHANGE_DS_REQUEST` | 4 |  |  |  |
 | 0xCC | `ARENA_BATTLE_LEAVE` | 0 |  |  |  |
 | 0xCD | `CARRIER_OPERATE_UP` | 12 |  |  |  |
