@@ -328,6 +328,10 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     public const int HandInQuest = 6;
     public const int AcceptQuest = 7;
     public const int LearnSkill = 9;
+    public const int PlaceStone = 0x0A;
+    public const int RemoveStones = 0x0B;
+    public const int Craft = 0x0C;
+    public const int Decompose = 0x0D;
     public const int OpenStorage = 0x0F;
     public const int BuyFromStall = 0x13;
     public const int SellToStall = 0x15;
@@ -349,6 +353,30 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     {
         PacketReader reader = new(Content);
         return new RepairRequest(reader.ReadInt32LittleEndian(), (Bag)reader.ReadByte(), reader.ReadByte());
+    }
+
+    public CraftRequest ParseCraft()
+    {
+        PacketReader reader = new(Content);
+        return new CraftRequest(reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+    }
+
+    public DecomposeRequest ParseDecompose()
+    {
+        PacketReader reader = new(Content);
+        return new DecomposeRequest(reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+    }
+
+    public SocketRequest ParseStone()
+    {
+        PacketReader reader = new(Content);
+        return new SocketRequest(reader.ReadUInt16LittleEndian(), reader.ReadUInt16LittleEndian(), reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+    }
+
+    public (int Slot, int Template) ParseStones()
+    {
+        PacketReader reader = new(Content);
+        return (reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
     }
 
     /// <returns>The quest, and the pool that it was drawn from or 0. Without a quest, it asks to draw others from the pool.</returns>

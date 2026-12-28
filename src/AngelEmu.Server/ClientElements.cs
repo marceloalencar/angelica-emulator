@@ -43,6 +43,11 @@ public sealed class ClientElements
     private static readonly TableType Potions = new(376, 1796);
     private static readonly TableType Materials = new(368, 399);
     private static readonly TableType Stones = new(352, 5634);
+    private static readonly TableType SocketStones = new(476, 1996);
+    private static readonly TableType Attributes = new(84, 216);
+    private static readonly TableType Recipes = new(472, 4);
+    private static readonly TableType Craftsmen = new(1232, 2098);
+    private static readonly TableType Decomposers = new(72, 2099);
     private static readonly TableType OtherItems = new(344, 2590);
     private static readonly TableType QuestItems = new(208, 2106);
     private static readonly TableType FashionClothes = new(744, 3951);
@@ -103,11 +108,12 @@ public sealed class ClientElements
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
-            ReadRules(), ReadItems(), ReadMonsters(templates), ReadServices(templates, places),
+            ReadRules(), ReadItems(ClientAttributes.Load(clientPath)), ReadMonsters(templates), ReadServices(templates, places),
             [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)], skills,
             [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()], quests)
         {
             CashShop = cashShop ?? [],
+            Recipes = ReadRecipes(),
             Terrain = terrain,
             MapFiles = mapFiles
         };
@@ -140,8 +146,11 @@ public sealed class ClientElements
     }
 
     /// <summary>The kinds of items that the server understands. The fields were checked with recorded items.</summary>
-    public Dictionary<int, ItemInfo> ReadItems()
+    /// <param name="attributeTypes">What each attribute of the stones changes.</param>
+    public Dictionary<int, ItemInfo> ReadItems(IReadOnlyDictionary<int, int>? attributeTypes = null)
     {
+        Dictionary<int, ItemBonus?> attributes = ReadRecords(Attributes).ToDictionary(r => ReadInt32(r, 0),
+            r => attributeTypes != null && attributeTypes.TryGetValue(ReadInt32(r, 0), out int type) ? ClientAttributes.Describe(type, ReadInt32(r, 72)) : null);
         Dictionary<int, float> intervals = ReadRecords(WeaponTypes).ToDictionary(r => ReadInt32(r, 0), r => ReadSingle(r, 344));
         Dictionary<int, long> slots = ReadRecords(ArmorTypes).Concat(ReadRecords(OrnamentTypes)).Concat(ReadRecords(FashionTypes))
             .ToDictionary(r => ReadInt32(r, 0), r => (long)ReadInt32(r, 68));
@@ -165,7 +174,9 @@ public sealed class ClientElements
             AttackRange = ReadSingle(r, 656),
             AttackInterval = intervals.GetValueOrDefault(ReadInt32(r, 8), 1),
             Durability = ReadInt32(r, 664),
-            RepairPrice = ReadInt32(r, 688)
+            RepairPrice = ReadInt32(r, 688),
+            Sockets = [.. Enumerable.Range(0, 3).Select(i => ReadSingle(r, 704 + 4 * i))],
+            Remains = ReadRemains(r, 1524)
         });
         IEnumerable<ItemInfo> armors = ReadRecords(Armors).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Armor, 1, ReadInt32(r, 492), ReadInt32(r, 496), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 388))
@@ -182,7 +193,9 @@ public sealed class ClientElements
             Health = ReadInt32(r, 460),
             Evasion = ReadInt32(r, 468),
             Durability = ReadInt32(r, 476),
-            RepairPrice = ReadInt32(r, 500)
+            RepairPrice = ReadInt32(r, 500),
+            Sockets = [.. Enumerable.Range(0, 5).Select(i => ReadSingle(r, 524 + 4 * i))],
+            Remains = ReadRemains(r, 1084)
         });
         IEnumerable<ItemInfo> ornaments = ReadRecords(Ornaments).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Ornament, 1, ReadInt32(r, 584), ReadInt32(r, 588), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 480))
@@ -195,7 +208,8 @@ public sealed class ClientElements
             MaxMagicDamage = ReadInt32(r, 504),
             Defense = ReadInt32(r, 512),
             Durability = ReadInt32(r, 568),
-            RepairPrice = ReadInt32(r, 592)
+            RepairPrice = ReadInt32(r, 592),
+            Remains = ReadRemains(r, 1136)
         });
         IEnumerable<ItemInfo> potions = ReadRecords(Potions).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Potion, Stack(r, 364), ReadInt32(r, 356), ReadInt32(r, 360))
@@ -218,6 +232,12 @@ public sealed class ClientElements
             ReadInt32(r, 0), ItemKind.Material, Stack(r, 356), ReadInt32(r, 332), ReadInt32(r, 336)) { Flags = (ItemFlags)ReadInt32(r, 364) });
         IEnumerable<ItemInfo> stones = ReadRecords(Stones).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332)) { Flags = (ItemFlags)ReadInt32(r, 344) });
+        IEnumerable<ItemInfo> socketStones = ReadRecords(SocketStones).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 424), ReadInt32(r, 336), ReadInt32(r, 340))
+        {
+            Flags = (ItemFlags)ReadInt32(r, 432),
+            Stone = new Stone(ReadInt32(r, 344), ReadInt32(r, 348), attributes.GetValueOrDefault(ReadInt32(r, 352)), attributes.GetValueOrDefault(ReadInt32(r, 356)))
+        });
         IEnumerable<ItemInfo> clothes = ReadRecords(FashionClothes).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Fashion, 1, ReadInt32(r, 380), ReadInt32(r, 384), slots.GetValueOrDefault(ReadInt32(r, 8)))
         {
@@ -268,18 +288,37 @@ public sealed class ClientElements
         });
 
         Dictionary<int, ItemInfo> items = [];
-        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition)
+        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(socketStones).Concat(ammunition)
             .Concat(clothes).Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
             items[item.Id] = item;
         return items;
 
         static int Stack(byte[] record, int position) => Math.Clamp(ReadInt32(record, position), 1, 99_999);
+
+        static Remains? ReadRemains(byte[] record, int position)
+        {
+            int template = ReadInt32(record, position + 8), count = ReadInt32(record, position + 12);
+            return template > 0 && count > 0
+                ? new Remains(template, count, Math.Max(0, ReadInt32(record, position)), TimeSpan.FromSeconds(Math.Clamp(ReadInt32(record, position + 4), 0, 600))) : null;
+        }
+    }
+
+    private Dictionary<int, Recipe> ReadRecipes()
+    {
+        return ReadRecords(Recipes).Select(r => new Recipe(ReadInt32(r, 0),
+            [.. Enumerable.Range(0, 4).Select(i => new Drop(ReadInt32(r, 92 + 8 * i), ReadSingle(r, 96 + 8 * i))).Where(d => d.Template > 0)],
+            Math.Max(1, ReadInt32(r, 128)),
+            [.. Enumerable.Range(0, 32).Select(i => new Material(ReadInt32(r, 148 + 8 * i), ReadInt32(r, 152 + 8 * i))).Where(m => m.Template > 0 && m.Count > 0)],
+            Math.Max(0, ReadInt32(r, 132)), TimeSpan.FromSeconds(Math.Clamp(ReadSingle(r, 136), 0, 600)), ReadSingle(r, 124),
+            ReadInt32(r, 80), ReadInt32(r, 84), ReadInt32(r, 140), ReadInt32(r, 144)))
+            .Where(r => r.Results.Count > 0 && r.Materials.Count > 0).ToDictionary(r => r.Id);
     }
 
     private Dictionary<int, NpcServices> ReadServices(IReadOnlySet<int> templates, Dictionary<int, Place> places)
     {
         List<byte[]> npcs = [.. ReadRecords(Npcs, templates.Contains)];
         Dictionary<int, byte[]> shops = Find(Shops, 740), teachers = Find(Teachers, 772), teleports = Find(Teleports, 780);
+        Dictionary<int, byte[]> craftsmen = Find(Craftsmen, 796), decomposers = Find(Decomposers, 800);
         Dictionary<int, byte[]> given = Find(QuestsGiven, 760), taken = Find(QuestsTaken, 764);
         return npcs.ToDictionary(r => ReadInt32(r, 0), r => new NpcServices(
             shops.TryGetValue(ReadInt32(r, 740), out byte[]? shop) ? ReadShop(shop) : [],
@@ -293,10 +332,20 @@ public sealed class ClientElements
             QuestsGiven = given.TryGetValue(ReadInt32(r, 760), out byte[]? giver) && ReadInt32(giver, 68) == 0
                 ? ReadNumbers(giver, 104, 8) : new HashSet<int>(),
             Repairs = ReadInt32(r, 748) != 0,
+            PlacesStones = ReadInt32(r, 752) != 0,
+            RemovesStones = ReadInt32(r, 756) != 0,
+            Recipes = craftsmen.TryGetValue(ReadInt32(r, 796), out byte[]? craftsman) ? ReadRecipePages(craftsman) : new HashSet<int>(),
+            DecomposingSkill = decomposers.TryGetValue(ReadInt32(r, 800), out byte[]? decomposer) ? ReadInt32(decomposer, 68) : null,
             HasStorage = ReadInt32(r, 792) != 0,
             Pool = giver != null && ReadInt32(giver, 68) is > 0 and <= 32 ? ReadPool(giver) : null,
             QuestsTaken = taken.TryGetValue(ReadInt32(r, 764), out byte[]? taker) ? ReadNumbers(taker, 68) : new HashSet<int>()
         });
+
+        // Each of the 8 pages has a title and 32 recipes.
+        static HashSet<int> ReadRecipePages(byte[] record)
+        {
+            return Enumerable.Range(0, 8 * 32).Select(i => ReadInt32(record, 92 + 144 * (i / 32) + 4 * (i % 32))).Where(id => id > 0).ToHashSet();
+        }
 
         // From there to the end of the record. The empty places have 0.
         static HashSet<int> ReadNumbers(byte[] record, int start, int step = 4)

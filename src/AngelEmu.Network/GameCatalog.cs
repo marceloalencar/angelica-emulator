@@ -104,6 +104,15 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public float AttackInterval { get; init; }
     public float AttackRange { get; init; }
 
+    /// <summary>What it gives in a socket, or null when it is not a stone.</summary>
+    public Stone? Stone { get; init; }
+
+    /// <summary>What is left when an NPC takes it apart, or null when that is not possible.</summary>
+    public Remains? Remains { get; init; }
+
+    /// <summary>The chance of each number of sockets, from none, for the ones that players make.</summary>
+    public IReadOnlyList<float> Sockets { get; init; } = [];
+
     // Of the wings. The speeds are added to the ones of the character, and the times are in seconds.
     public float FlySpeed { get; init; }
     public float FastFlySpeed { get; init; }
@@ -141,8 +150,22 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     /// <summary>The potions with the same number wait together. 0 when it is not known.</summary>
     public int CooldownId { get; init; }
 
+    public ItemInfo Add(ItemBonus bonus) => this with
+    {
+        Damage = Damage + bonus.Damage,
+        MaxDamage = MaxDamage + bonus.MaxDamage,
+        MagicDamage = MagicDamage + bonus.MagicDamage,
+        MaxMagicDamage = MaxMagicDamage + bonus.MaxMagicDamage,
+        Defense = Defense + bonus.Defense,
+        MagicDefense = MagicDefense + bonus.MagicDefense,
+        Health = Health + bonus.Health,
+        Mana = Mana + bonus.Mana,
+        Evasion = Evasion + bonus.Evasion
+    };
+
     /// <summary>The attributes of a new one, as the client expects them. Checked with recorded items.</summary>
-    public byte[] CreateData()
+    /// <param name="sockets">Only for weapons and armors.</param>
+    public byte[] CreateData(int sockets = 0)
     {
         switch (Kind)
         {
@@ -187,7 +210,9 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
         }
         for (int i = 0; i < 5 && Kind != ItemKind.Weapon; i++)
             writer.WriteInt32LittleEndian(MagicDefense);    // One for each element
-        writer.WriteInt32LittleEndian(0);                   // Sockets
+        writer.WriteUInt16LittleEndian((ushort)sockets);
+        writer.WriteUInt16LittleEndian(0);                  // The client keeps it, but does not use it
+        writer.WriteBytes(new byte[4 * sockets]);           // The stones
         writer.WriteInt32LittleEndian(0);                   // Extra attributes
         return writer.Written.ToArray();
     }
@@ -329,6 +354,50 @@ public sealed record CashShopOption(int Price, TimeSpan Lasts);
 /// <param name="Price">For going there.</param>
 public sealed record Destination(int Id, Position Position, int Price, int Level);
 
+/// <summary>What an attribute adds to an item.</summary>
+public sealed record ItemBonus
+{
+    public int Damage { get; init; }
+    public int MaxDamage { get; init; }
+    public int MagicDamage { get; init; }
+    public int MaxMagicDamage { get; init; }
+    public int Defense { get; init; }
+    public int MagicDefense { get; init; }
+    public int Health { get; init; }
+    public int Mana { get; init; }
+    public int Evasion { get; init; }
+}
+
+/// <param name="Price">For putting it in a socket.</param>
+/// <param name="RemovalPrice">For removing it, which destroys it.</param>
+/// <param name="Weapon">What it gives in a weapon, or null when the server does not use it yet.</param>
+public sealed record Stone(int Price, int RemovalPrice, ItemBonus? Weapon, ItemBonus? Armor);
+
+public sealed record Remains(int Template, int Count, int Price, TimeSpan Duration);
+
+/// <summary>How to make an item.</summary>
+/// <param name="Results">Only one of them comes out.</param>
+/// <param name="FailureChance">From 0 to 1. The materials are lost.</param>
+/// <param name="Skill">0 when it does not need any.</param>
+public sealed record Recipe(int Id, IReadOnlyList<Drop> Results, int Count, IReadOnlyList<Material> Materials, int Price, TimeSpan Duration,
+    float FailureChance, int Skill, int SkillLevel, int Experience, int Spirit)
+{
+    /// <param name="random">From 0 to 1.</param>
+    /// <returns>The item to make.</returns>
+    public int Choose(double random)
+    {
+        foreach (Drop result in Results)
+        {
+            random -= result.Chance;
+            if (random < 0)
+                return result.Template;
+        }
+        return Results[0].Template;
+    }
+}
+
+public readonly record struct Material(int Template, int Count);
+
 /// <summary>What an NPC offers.</summary>
 /// <param name="Shop">The items by their position in the shop. The empty positions are left out.</param>
 /// <param name="Destinations">By their position in the list.</param>
@@ -337,6 +406,15 @@ public sealed record NpcServices(
     IReadOnlyDictionary<int, int> Shop, IReadOnlyList<Destination> Destinations, IReadOnlySet<int> Skills, bool Heals)
 {
     public bool Repairs { get; init; }
+
+    /// <summary>What the players can make there.</summary>
+    public IReadOnlySet<int> Recipes { get; init; } = new HashSet<int>();
+
+    /// <summary>What a character needs for taking items apart there, 0 for nothing, or null when the NPC does not do it.</summary>
+    public int? DecomposingSkill { get; init; }
+
+    public bool PlacesStones { get; init; }
+    public bool RemovesStones { get; init; }
 
     /// <summary>Keeps items and money.</summary>
     public bool HasStorage { get; init; }
@@ -388,6 +466,10 @@ public sealed class GameCatalog(
     public static GameCatalog Empty { get; } = Create(CharacterRules.Default);
 
     public CharacterRules Rules => rules;
+
+    public IReadOnlyDictionary<int, Recipe> Recipes { get; init; } = new Dictionary<int, Recipe>();
+
+    public Recipe? FindRecipe(int id) => Recipes.GetValueOrDefault(id);
 
     /// <summary>In the order of the client.</summary>
     public IReadOnlyList<CashShopOffer> CashShop { get; init; } = [];

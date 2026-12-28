@@ -51,7 +51,21 @@ public sealed class Inventory
     public IReadOnlyCollection<BagItem> this[Bag bag] => _bags[(int)bag].Values;
 
     /// <summary>What the equipment gives. The items that broke or that the client's data does not have are left out.</summary>
-    public IEnumerable<ItemInfo> Equipment => this[Bag.Equipment].Where(i => GetDurability(i) is not (0, > 0)).Select(i => _catalog.FindItem(i.Template)).OfType<ItemInfo>();
+    public IEnumerable<ItemInfo> Equipment => this[Bag.Equipment].Where(i => GetDurability(i) is not (0, > 0)).Select(Describe).OfType<ItemInfo>();
+
+    /// <summary>With what the stones in its sockets give.</summary>
+    private ItemInfo? Describe(BagItem item)
+    {
+        ItemInfo? info = _catalog.FindItem(item.Template);
+        if (info == null)
+            return null;
+        foreach (Stone stone in GetStones(item).Select(s => _catalog.FindItem(s)?.Stone).OfType<Stone>())
+        {
+            if ((info.Kind == ItemKind.Weapon ? stone.Weapon : stone.Armor) is ItemBonus bonus)
+                info = info.Add(bonus);
+        }
+        return info;
+    }
 
     /// <summary>Changes with the equipment. 0 when there is none.</summary>
     public ushort EquipmentChecksum
@@ -107,9 +121,12 @@ public sealed class Inventory
 
     /// <summary>Puts them with others of the same kind, or in the first empty slots.</summary>
     /// <returns>The slots that changed and how many each one received, or null when they don't fit.</returns>
-    public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory)
+    /// <param name="made">By a player, which may give it sockets.</param>
+    public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory, bool made = false)
     {
-        List<ItemReceivedData>? received = TryPut(_bags[(int)bag], bag, template, count, null);
+        byte[]? data = made && _catalog.FindItem(template) is { Sockets.Count: > 0 } info
+            ? info.CreateData(Math.Max(0, Drop.Pick(info.Sockets, Random.Shared))) : null;
+        List<ItemReceivedData>? received = TryPut(_bags[(int)bag], bag, template, count, data);
         if (received != null)
             Store();
         return received;
@@ -191,6 +208,47 @@ public sealed class Inventory
         return _catalog.FindItem(item.Template)?.Kind is ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament && item.Data.Length >= DurabilityPosition + 8
             ? (BinaryPrimitives.ReadInt32LittleEndian(item.Data.AsSpan(DurabilityPosition)),
                 BinaryPrimitives.ReadInt32LittleEndian(item.Data.AsSpan(DurabilityPosition + 4))) : (0, 0);
+    }
+
+    /// <summary>The stones in the sockets of an item, with 0 for the empty ones.</summary>
+    public int[] GetStones(BagItem item)
+    {
+        return FindSockets(item) is (int position, int count)
+            ? [.. Enumerable.Range(0, count).Select(i => BinaryPrimitives.ReadInt32LittleEndian(item.Data.AsSpan(position + 4 * i)))] : [];
+    }
+
+    public bool HasEmptySocket(BagItem item) => GetStones(item).Contains(0);
+
+    /// <summary>Fills the first empty socket.</summary>
+    public BagItem PlaceStone(BagItem item, int stone)
+    {
+        int[] stones = GetStones(item);
+        stones[Array.IndexOf(stones, 0)] = stone;
+        return SetStones(item, stones);
+    }
+
+    public BagItem RemoveStones(BagItem item) => SetStones(item, new int[GetStones(item).Length]);
+
+    private BagItem SetStones(BagItem item, int[] stones)
+    {
+        byte[] data = [.. item.Data];
+        int position = FindSockets(item)!.Value.Position;
+        for (int i = 0; i < stones.Length; i++)
+            BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(position + 4 * i), stones[i]);
+        return Update(Bag.Inventory, item with { Data = data });
+    }
+
+    // They come after the values of the item, whose size is after the durability, and the name of who made it.
+    private (int Position, int Count)? FindSockets(BagItem item)
+    {
+        const int Sizes = DurabilityPosition + 8;
+        if (_catalog.FindItem(item.Template)?.Kind is not (ItemKind.Weapon or ItemKind.Armor) || item.Data.Length < Sizes + 4)
+            return null;
+        int position = Sizes + 4 + BinaryPrimitives.ReadUInt16LittleEndian(item.Data.AsSpan(Sizes)) + item.Data[Sizes + 3];
+        if (item.Data.Length < position + 4)
+            return null;
+        int count = BinaryPrimitives.ReadUInt16LittleEndian(item.Data.AsSpan(position));
+        return item.Data.Length < position + 4 + 4 * count ? null : (position + 4, count);
     }
 
     /// <returns>True when the equipment broke.</returns>

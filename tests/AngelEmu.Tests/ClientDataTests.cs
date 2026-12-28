@@ -198,6 +198,16 @@ public sealed class ClientDataTests : IDisposable
         // Recorded
         Assert.Equal(new MapFilesData(1, 1740624854, 1740624854, 1797300126, 1795598628, 1789023158).ToString(), ClientMapFiles.Read(client).ToString());
 
+        GameCatalog crafting = elements.ReadCatalog(client, new HashSet<int>(), cashShop: ClientCashShop.Load(client));
+        Recipe blade = crafting.FindRecipe(4)!;
+        Assert.Equal([new Material(826, 5), new Material(772, 3), new Material(6754, 1)], blade.Materials);
+        Assert.Equal((158, 2, 50, 15, 12), (blade.Skill, blade.SkillLevel, blade.Experience, blade.Spirit, blade.Duration.TotalSeconds));
+        Assert.All(blade.Results, r => Assert.Equal(ItemKind.Weapon, crafting.FindItem(r.Template)!.Kind));
+        ItemInfo weapon = crafting.FindItem(blade.Results[0].Template)!;
+        Assert.Equal(1, weapon.Sockets.Sum(), 2);
+        Assert.Equal(16, crafting.FindItem(1996)!.Stone!.Weapon!.Damage);
+        Assert.Contains(crafting.CashShop, o => o.Options.Any(p => p.Price > 0) && crafting.FindItem(o.Template) != null);
+
         // The start, then a bridge that has a street under it.
         ClientTerrain terrain = ClientTerrain.Load(client);
         Assert.Equal(219.6f, terrain.FindHeight(1284, 1130, 1000)!.Value, 0.1f);
@@ -431,7 +441,7 @@ public sealed class ClientDataTests : IDisposable
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
             (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
             (1188, 2092), (908, 8794), (1088, 8784), (1356, 22181), (856, 2140),
-            (744, 3951), (72, 3937)];
+            (476, 1996), (84, 216), (472, 4), (1232, 2098), (72, 2099), (744, 3951), (72, 3937)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),

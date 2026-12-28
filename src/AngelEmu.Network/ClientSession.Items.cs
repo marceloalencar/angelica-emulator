@@ -390,6 +390,23 @@ internal sealed partial class ClientSession
                 Repair(request.ParseRepair());
                 break;
 
+            case NpcServiceRequest.Craft:
+                Craft(services, request.ParseCraft());
+                break;
+
+            case NpcServiceRequest.Decompose:
+                Decompose(services, request.ParseDecompose());
+                break;
+
+            case NpcServiceRequest.PlaceStone when services.PlacesStones:
+                PlaceStone(request.ParseStone());
+                break;
+
+            case NpcServiceRequest.RemoveStones when services.RemovesStones:
+                (int stoneSlot, int stoneItem) = request.ParseStones();
+                RemoveStones(stoneSlot, stoneItem);
+                break;
+
             case NpcServiceRequest.OpenStorage when services.HasStorage:
                 OpenStorage();
                 break;

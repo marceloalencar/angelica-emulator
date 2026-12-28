@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using AngelEmu.Network;
 using AngelEmu.Protocol.Packets;
+using AngelEmu.Server;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AngelEmu.Tests;
@@ -30,13 +31,23 @@ public sealed partial class LoginTests
         [3] = new(3, ItemKind.Fashion, 1, 5, 10, 1 << 13) { Level = 1, Gender = 1 },
         [4] = new(4, ItemKind.Weapon, 1, 5, 10, 1) { Durability = 1, RepairPrice = 50, Ammunition = 7, Damage = 1, MaxDamage = 1, AttackInterval = 1, AttackRange = 3 },
         [5] = new(5, ItemKind.Armor, 1, 5, 10, 1 << 4) { Durability = 1, RepairPrice = 100, Defense = 5 },
-        [6] = new(6, ItemKind.Other, 100, 5, 10, 1 << 11)
+        [6] = new(6, ItemKind.Other, 100, 5, 10, 1 << 11),
+        [7] = new(7, ItemKind.Armor, 1, 5, 10, 1 << 4) { Durability = 1, Defense = 5, Sockets = [0, 0, 1], Remains = new(1, 3, 20, default) },
+        [8] = new(8, ItemKind.Other, 100, 5, 10) { Stone = new(30, 40, null, new ItemBonus { Health = 25 }) }
     }, new Dictionary<int, MonsterInfo> { [10] = new(1, 1000, 1, 1) { Damage = 1, MaxDamage = 1, AttackRange = 3, AttackInterval = 60, RunSpeed = 4 } },
     new Dictionary<int, NpcServices>
     {
-        [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { HasStorage = true, Repairs = true }
+        [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) 
+        {
+            HasStorage = true, Repairs = true, PlacesStones = true, RemovesStones = true, DecomposingSkill = 0, Recipes = new HashSet<int> { 90, 91 }
+        }
     }, [])
     {
+        Recipes = new Dictionary<int, Recipe>
+        {
+            [90] = new(90, [new(7, 1)], 1, [new(1, 2), new(6, 1)], 10, TimeSpan.FromMilliseconds(100), 0, 0, 0, 7, 3),
+            [91] = new(91, [new(7, 1)], 1, [new(1, 1)], 0, default, 0, 158, 1, 0, 0)
+        },
         CashShop = [new(77, 1, 5, [new(0, default), new(300, default)]), new(78, 6, 1, [new(100, TimeSpan.FromDays(1))])]
     };
 
@@ -93,6 +104,75 @@ public sealed partial class LoginTests
             data[12] = (byte)value;
             return data;
         }
+    }
+
+    [Fact]
+    public async Task PlayersMakeItemsAndUseStones()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+        {
+            character.Money = 1000;
+            character.Items = """[{"Slot":0,"Template":1,"Count":5},{"Slot":1,"Template":6,"Count":5},{"Slot":2,"Template":8,"Count":2}]""";
+        });
+        await AskAsync(client, GameDataRequest.Greet, ServiceNpc);
+
+        // A recipe of a skill that the character does not have.
+        await AskAsync(client, GameDataRequest.NpcService, "0C000000" + "0C000000" + "9E000000" + "5B000000" + "01000000");
+        await FindAsync(client, "1900");
+
+        // It asks for three, but there are only materials for two.
+        await AskAsync(client, GameDataRequest.NpcService, "0C000000" + "0C000000" + "00000000" + "5A000000" + "03000000");
+        Assert.Equal("6400" + "0200" + "0300" + "5A000000", await FindAsync(client, "6400"));
+        Assert.Equal("2E00" + "00" + "00" + "02000000" + "01000000" + "0C", (await FindAsync(client, "2E00"))[..26]);
+        Assert.Equal("6500" + "07000000" + "01000000" + "01000000" + "00" + "03", await FindAsync(client, "6500"));
+        Assert.Equal("6500" + "07000000" + "01000000" + "01000000" + "00" + "04", await FindAsync(client, "6500"));
+        Assert.Equal("6600", await FindAsync(client, "6600"));
+        AngelEmu.Persistence.Character made = _characters.Find(1)!;
+        Assert.Equal((980, 14, 6), (made.Money, made.Experience, made.Spirit));
+
+        // The stone goes to the first of the two sockets, and the item gives its attributes.
+        await AskAsync(client, GameDataRequest.NpcService, "0A000000" + "0C000000" + "0200" + "0300" + "08000000" + "07000000");
+        Assert.Equal("5C00" + "02" + "03", await FindAsync(client, "5C00"));
+        Assert.Contains("0200" + "0000" + "08000000" + "00000000", await FindAsync(client, "2800"));
+        await WaitUntilStoredAsync(client);
+        made = _characters.Find(1)!;
+        Inventory inventory = new(made, ServiceCatalog);
+        Assert.Equal(950, made.Money);
+        Assert.Equal([8, 0], inventory.GetStones(inventory.Find(Bag.Inventory, 3)!));
+        Assert.True(inventory.TryExchange(Bag.Inventory, 3, Bag.Equipment, 4));
+        Assert.Equal(25, Assert.Single(inventory.Equipment).Health);
+
+        await AskAsync(client, GameDataRequest.NpcService, "0B000000" + "08000000" + "03000000" + "07000000");
+        Assert.Equal("5D00" + "0300" + "28000000", await FindAsync(client, "5D00"));
+
+        await AskAsync(client, GameDataRequest.NpcService, "0D000000" + "0C000000" + "00000000" + "04000000" + "07000000");
+        Assert.Equal("6700" + "0000" + "07000000", await FindAsync(client, "6700"));
+        Assert.StartsWith("1F00" + "01000000", await FindAsync(client, "1F00"));
+        Assert.Equal("6800", await FindAsync(client, "6800"));
+        made = _characters.Find(1)!;
+        inventory = new Inventory(made, ServiceCatalog);
+        Assert.Equal((890, 4), (made.Money, inventory.Count(Bag.Inventory, 1)));
+        Assert.Null(inventory.Find(Bag.Inventory, 4));
+    }
+
+    [Fact]
+    public void ReadsTheAttributesAndTheShopOfTheClient()
+    {
+        Dictionary<int, int> types = ClientAttributes.Parse("/* type: 9 { 1 } */ // 35: health\r\ntype: 35\r\n{\r\n\t498, 499, // old 7\r\n}\ntype: 0 { 4 }");
+        Assert.Equal([(4, 0), (498, 35), (499, 35)], types.OrderBy(t => t.Key).Select(t => (t.Key, t.Value)));
+        Assert.Equal(20, ClientAttributes.Describe(35, 20)!.Health);
+        Assert.Null(ClientAttributes.Describe(48, 20));
+
+        byte[] shop = new byte[8 + 1477];
+        shop[4] = 1;
+        shop[8] = 9;            // Its number
+        shop[8 + 140] = 5;
+        shop[8 + 144] = 2;
+        shop[8 + 148 + 36] = 100;
+        CashShopOffer offer = Assert.Single(ClientCashShop.Read(shop));
+        Assert.Equal((9, 5, 2, 0, 100), (offer.Id, offer.Template, offer.Count, offer.Options[0].Price, offer.Options[1].Price));
+        Assert.Throws<InvalidDataException>(() => ClientCashShop.Read(shop.AsSpan(0, 100)));
     }
 
     [Fact]
