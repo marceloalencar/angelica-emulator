@@ -161,6 +161,11 @@ internal sealed partial class ClientSession
                     Teleport(town);
                 break;
 
+            case GameDataRequest.AcceptRevival:
+                if (world.AcceptRevival(character.Id, this, PositionOf(character)))
+                    PostStatus();
+                break;
+
             case GameDataRequest.ReviveWithItem:
                 ReviveWithItem();
                 break;

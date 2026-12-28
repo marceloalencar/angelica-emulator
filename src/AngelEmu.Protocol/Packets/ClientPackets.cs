@@ -135,6 +135,9 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
 
     /// <summary>After dying.</summary>
     public const ushort ReviveInTown = 0x04;
+
+    /// <summary>Accepts a <see cref="RevivalOfferData"/>.</summary>
+    public const ushort AcceptRevival = 0x57;
     public const ushort PickUp = 0x06;
 
     /// <summary>Of one slot, after receiving an equipment.</summary>

@@ -71,4 +71,7 @@ public sealed record SupportEffect(SupportScope Scope, params IReadOnlyList<Buff
 
     /// <summary>Restores this part of the maximum mana.</summary>
     public int ManaPercent { get; init; }
+
+    /// <summary>Only for someone dead, who may come back with this part of the health. Zero for the other skills.</summary>
+    public int RevivalPercent { get; init; }
 }

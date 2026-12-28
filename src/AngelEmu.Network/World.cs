@@ -355,6 +355,9 @@ internal sealed partial class World
         /// <summary>Who may know what it does.</summary>
         public IEnumerable<Presence> Viewers => IsInvisible ? [] : Visible;
 
+        /// <summary>The parts of the health and of the mana that another player offers to who is dead, or null.</summary>
+        public (int Health, int Mana)? Revival { get; set; }
+
         /// <summary>Only game masters are.</summary>
         public bool IsInvisible => Fighter.IsInvisible;
 

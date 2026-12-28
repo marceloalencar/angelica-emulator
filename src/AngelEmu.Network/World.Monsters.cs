@@ -356,17 +356,23 @@ internal sealed partial class World
         {
             if (Find(characterId, session) is not { Fighter.IsDead: true } player)
                 return false;
-            player.Fighter.Health = Math.Max(1, player.Fighter.Stats.Health / 10);
-            player.Fighter.Protect();
-            CharacterRevivedData revived = new(characterId, position);
-            // The client ignores the second one, and stays with the window of the dead, when something
-            // else such as an attack replaced its state since the death. The first one brings it back.
-            session.Post(new GameDataPacket(new OwnDeathData(0, player.Position), revived));
-            GameDataPacket packet = new(revived);
-            foreach (Presence other in player.Viewers)
-                other.Session.Post(packet);
+            Revive(player, position, 10);
             return true;
         }
+    }
+
+    private static void Revive(Presence player, Position position, int healthPercent)
+    {
+        player.Revival = null;
+        player.Fighter.Health = Math.Max(1, (int)((long)player.Fighter.Stats.Health * healthPercent / 100));
+        player.Fighter.Protect();
+        CharacterRevivedData revived = new(player.Id, position);
+        // The client ignores the second one, and stays with the window of the dead, when something
+        // else such as an attack replaced its state since the death. The first one brings it back.
+        player.Session.Post(new GameDataPacket(new OwnDeathData(0, player.Position), revived));
+        GameDataPacket packet = new(revived);
+        foreach (Presence other in player.Viewers)
+            other.Session.Post(packet);
     }
 
     /// <summary>Changes the character's state, for potions, new equipment and others.</summary>

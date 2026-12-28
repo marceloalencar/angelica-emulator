@@ -118,6 +118,13 @@ public sealed record EnemyPlaceData(int CharacterId, Position Position) : GameDa
     }
 }
 
+/// <summary>Another player offers to revive the player's own character, which is dead.</summary>
+/// <param name="LostExperience">Any number from zero lets the player accept it.</param>
+public sealed record RevivalOfferData(float LostExperience) : GameData(0xC5)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteSingleLittleEndian(LostExperience);
+}
+
 /// <param name="IsLocked">It was already searched for. The client only removes the others by itself.</param>
 /// <param name="AddedAt">In Unix time.</param>
 public sealed record Enemy(int CharacterId, string Name, byte Class, bool IsLocked, int AddedAt)

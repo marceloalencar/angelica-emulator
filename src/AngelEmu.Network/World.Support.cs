@@ -22,11 +22,11 @@ internal sealed partial class World
 {
     /// <param name="selectedId">What the player selected, or null.</param>
     /// <returns>The id of the character that the skill would help, or null when it can't be done.</returns>
-    public int? FindSupportTarget(int characterId, ClientSession session, int? selectedId, SupportScope scope)
+    public int? FindSupportTarget(int characterId, ClientSession session, int? selectedId, SupportEffect effect)
     {
         lock (_lock)
         {
-            return FindSupportTarget(Find(characterId, session), selectedId, scope)?.Id;
+            return FindSupportTarget(Find(characterId, session), selectedId, effect)?.Id;
         }
     }
 
@@ -38,7 +38,7 @@ internal sealed partial class World
         {
             // TODO: the skills for groups should help the whole squad, when there are squads.
             Presence? caster = Find(characterId, session);
-            if (caster == null || caster.Fighter.Mana < mana || FindSupportTarget(caster, targetId, effect.Scope) is not Presence target
+            if (caster == null || caster.Fighter.Mana < mana || FindSupportTarget(caster, targetId, effect) is not Presence target
                 || target.Id != targetId)
                 return false;
 
@@ -53,6 +53,14 @@ internal sealed partial class World
                 other.Session.Post(result);
 
             Fighter fighter = target.Fighter;
+            if (effect.RevivalPercent > 0)
+            {
+                target.Revival = (Math.Min(100, effect.RevivalPercent), Math.Min(100, effect.ManaPercent));
+                target.Session.Post(new GameDataPacket(new RevivalOfferData(0)));
+                ShowStatus(caster);
+                return true;
+            }
+
             long now = Environment.TickCount64;
             foreach (BuffInfo buff in effect.Buffs)
             {
@@ -77,13 +85,32 @@ internal sealed partial class World
         static int Part(int value, int percent) => (int)((long)value * percent / 100);
     }
 
-    private static Presence? FindSupportTarget(Presence? caster, int? selectedId, SupportScope scope)
+    /// <summary>The player accepted the help of another one.</summary>
+    public bool AcceptRevival(int characterId, ClientSession session, Position position)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not { Fighter.IsDead: true, Revival: (int, int) revival } player)
+                return false;
+            Revive(player, position, revival.Health);
+            player.Fighter.Restore(0, (int)((long)player.Fighter.Stats.Mana * revival.Mana / 100));
+            return true;
+        }
+    }
+
+    private static Presence? FindSupportTarget(Presence? caster, int? selectedId, SupportEffect effect)
     {
         if (caster is not { Fighter.IsDead: false })
             return null;
 
+        if (effect.RevivalPercent > 0)
+        {
+            return caster.Visible.FirstOrDefault(c => c.Id == selectedId) is { Fighter.IsDead: true } dead
+                && caster.Position.DistanceTo(dead.Position) <= SkillDistance ? dead : null;
+        }
+
         // With a monster selected, for example, it is for its own character.
-        if (scope != SupportScope.Target || caster.Visible.FirstOrDefault(c => c.Id == selectedId) is not Presence other)
+        if (effect.Scope != SupportScope.Target || caster.Visible.FirstOrDefault(c => c.Id == selectedId) is not Presence other)
             return caster;
         return !other.Fighter.IsDead && caster.Position.DistanceTo(other.Position) <= SkillDistance ? other : null;
     }

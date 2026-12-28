@@ -84,7 +84,7 @@ internal sealed partial class ClientSession
 
         int? selected = request.Targets is [int first, ..] ? first : null;
         if (numbers.Support is SupportEffect support)
-            selected = world.FindSupportTarget(_character!.Id, this, selected, support.Scope);
+            selected = world.FindSupportTarget(_character!.Id, this, selected, support);
         else if (selected is int enemy && !world.CanCast(_character!.Id, this, enemy))
             selected = null;
         if (selected is not int target)

@@ -305,6 +305,8 @@ public sealed class ClientDataTests : IDisposable
             Assert.Null(tiger.Levels[0].Support);
             Assert.Equal(new Healing(665, 40), skills.Find(113)!.Levels[9].Support!.Healing);
             Assert.Equal(new Healing(1230), Assert.Single(skills.Find(116)!.Levels[9].Support!.Buffs).Healing);
+            Assert.All(skills.Find(18)!.Levels, l => Assert.Equal((10, 0), (l.Support!.RevivalPercent, l.Support.ManaPercent)));
+            Assert.Equal((40, 40), (skills.Find(548)!.Levels[0].Support!.RevivalPercent, skills.Find(549)!.Levels[0].Support!.ManaPercent));
             BuffInfo speed = Assert.Single(skills.Find(76)!.Levels[9].Support!.Buffs);
             Assert.Equal((44, 90, TimeSpan.FromSeconds(15)), (speed.Icon, speed.Changes[BuffStat.Speed], speed.Duration));
             Assert.Equal(TimeSpan.FromSeconds(10), skills.Find(2596)!.Levels[9].Support!.Buffs[0].Duration);

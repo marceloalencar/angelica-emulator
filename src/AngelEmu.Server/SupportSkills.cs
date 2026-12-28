@@ -18,7 +18,7 @@ namespace AngelEmu.Server;
 
 /// <summary>
 /// The numbers in the description of a skill, in the order that the client's library gives them.
-/// The first one is always the level.
+/// The first one is the level, except in the few descriptions that don't show it.
 /// </summary>
 public readonly struct SkillNumbers(long[] values)
 {
@@ -88,6 +88,10 @@ internal static class SupportSkills
         [254] = n => new(SupportScope.Group, Change(34, HalfHour, (BuffStat.Evasion, n[2])), Speed(15, n.Seconds(3))),
 
         // Priest
+        [18] = n => Revival(n[4]),
+        // The descriptions of these don't have the level.
+        [548] = n => Revival(n[2]) with { ManaPercent = n[2] },
+        [549] = n => Revival(n[2]) with { ManaPercent = n[2] },
         [15] = n => new(SupportScope.Group) { Healing = new Healing(n[3], n[4]) },
         [113] = n => new(SupportScope.Target) { Healing = new Healing(n[3], n[4]) },
         [114] = n => new(SupportScope.Target, Heal(new Healing(n[3], n[4]), Short)),
@@ -121,6 +125,8 @@ internal static class SupportSkills
     {
         return new BuffInfo(icon, duration) { VisibleEffect = 1, Changes = changes.ToDictionary(c => c.Stat, c => c.Percent) };
     }
+
+    private static SupportEffect Revival(int percent) => new(SupportScope.Target) { RevivalPercent = percent };
 
     private static BuffInfo Speed(int percent, TimeSpan duration, int icon = 44) => Change(icon, duration, (BuffStat.Speed, percent));
 
