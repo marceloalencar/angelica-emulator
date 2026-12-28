@@ -32,6 +32,7 @@ internal sealed partial class World
         /// <summary>To be in the team of the other.</summary>
         Team,
         Duel,
+        Trade,
 
         /// <summary>To carry who asks.</summary>
         Carrying,

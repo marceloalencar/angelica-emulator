@@ -120,6 +120,8 @@ internal sealed partial class ClientSession
     {
         // Only the character in the world counts, not the one in the requests.
         Character character = _character!;
+        if (TryHandleTrade(packet))
+            return Task.CompletedTask;
         switch (packet.Id)
         {
             case PacketId.GameDataRequest:

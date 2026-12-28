@@ -82,6 +82,49 @@ public sealed class Inventory
     /// <returns>The slots that changed and how many each one received, or null when they don't fit.</returns>
     public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory)
     {
+        List<ItemReceivedData>? received = TryPut(_bags[(int)bag], bag, template, count, null);
+        if (received != null)
+            Store();
+        return received;
+    }
+
+    /// <summary>Gives some items and takes others, without changing anything yet.</summary>
+    /// <returns>Null when something is missing or does not fit.</returns>
+    public Exchanged? PrepareExchange(IReadOnlyCollection<TradedItem> given, IReadOnlyCollection<TradedItem> taken)
+    {
+        SortedDictionary<int, BagItem> items = new(_bags[(int)Bag.Inventory]);
+        foreach (TradedItem item in given)
+        {
+            if (items.GetValueOrDefault(item.Slot) is not BagItem owned || owned.Template != item.Template || owned.Count < item.Count)
+                return null;
+            if (owned.Count == item.Count)
+                items.Remove(item.Slot);
+            else
+                items[item.Slot] = owned with { Count = owned.Count - item.Count };
+        }
+        List<ItemReceivedData> received = [];
+        foreach (TradedItem item in taken)
+        {
+            if (TryPut(items, Bag.Inventory, item.Template, item.Count, item.Data) is not List<ItemReceivedData> changes)
+                return null;
+            received.AddRange(changes);
+        }
+        return new Exchanged(items, received);
+    }
+
+    public void Apply(Exchanged result)
+    {
+        _bags[(int)Bag.Inventory] = result.Items;
+        Store();
+    }
+
+    /// <param name="Items">The whole bag.</param>
+    /// <param name="Received">The slots that received something.</param>
+    public sealed record Exchanged(SortedDictionary<int, BagItem> Items, List<ItemReceivedData> Received);
+
+    /// <param name="data">Its attributes, or null for a new one.</param>
+    private List<ItemReceivedData>? TryPut(SortedDictionary<int, BagItem> items, Bag bag, int template, int count, byte[]? data)
+    {
         if (count <= 0 || _catalog.FindItem(template) is not ItemInfo info)
             return null;
 
@@ -91,7 +134,7 @@ public sealed class Inventory
         {
             for (byte slot = 0; slot < SlotsOf(bag) && missing > 0; slot++)
             {
-                BagItem? item = Find(bag, slot);
+                BagItem? item = items.GetValueOrDefault(slot);
                 if (pass == 0 ? item?.Template != template : item != null)
                     continue;
                 int added = Math.Min(missing, info.StackLimit - (item?.Count ?? 0));
@@ -106,10 +149,9 @@ public sealed class Inventory
 
         foreach (ItemReceivedData change in received)
         {
-            byte[] data = Find(bag, change.Slot)?.Data ?? info.CreateData();
-            Set(bag, change.Slot, new BagItem(change.Slot, template, change.SlotCount, data));
+            items[change.Slot] = new BagItem(change.Slot, template, change.SlotCount,
+                items.GetValueOrDefault(change.Slot)?.Data ?? data ?? info.CreateData());
         }
-        Store();
         return received;
     }
 

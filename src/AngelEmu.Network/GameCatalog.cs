@@ -40,6 +40,16 @@ public enum ItemKind
 /// <param name="Egg">The item that it comes from.</param>
 public sealed record MountInfo(int Template, int Egg, int Level, int Classes, float Speed);
 
+/// <summary>What cannot be done with an item. The other bits are not understood yet.</summary>
+[Flags]
+public enum ItemFlags
+{
+    None = 0,
+    CannotDrop = 0x02,
+    CannotSell = 0x04,
+    CannotTrade = 0x10
+}
+
 /// <summary>What the client's data says about an item.</summary>
 /// <param name="StackLimit">How many fit in a slot.</param>
 /// <param name="Price">What the NPCs pay for it.</param>
@@ -48,6 +58,8 @@ public sealed record MountInfo(int Template, int Egg, int Level, int Classes, fl
 /// <param name="Classes">One bit for each class that can use it.</param>
 public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, int ShopPrice, long Slots = 0, int Classes = -1)
 {
+    public ItemFlags Flags { get; init; }
+
     // Requirements.
     public int Level { get; init; }
     public int Strength { get; init; }

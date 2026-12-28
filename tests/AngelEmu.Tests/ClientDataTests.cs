@@ -271,6 +271,8 @@ public sealed class ClientDataTests : IDisposable
         Assert.Contains(22631, pool.Quests);
         Assert.Equal(36, catalog.FindServices(2161)!.Shop[0]);
         Assert.NotNull(catalog.FindItem(36));
+        Assert.True(catalog.FindItem(8617)!.Flags.HasFlag(ItemFlags.CannotTrade));
+        Assert.False(catalog.FindItem(800)!.Flags.HasFlag(ItemFlags.CannotTrade));
         Destination destination = catalog.FindServices(2171)!.Destinations[3]; // Vila dos Eremitas
         Assert.Equal((2103, 200, 1, 974f), (destination.Id, destination.Price, destination.Level, MathF.Round(destination.Position.X)));
         Assert.Null(catalog.FindServices(13641));

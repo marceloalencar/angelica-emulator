@@ -146,6 +146,7 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> weapons = ReadRecords(Weapons).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Weapon, 1, ReadInt32(r, 680), ReadInt32(r, 684), 1 << Inventory.WeaponSlot, ReadInt32(r, 608))
         {
+            Flags = (ItemFlags)ReadInt32(r, 1556),
             Strength = ReadInt32(r, 592),
             Dexterity = ReadInt32(r, 596),
             Magic = ReadInt32(r, 600),
@@ -165,6 +166,7 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> armors = ReadRecords(Armors).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Armor, 1, ReadInt32(r, 492), ReadInt32(r, 496), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 388))
         {
+            Flags = (ItemFlags)ReadInt32(r, 1124),
             Strength = ReadInt32(r, 372),
             Dexterity = ReadInt32(r, 376),
             Magic = ReadInt32(r, 380),
@@ -180,6 +182,7 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> ornaments = ReadRecords(Ornaments).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Ornament, 1, ReadInt32(r, 592), ReadInt32(r, 588), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 480))
         {
+            Flags = (ItemFlags)ReadInt32(r, 1168),
             Level = ReadInt32(r, 484),
             Damage = ReadInt32(r, 496),
             MaxDamage = ReadInt32(r, 496),
@@ -191,6 +194,7 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> potions = ReadRecords(Potions).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Potion, Stack(r, 364), ReadInt32(r, 356), ReadInt32(r, 360))
         {
+            Flags = (ItemFlags)ReadInt32(r, 372),
             Level = ReadInt32(r, 332),
             Cooldown = TimeSpan.FromMilliseconds(ReadInt32(r, 336)),
             CooldownId = ReadInt32(r, 4) switch // From the client's code
@@ -205,19 +209,20 @@ public sealed class ClientElements
             Mana = ReadInt32(r, 348)
         });
         IEnumerable<ItemInfo> materials = ReadRecords(Materials).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 356), ReadInt32(r, 332), ReadInt32(r, 336)));
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 356), ReadInt32(r, 332), ReadInt32(r, 336)) { Flags = (ItemFlags)ReadInt32(r, 364) });
         IEnumerable<ItemInfo> stones = ReadRecords(Stones).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332)));
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332)) { Flags = (ItemFlags)ReadInt32(r, 344) });
         IEnumerable<ItemInfo> ammunition = ReadRecords(Ammunition).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 880), 0, 0, 1 << 11));
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 880), 0, 0, 1 << 11) { Flags = (ItemFlags)ReadInt32(r, 888) });
 
         IEnumerable<ItemInfo> others = ReadRecords(OtherItems).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)));
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)) { Flags = (ItemFlags)ReadInt32(r, 340) });
         IEnumerable<ItemInfo> questItems = ReadRecords(QuestItems).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 196), 0, 0));
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 196), 0, 0) { Flags = (ItemFlags)ReadInt32(r, 204) });
         IEnumerable<ItemInfo> wings = ReadRecords(Wings).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Wings, 1, ReadInt32(r, 708), ReadInt32(r, 712), 1L << 12, ReadInt32(r, 756))
         {
+            Flags = (ItemFlags)ReadInt32(r, 900),
             // Each one may have a little more, but this only uses the minimum.
             Level = ReadInt32(r, 720),
             FlySpeed = ReadSingle(r, 724),
@@ -228,6 +233,7 @@ public sealed class ClientElements
         Dictionary<int, byte[]> mounts = ReadRecords(Pets).Where(r => ReadInt32(r, 4) == MountType).ToDictionary(r => ReadInt32(r, 0));
         IEnumerable<ItemInfo> eggs = ReadRecords(Eggs).Select(r => new ItemInfo(ReadInt32(r, 0), ItemKind.Egg, Stack(r, 608), 0, 0)
         {
+            Flags = (ItemFlags)ReadInt32(r, 624),
             HatchPrice = Math.Max(0, ReadInt32(r, 612)),
             RestorePrice = Math.Max(0, ReadInt32(r, 616)),
             Mount = mounts.TryGetValue(ReadInt32(r, 324), out byte[]? pet)
@@ -235,6 +241,7 @@ public sealed class ClientElements
         });
         IEnumerable<ItemInfo> genies = ReadRecords(Genies).Select(r => new ItemInfo(ReadInt32(r, 0), ItemKind.Genie, 1, 0, 0, 1L << 23)
         {
+            Flags = (ItemFlags)ReadInt32(r, 1352),
             GrowthFactor = ReadSingle(r, 1220),
             GenieEnergy = ReadInt32(r, 1232),
             GenieVitality = ReadInt32(r, 1236),
@@ -243,6 +250,7 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> questStarters = ReadRecords(QuestStarters).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.QuestStarter, Stack(r, 816), 0, 0)
         {
+            Flags = (ItemFlags)ReadInt32(r, 824),
             Quests = [.. Enumerable.Range(0, 8).Select(i => new Drop(ReadInt32(r, 328 + 8 * i), ReadSingle(r, 332 + 8 * i))).TakeWhile(q => q.Template > 0)]
         });
 

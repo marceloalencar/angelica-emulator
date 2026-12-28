@@ -55,5 +55,8 @@ public sealed class CharacterStore : IDisposable
 
     public void Update(Character character) => _connection.Update(character);
 
+    /// <summary>All of them or none, for what passes from one to the other.</summary>
+    public void Update(params Character[] characters) => _connection.UpdateAll(characters);
+
     public void Dispose() => _connection.Dispose();
 }

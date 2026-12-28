@@ -288,6 +288,7 @@ internal sealed partial class World
             return;
         GiveUpDuel(target);
         StopCarrying(target);
+        BreakTrade(target);
         fighter.IsSitting = false;
         if (fighter.RemoveBuffs(_ => true))
             ShowBuffs(target);

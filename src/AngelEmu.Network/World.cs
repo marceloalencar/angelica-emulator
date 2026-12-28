@@ -85,6 +85,7 @@ internal sealed partial class World
             if (Find(characterId, session) is not Presence moving)
                 return;
             StopCarrying(moving);
+            BreakTrade(moving);
             moving.Pose = null;
             foreach (Presence other in moving.Visible)
             {
@@ -273,6 +274,7 @@ internal sealed partial class World
             RemoveFromTeam(leaving, TeamLeaveReason.Left);
         GiveUpDuel(leaving);
         StopCarrying(leaving);
+        BreakTrade(leaving);
         ForgetQuestions(leaving.Id);
         _characters.Remove(leaving.Id);
         foreach (Presence other in leaving.Visible)
@@ -315,6 +317,8 @@ internal sealed partial class World
 
         /// <summary>Accepts to be attacked by the others who do.</summary>
         public bool IsInPvp { get; set; }
+
+        public Trade? Trade { get; set; }
 
         /// <summary>The emote that it stays in, or null.</summary>
         public ushort? Pose { get; set; }
