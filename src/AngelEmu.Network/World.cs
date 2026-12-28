@@ -84,6 +84,8 @@ internal sealed partial class World
         {
             if (Find(characterId, session) is not Presence moving)
                 return;
+            StopCarrying(moving);
+            moving.Pose = null;
             foreach (Presence other in moving.Visible)
             {
                 other.Visible.Remove(moving);
@@ -137,44 +139,53 @@ internal sealed partial class World
     {
         lock (_lock)
         {
-            if (Find(characterId, session) is not Presence moving)
+            if (Find(characterId, session) is not { CarriedBy: null } moving)
                 return;
-            if (moving.Position != position)
-                moving.Fighter.IsSitting = false;
-            moving.Position = position;
-            moving.Direction = direction ?? moving.Direction;
-
-            GameDataPacket packet = new(movement);
-            foreach (Presence other in _characters.Values)
-            {
-                if (other == moving)
-                    continue;
-                float distance = position.DistanceTo(other.Position);
-                if (!moving.Visible.Contains(other))
-                {
-                    if (distance > AppearDistance)
-                        continue;
-                    See(moving, other);
-                    moving.Session.Post(new GameDataPacket(new CharacterAppearedData(other.Describe())));
-                    other.Session.Post(new GameDataPacket(new CharacterAppearedData(moving.Describe())));
-                    ShowEffects(other, moving);
-                    ShowEffects(moving, other);
-                }
-                else if (distance > DisappearDistance)
-                {
-                    moving.Visible.Remove(other);
-                    other.Visible.Remove(moving);
-                    moving.Session.Post(new GameDataPacket(new CharacterDisappearedData(other.Id)));
-                    other.Session.Post(new GameDataPacket(new CharacterDisappearedData(moving.Id)));
-                }
-                else
-                {
-                    other.Session.Post(packet);
-                }
-            }
-            UpdateVisibleNpcs(moving);
-            UpdateVisibleItems(moving);
+            Move(moving, position, direction, new GameDataPacket(movement));
+            MoveCarried(moving);
         }
+    }
+
+    /// <param name="movement">For those who already see the character. Null when they know it in another way.</param>
+    private void Move(Presence moving, Position position, byte? direction, GameDataPacket? movement)
+    {
+        if (moving.Position != position)
+        {
+            moving.Fighter.IsSitting = false;
+            moving.Pose = null;
+        }
+        moving.Position = position;
+        moving.Direction = direction ?? moving.Direction;
+
+        foreach (Presence other in _characters.Values)
+        {
+            if (other == moving)
+                continue;
+            float distance = position.DistanceTo(other.Position);
+            if (!moving.Visible.Contains(other))
+            {
+                if (distance > AppearDistance)
+                    continue;
+                See(moving, other);
+                moving.Session.Post(new GameDataPacket(new CharacterAppearedData(other.Describe())));
+                other.Session.Post(new GameDataPacket(new CharacterAppearedData(moving.Describe())));
+                ShowEffects(other, moving);
+                ShowEffects(moving, other);
+            }
+            else if (distance > DisappearDistance)
+            {
+                moving.Visible.Remove(other);
+                other.Visible.Remove(moving);
+                moving.Session.Post(new GameDataPacket(new CharacterDisappearedData(other.Id)));
+                other.Session.Post(new GameDataPacket(new CharacterDisappearedData(moving.Id)));
+            }
+            else if (movement != null)
+            {
+                other.Session.Post(movement);
+            }
+        }
+        UpdateVisibleNpcs(moving);
+        UpdateVisibleItems(moving);
     }
 
     public void Sit(int characterId, ClientSession session, bool sits)
@@ -260,6 +271,8 @@ internal sealed partial class World
     {
         if (leaving.Team != null)
             RemoveFromTeam(leaving, TeamLeaveReason.Left);
+        GiveUpDuel(leaving);
+        StopCarrying(leaving);
         ForgetQuestions(leaving.Id);
         _characters.Remove(leaving.Id);
         foreach (Presence other in leaving.Visible)
@@ -299,6 +312,17 @@ internal sealed partial class World
 
         /// <summary>For the team that it may create.</summary>
         public PickUpMode PickUpMode { get; set; } = PickUpMode.Free;
+
+        /// <summary>Accepts to be attacked by the others who do.</summary>
+        public bool IsInPvp { get; set; }
+
+        /// <summary>The emote that it stays in, or null.</summary>
+        public ushort? Pose { get; set; }
+
+        /// <summary>Who takes it along, or null. It does not move by itself then.</summary>
+        public Presence? CarriedBy { get; set; }
+        public List<Presence> Carried { get; } = [];
+        public CarryKind CarryKind { get; set; }
 
         public NearbyCharacter Describe() =>
             new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0);

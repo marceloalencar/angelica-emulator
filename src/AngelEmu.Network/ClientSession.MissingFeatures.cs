@@ -51,7 +51,7 @@ internal sealed partial class ClientSession
         return [
             DescribeSet(character.Id, _inventory!),
             new StoragePasswordData(false),
-            new PvpModeData(true),
+            new PvpModeData(serverInfo.IsPvP),
             new CooldownsData(),
             new FlexibleCooldownsData(),
             new PvpCooldownData(TimeSpan.Zero, TimeSpan.FromHours(PvpCooldownHours)),

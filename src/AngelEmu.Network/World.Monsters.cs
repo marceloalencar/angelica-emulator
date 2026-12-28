@@ -67,6 +67,7 @@ internal sealed partial class World
         }
         AdvanceLaterDamage(now);
         RemoveOldItems(now);
+        AdvanceDuels(now);
         _evenTick = !_evenTick;
         if (_evenTick)
         {
@@ -243,8 +244,9 @@ internal sealed partial class World
 
     private void Hit(Npc npc, MonsterInfo info, Presence target, long now)
     {
+        byte speed = (byte)Math.Clamp(info.AttackInterval * 20, 1, 255);
         Damage(npc, target, Roll(info.Damage, info.MaxDamage), info, now,
-            damage => new OwnDamageData(npc.Id, damage, (byte)Math.Clamp(info.AttackInterval * 20, 1, 255)));
+            damage => new OwnDamageData(npc.Id, damage, speed), damage => new AttackSeenData(npc.Id, target.Id, damage, speed));
     }
 
     /// <param name="describe">Tells the player about it, from what remained of the damage.</param>
@@ -252,20 +254,40 @@ internal sealed partial class World
     private void Damage(Npc npc, Presence target, int damage, MonsterInfo info, long now,
         Func<int, GameData> describe, Func<int, GameData>? describeToOthers = null)
     {
+        damage = Reduce(damage, target.Fighter.Stats.Defense, info.Level);
+        Hurt(npc.Id, target, damage, now, describe, describeToOthers);
+        if (target.Fighter.IsDead)
+            npc.StopFight();
+    }
+
+    /// <param name="describe">Tells the player about it, from the damage.</param>
+    /// <param name="describeToOthers">The same for those who see the player, or null for nothing.</param>
+    /// <param name="attacker">Another player, who already knows about it.</param>
+    private void Hurt(int attackerId, Presence target, int damage, long now, Func<int, GameData> describe, Func<int, GameData>? describeToOthers,
+        Presence? attacker = null)
+    {
         Fighter fighter = target.Fighter;
-        damage = Reduce(damage, fighter.Stats.Defense, info.Level);
         fighter.Health = Math.Max(0, fighter.Health - damage);
         fighter.LastFight = now;
+        target.Pose = null;
+        // Nobody dies in a duel.
+        Duel? lost = fighter.IsDead ? _duels.Find(d => d.HasStarted && d.Has(target) && d.Other(target).Id == attackerId) : null;
+        if (lost != null)
+            fighter.Health = 1;
         target.Session.Post(new GameDataPacket(describe(damage)));
         if (describeToOthers != null)
         {
             GameDataPacket seen = new(describeToOthers(damage));
-            foreach (Presence other in target.Visible)
+            foreach (Presence other in target.Visible.Where(o => o != attacker))
                 other.Session.Post(seen);
         }
         ShowStatus(target);
+        if (lost != null)
+            EndDuel(lost, lost.Other(target));
         if (!fighter.IsDead)
             return;
+        GiveUpDuel(target);
+        StopCarrying(target);
         fighter.IsSitting = false;
         if (fighter.RemoveBuffs(_ => true))
             ShowBuffs(target);
@@ -277,9 +299,8 @@ internal sealed partial class World
             ShowToAll(target, new FlightEndedData(target.Id));
         }
 
-        npc.StopFight();
-        target.Session.Post(new GameDataPacket(new OwnDeathData(npc.Id, target.Position)));
-        GameDataPacket death = new(new CharacterDiedData(npc.Id, target.Id));
+        target.Session.Post(new GameDataPacket(new OwnDeathData(attackerId, target.Position)));
+        GameDataPacket death = new(new CharacterDiedData(attackerId, target.Id));
         foreach (Presence other in target.Visible)
             other.Session.Post(death);
     }

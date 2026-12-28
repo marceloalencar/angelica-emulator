@@ -289,6 +289,9 @@ public enum RefusalReason
     SkillNotAvailable = 20,
     CannotLearnSkill = 22,
     TeamRequestRefused = 38,
+    CannotLeavePvp = 47,
+    DuelAlreadyAsked = 64,
+    CannotInteract = 68,
     CannotHatch = 76,
     CannotRestoreEgg = 77
 }

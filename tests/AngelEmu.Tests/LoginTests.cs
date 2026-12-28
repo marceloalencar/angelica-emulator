@@ -219,7 +219,10 @@ public sealed partial class LoginTests : IAsyncLifetime
                 (0x27A, 8), (0xD0, 6), (0xD0, 6), (0xD0, 6), (0x280, 16), (0x1A7, 8), (0x107, 8),
                 (0x27B, 0), (0x115, 0)
             ];
-        Assert.Equal(expected, ParseGameData(await client.ReceiveAsync()));
+        byte[] everything = await client.ReceiveAsync();
+        Assert.Equal(expected, ParseGameData(everything));
+        // With 1, the client hides the option to fight other players.
+        Assert.Contains("22" + "04" + "03" + "0001" + "00", Convert.ToHexString(everything));
 
         async Task<(int Slot, string Name)> ListNextAsync(int slot)
         {

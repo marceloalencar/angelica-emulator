@@ -113,10 +113,12 @@ internal sealed partial class World
     {
         lock (_lock)
         {
-            if (FindAttackTarget(Find(characterId, session)) is not Npc npc)
+            Presence? player = Find(characterId, session);
+            if ((FindAttackTarget(player)?.Id ?? FindAttackRival(player)?.Id) is not int id)
                 return null;
-            start(npc.Id);
-            return npc.Id;
+            player!.Pose = null;
+            start(id);
+            return id;
         }
     }
 
@@ -128,13 +130,27 @@ internal sealed partial class World
         lock (_lock)
         {
             Presence? attacker = Find(characterId, session);
-            if (attacker == null || FindAttackTarget(attacker) is not Npc npc || npc.Id != targetId)
+            if (attacker == null || attacker.TargetId != targetId)
                 return null;
-
             Fighter fighter = attacker.Fighter;
             int damage = Roll(fighter.Stats.Damage, fighter.Stats.MaxDamage) + fighter.ExtraDamage;
+            byte speed = fighter.Stats.AttackInterval;
+            if (FindAttackRival(attacker) is Presence rival)
+            {
+                HitRival(attacker, rival, damage, false,
+                    dealt => new GameDataPacket(new AttackMadeData(), new AttackResultData(rival.Id, dealt, speed)),
+                    dealt => new OwnDamageData(characterId, dealt, speed), dealt => new AttackSeenData(characterId, rival.Id, dealt, speed));
+                return new Strike(null);
+            }
+            if (FindAttackTarget(attacker) is not Npc npc)
+                return null;
             return HitNpc(attacker, npc, damage, dealt =>
-                new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, dealt, fighter.Stats.AttackInterval)));
+            {
+                GameDataPacket seen = new(new AttackSeenData(characterId, npc.Id, dealt, speed));
+                foreach (Presence other in attacker.Visible)
+                    other.Session.Post(seen);
+                return new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, dealt, speed));
+            });
         }
     }
 
@@ -142,7 +158,8 @@ internal sealed partial class World
     {
         lock (_lock)
         {
-            return FindSkillTarget(Find(characterId, session), targetId) != null;
+            Presence? caster = Find(characterId, session);
+            return FindSkillTarget(caster, targetId) != null || FindRival(caster, targetId, SkillDistance) != null;
         }
     }
 
@@ -155,7 +172,9 @@ internal sealed partial class World
         lock (_lock)
         {
             Presence? caster = Find(characterId, session);
-            if (caster == null || FindSkillTarget(caster, targetId) is not Npc npc || caster.Fighter.Mana < mana)
+            Presence? rival = FindRival(caster, targetId, SkillDistance);
+            Npc? npc = FindSkillTarget(caster, targetId);
+            if (caster == null || npc == null && rival == null || caster.Fighter.Mana < mana)
                 return null;
             CharacterStats stats = caster.Fighter.Stats;
             caster.Fighter.Mana -= mana;
@@ -163,6 +182,14 @@ internal sealed partial class World
             double damage = isMagic ? Roll(stats.MagicDamage, stats.MaxMagicDamage) : Roll(stats.Damage, stats.MaxDamage);
             damage = effect == null ? damage * power : damage * effect.Base / 100 + effect.Extra + effect.Equipment / 100
                 * (isMagic ? Roll(stats.EquipmentMagicDamage, stats.MaxEquipmentMagicDamage) : Roll(stats.EquipmentDamage, stats.MaxEquipmentDamage));
+            if (npc == null)
+            {
+                // TODO: the damage that continues after the skill.
+                HitRival(caster, rival!, (int)Math.Min(damage, int.MaxValue), isMagic,
+                    dealt => new GameDataPacket(new SkillResultData(targetId, skillId, dealt, stats.AttackInterval)),
+                    dealt => new OwnSkillDamageData(characterId, skillId, dealt), dealt => new SkillHitSeenData(characterId, targetId, skillId, dealt));
+                return new Strike(null);
+            }
             Strike strike = HitNpc(caster, npc, (int)Math.Min(damage, int.MaxValue), dealt =>
             {
                 GameDataPacket seen = new(new SkillHitSeenData(characterId, npc.Id, skillId, dealt));
@@ -239,8 +266,12 @@ internal sealed partial class World
     {
         return player is { Fighter.IsDead: false }
             && player.VisibleNpcs.FirstOrDefault(n => n.Id == player.TargetId) is Npc { MaxHealth: > 0, Health: > 0 } npc
-            && MeasureCombat(player, npc.Position) <= Math.Max(AttackDistance, player.Fighter.Stats.AttackRange + 4) ? npc : null;
+            && MeasureCombat(player, npc.Position) <= GetAttackDistance(player) ? npc : null;
     }
+
+    private Presence? FindAttackRival(Presence? player) => player == null ? null : FindRival(player, player.TargetId, GetAttackDistance(player));
+
+    private static float GetAttackDistance(Presence player) => Math.Max(AttackDistance, player.Fighter.Stats.AttackRange + 4);
 
     /// <summary>Completes when the players know about the death. It appears again later.</summary>
     private async Task DieAsync(Npc npc, int killerId)

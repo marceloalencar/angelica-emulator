@@ -166,6 +166,19 @@ public sealed record AttackResultData(int TargetId, long Damage, byte Speed) : G
     }
 }
 
+/// <summary>For those who see someone else's normal attack.</summary>
+public sealed record AttackSeenData(int AttackerId, int TargetId, long Damage, byte Speed) : GameData(0x78)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(AttackerId);
+        writer.WriteInt32LittleEndian(TargetId);
+        writer.WriteInt64LittleEndian(Damage);
+        writer.WriteInt32LittleEndian(1);           // As in AttackResultData
+        writer.WriteByte(Speed);
+    }
+}
+
 public sealed record AttackStoppedData(int Reason) : GameData(0x17)
 {
     public const int Cancelled = 0;

@@ -151,6 +151,13 @@ internal sealed partial class World
             to.Session.Post(new GameDataPacket(effects));
         if (player.Team != null)
             to.Session.Post(new GameDataPacket(DescribeTeamState(player)));
+        if (player.IsInPvp)
+            to.Session.Post(new GameDataPacket(new PvpEnabledData(player.Id)));
+        if (player.Pose is ushort pose)
+            to.Session.Post(new GameDataPacket(new PoseData(player.Id, pose)));
+        // Whoever of the two appears last completes it.
+        if ((player.CarriedBy ?? player) is { Carried.Count: > 0 } carrier)
+            to.Session.Post(new GameDataPacket(DescribeCarried(carrier)));
     }
 
     private static VisibleEffectsData DescribeEffects(Presence player)

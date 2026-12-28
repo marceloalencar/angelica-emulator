@@ -103,7 +103,7 @@ public sealed record TeamMembersData(int LeaderId, IReadOnlyList<TeamMember> Mem
             writer.WriteInt64LittleEndian(member.MaxHealth);
             writer.WriteInt32LittleEndian(member.MaxMana);
             writer.WriteInt32LittleEndian(0);   // Force
-            writer.WriteInt32LittleEndian(0);   // The client tells in the chat when it changes
+            writer.WriteInt32LittleEndian(2);   // The time for gains, see ProfitTimeData. 0 is none, and 1 less than an hour
         }
     }
 }

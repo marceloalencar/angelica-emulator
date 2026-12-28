@@ -105,6 +105,7 @@ internal sealed partial class ClientSession
         {
             _inWorld = false;
             StopAttack();
+            ApplyTakenPlace();
             world.Leave(_character!.Id, this);
             _character.Health = _fighter!.Health;
             _character.Mana = _fighter.Mana;
@@ -322,7 +323,7 @@ internal sealed partial class ClientSession
                 break;
 
             default:
-                if (TryHandleItems(request) || TryHandleTeam(request))
+                if (TryHandleItems(request) || TryHandleTeam(request) || TryHandleInteraction(request))
                     break;
                 if (AnswerMissingFeature(request) is ServerPacket[] answer)
                 {
@@ -375,6 +376,7 @@ internal sealed partial class ClientSession
     /// <summary>When the character can't get there in that time, puts it back where it was.</summary>
     private bool TryMoveTo(Position position, ushort stamp)
     {
+        ApplyTakenPlace();
         long now = Environment.TickCount64;
         _reach = Math.Min(MaxReach, _reach + MaxSpeed * (now - _lastMove) / 1000);
         _lastMove = now;

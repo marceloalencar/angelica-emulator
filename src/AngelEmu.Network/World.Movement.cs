@@ -29,6 +29,8 @@ internal sealed partial class World
                 return false;
             if (flies)
                 Dismount(player);
+            if (player.CarriedBy != null)
+                StopCarrying(player);
             player.Fighter.IsSitting = false;
             player.Fighter.IsFlying = flies;
             ShowToAll(player, flies ? new FlightStartedData(characterId) : new FlightEndedData(characterId));
@@ -45,6 +47,7 @@ internal sealed partial class World
             if (Find(characterId, session) is not { Fighter: { IsDead: false, IsFlying: false } } player)
                 return false;
             Dismount(player);
+            StopCarrying(player);
             player.Fighter.IsSitting = false;
             player.Fighter.Ride(mount);
             ShowToAll(player, new MountedData(characterId, mount.Template));
@@ -64,10 +67,12 @@ internal sealed partial class World
         }
     }
 
-    private static void Dismount(Presence player)
+    private void Dismount(Presence player)
     {
         if (player.Fighter.Mount is not Mount mount)
             return;
+        if (player.CarryKind == CarryKind.SharedMount)
+            StopCarrying(player);
         player.Fighter.Ride(null);
         player.Session.Post(new GameDataPacket(new PetRecalledData(mount.Index, mount.Template)));
         ShowToAll(player, new MountedData(player.Id, 0));

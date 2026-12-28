@@ -103,10 +103,10 @@ public sealed record PvpDisabledData(int CharacterId) : GameData(0xB8)
 /// <param name="Total">10 hours in the official server.</param>
 public sealed record PvpCooldownData(TimeSpan Left, TimeSpan Total) : NumbersData(0xB9, (int)Left.TotalSeconds, (int)Total.TotalSeconds);
 
-/// <summary>If players can fight in this server.</summary>
-public sealed record PvpModeData(bool IsAllowed) : GameData(0x100)
+/// <summary>If this is a PvP server. In the others, the client lets each player choose to fight, from level 30.</summary>
+public sealed record PvpModeData(bool IsPvP) : GameData(0x100)
 {
-    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(IsAllowed ? (byte)1 : (byte)0);
+    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(IsPvP ? (byte)1 : (byte)0);
 }
 
 /// <summary>The titles of a character. Answers <see cref="GameDataRequest.Titles"/>.</summary>

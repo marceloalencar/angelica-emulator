@@ -214,6 +214,31 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Selects what someone of the team has selected.</summary>
     public const ushort SelectTargetOf = 0x32;
 
+    // The next ones were not recorded either.
+    public const ushort AskToDuel = 0x5C;
+
+    /// <summary>With who asked, and 0 to accept or 2 to refuse.</summary>
+    public const ushort AnswerDuel = 0x5D;
+
+    /// <summary>With a <see cref="CarryKind"/> and the other character.</summary>
+    public const ushort AskToBeCarried = 0x5E;
+    public const ushort OfferToCarry = 0x5F;
+
+    /// <summary>With the same as the question, and 0 to accept it.</summary>
+    public const ushort AnswerCarryRequest = 0x60;
+    public const ushort AnswerCarryInvitation = 0x61;
+    public const ushort StopCarrying = 0x62;
+
+    /// <summary>An emote that lasts until the character does something else.</summary>
+    public const ushort Pose = 0x45;
+
+    /// <summary>With the emote and the other character.</summary>
+    public const ushort ShareEmote = 0x46;
+
+    /// <summary>To attack other players and be attacked by them.</summary>
+    public const ushort EnablePvp = 0x52;
+    public const ushort DisablePvp = 0x53;
+
     // Most of the next ones belong to features that don't exist yet. The answers are the ones for a new character.
 
     /// <summary>See <see cref="CastGenieSkillRequest"/>.</summary>

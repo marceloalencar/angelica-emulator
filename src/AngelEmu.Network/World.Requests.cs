@@ -30,7 +30,14 @@ internal sealed partial class World
         TeamMember,
 
         /// <summary>To be in the team of the other.</summary>
-        Team
+        Team,
+        Duel,
+
+        /// <summary>To carry who asks.</summary>
+        Carrying,
+
+        /// <summary>To let who asks carry the other.</summary>
+        BeingCarried
     }
 
     /// <param name="detail">Given back with the answer.</param>
