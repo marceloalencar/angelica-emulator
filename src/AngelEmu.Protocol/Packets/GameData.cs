@@ -422,8 +422,8 @@ public sealed record EmoteData(int CharacterId, ushort Emote) : GameData(0x71)
 }
 
 /// <summary>
-/// When the server's files about a map were made. The client compares them with
-/// its own, so wrong ones may do harm. The numbers must be the ones in its files.
+/// When the server's files about a map and the cash shop were made. The client
+/// compares them with its own, and does not open the shop when they are different.
 /// </summary>
 public sealed record MapFilesData(int Map, int Regions, int Precincts, int Shop, int Shop2, int Shop3)
     : NumbersData(0xCE, Map, Regions, Precincts, Shop, Shop2, Shop3);

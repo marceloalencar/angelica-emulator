@@ -206,6 +206,9 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Asks for <see cref="CashShopPricesData"/>.</summary>
     public const ushort CashShopPrices = 0x76;
 
+    /// <summary>Asks for <see cref="DividendShopPricesData"/>.</summary>
+    public const ushort DividendShopPrices = 0x7B;
+
     /// <summary>Asks for <see cref="VipShopPricesData"/>.</summary>
     public const ushort VipShopPrices = 0xBB;
 

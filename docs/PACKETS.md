@@ -912,7 +912,7 @@ does something with the message.
 | 0xCB | `PLAYER_CHG_FACE` | 6 | yes |  |  |  |
 | 0xCC | `OBJECT_CAST_POS_SKILL` | 27 | yes |  |  |  |
 | 0xCD | `SET_MOVE_STAMP` | 2 | yes |  |  |  |
-| 0xCE | `INST_DATA_CHECKOUT` | 24 | yes | yes | `MapFilesData` | **Ready, not used yet** |
+| 0xCE | `INST_DATA_CHECKOUT` | 24 | yes | yes | `MapFilesData` | **Sends, not confirmed** |
 | 0xCF | `HOST_RUSH_FLY` | 1 | yes |  |  |  |
 | 0xD0 | `TRASHBOX_SIZE` | 6 | yes | yes | `StorageSizeData` | **Sends, always empty, not confirmed** |
 | 0xD1 | `NPC_DIED2` | 8 | yes |  |  |  |
@@ -987,7 +987,7 @@ does something with the message.
 | 0x116 | `OBJECT_INVISIBLE` | 8 | yes |  |  |  |
 | 0x117 | `PLAYER_HP_STEAL` | 8 | yes |  |  |  |
 | 0x118 | `PLAYER_DIVIDEND` | 4 | yes | yes | `DividendData` | **Sends, always empty, not confirmed** |
-| 0x119 | `DIVIDEND_MALL_ITEM_PRICE` | varies | yes |  |  |  |
+| 0x119 | `DIVIDEND_MALL_ITEM_PRICE` | varies | yes |  | `DividendShopPricesData` | **Sends, always empty, not confirmed** |
 | 0x11A | `DIVIDEND_MALL_ITEM_BUY_FAILED` | 3 | yes |  |  |  |
 | 0x11B | `ELF_EXP` | 4 | yes | yes | `GenieExperienceData` | **Sends** |
 | 0x11C | `PUBLIC_QUEST_INFO` | 20 | yes |  |  |  |
@@ -1482,7 +1482,7 @@ without the message number.
 | 0x78 | `CHECK_SECURITY_PASSWD` | varies | yes | `CheckStoragePassword` | **Receives, not confirmed** |
 | 0x79 | `NOTIFY_FORCE_ATTACK` | 2 | yes | `ForceAttack` | **Receives, no answer** |
 | 0x7A | `DIVIDEND_MALL_SHOPPING` | varies |  |  |  |
-| 0x7B | `GET_DIVIDEND_MALL_ITEM_PRICE` | 4 |  |  |  |
+| 0x7B | `GET_DIVIDEND_MALL_ITEM_PRICE` | 4 |  | `DividendShopPrices` | **Receives, not confirmed** |
 | 0x7C | `CHOOSE_MULTI_EXP` | 4 |  |  |  |
 | 0x7D | `TOGGLE_MULTI_EXP` | 1 |  |  |  |
 | 0x7E | `MULTI_EXCHANGE_ITEM` | varies |  |  |  |

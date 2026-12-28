@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using AngelEmu.Protocol;
+using AngelEmu.Protocol.Packets;
 
 namespace AngelEmu.Network;
 
@@ -336,6 +337,9 @@ public sealed class GameCatalog(
 
     /// <summary>Null when it is not known.</summary>
     public ITerrain? Terrain { get; init; }
+
+    /// <summary>Null when it is not known.</summary>
+    public MapFilesData? MapFiles { get; init; }
 
     public IReadOnlyCollection<int> TeleportPoints => teleportPoints ?? [];
 

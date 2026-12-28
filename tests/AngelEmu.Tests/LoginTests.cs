@@ -428,6 +428,7 @@ public sealed class LoginTests : IAsyncLifetime
             ("D702", "5A01" + "00000000" + "00"),
             ("2D02" + "00000000", "0E01" + "0000" + "0000" + "0000"),
             ("E002" + "00000000", "A501" + "0000" + "0000" + "0000"),
+            ("2002" + "00000000", "1901" + "0000" + "0000" + "0000"),
         ];
         foreach ((string request, string reply) in messages)
         {
@@ -679,6 +680,27 @@ public sealed class LoginTests : IAsyncLifetime
         Character stored = _characters.Find(1)!;
         Assert.Equal((100, 2000f, "{\"5\":1,\"7\":1}"), (stored.Money, stored.X, stored.Skills));
         Assert.Equal(2, Assert.Single(new Inventory(stored, catalog)[Bag.Equipment]).Template);
+    }
+
+    [Fact]
+    public async Task TellsWhenTheMapFilesWereMade()
+    {
+        GameCatalog catalog = new(CharacterRules.Default, new Dictionary<int, ItemInfo>(), new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>(), [])
+        {
+            MapFiles = new MapFilesData(1, 2, 3, 4, 5, 6)
+        };
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, [], catalog, NullLoggerFactory.Instance));
+        using TestClient client = await ConnectAsync(port: server.Port);
+        await client.SendAsync(await client.LoginAsync("test", "secret"));
+        await client.ReceiveAsync();
+        await client.SendAsync(client.Encrypt(CreateRole("Buyer")));
+        await client.ReceiveAsync();
+        await client.SendAsync(client.Encrypt(Convert.FromHexString("46050000000100")));
+        await client.ReceiveAsync();
+        await client.SendAsync(client.Encrypt(EnterWorld(1)));
+        await client.ReceiveAsync(); // Faction
+        (int Id, int Size)[] arrival = [.. ParseGameData(await client.ReceiveAsync())];
+        Assert.Equal([(0xB9, 8), (0xCE, 24), (0x120, 8)], arrival.SkipWhile(m => m.Id != 0xB9).Take(3));
     }
 
     [Fact]

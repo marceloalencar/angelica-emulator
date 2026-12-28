@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System.Text;
+using AngelEmu.Protocol.Packets;
 using AngelEmu.Server;
 
 namespace AngelEmu.Tests;
@@ -40,6 +41,24 @@ public sealed class ClientSignatureTests : IDisposable
         byte[] signature = ClientSignatureReader.Read(_client.File(folder));
 
         Assert.Equal("30000001" + "89" + "a1020304" + "11121314" + "21222324" + "x", Encoding.ASCII.GetString(signature));
+    }
+
+    [Fact]
+    public void MapFilesAreReadFromTheClient()
+    {
+        string data = _client.File("element/data"), map = _client.File("element/maps/world");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(map);
+        File.WriteAllBytes(Path.Combine(data, "elements.data"), []);
+        File.WriteAllBytes(Path.Combine(data, "gshop.data"), [3, 0, 0, 0, 9]);
+        File.WriteAllBytes(Path.Combine(data, "gshop1.data"), [4, 0, 0, 0, 9]);
+        File.WriteAllBytes(Path.Combine(data, "gshop2.data"), [5, 0, 0, 0, 9]);
+        File.WriteAllText(Path.Combine(map, "region.clt"), "//  Some text\n\nversion  7\n1740624854\n\n[trans]\n", Encoding.Unicode);
+        File.WriteAllText(Path.Combine(map, "precinct.clt"), "//  Some text\n\nversion  7\n1740624855\n", Encoding.Unicode);
+        Assert.Equal(new MapFilesData(1, 1740624854, 1740624855, 3, 4, 5).ToString(), ClientMapFiles.Read(_client.File("")).ToString());
+
+        File.WriteAllText(Path.Combine(map, "region.clt"), "version  8\nother", Encoding.Unicode);
+        Assert.Throws<InvalidDataException>(() => ClientMapFiles.Read(_client.File("")));
     }
 
     [Fact]

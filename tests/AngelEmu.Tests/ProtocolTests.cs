@@ -231,6 +231,8 @@ public class ProtocolTests
         // The second item costs 1000.00, lasts 30 days and has the index and the option before its template.
         AssertMessage("0E01" + "0000" + "0A00" + "0100" + "0504" + "01" + two + "00" + "008D2700" + "A0860100" + "09000000" + "06000000" + one + at + zeros,
             new CashShopPricesData(0, 10, [new CashShopItem(0x405, 1, 2, 100000, 9, 6, time, Lasts: TimeSpan.FromDays(30))]));
+        AssertMessage("1901" + "0000" + "0A00" + "0100" + "0504" + "01" + two + "00" + "008D2700" + "A0860100" + "09000000" + "06000000",
+            new DividendShopPricesData(0, 10, [new CashShopItem(0x405, 1, 2, 100000, 9, 6, time, Lasts: TimeSpan.FromDays(30))]));
 
         static void AssertMessage(string expected, GameData message)
         {

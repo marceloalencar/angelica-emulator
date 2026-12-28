@@ -33,6 +33,7 @@ internal sealed partial class ClientSession
         return [
             new PvpDisabledData(characterId),
             new PvpCooldownData(TimeSpan.Zero, TimeSpan.FromHours(PvpCooldownHours)),
+            .. catalog.MapFiles is MapFilesData files ? [files] : Array.Empty<GameData>(),
             new MapEndData(),
             // TODO: the NPCs that can be used from afar. The client keeps the last list until it closes, so it needs an empty one.
             new ServiceNpcsData([]),
@@ -171,6 +172,9 @@ internal sealed partial class ClientSession
 
             case GameDataRequest.CashShopPrices:
                 return Answer(new CashShopPricesData(0, 0, []));
+
+            case GameDataRequest.DividendShopPrices:
+                return Answer(new DividendShopPricesData(0, 0, []));
 
             case GameDataRequest.VipShopPrices:
                 return Answer(new VipShopPricesData(0, 0, []));

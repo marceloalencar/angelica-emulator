@@ -113,8 +113,18 @@ else
             Console.Error.WriteLine($"Terrain: {e.Message}");
         }
         Console.WriteLine(terrain == null ? "Terrain: not available" : "Terrain: from the client");
+        MapFilesData? mapFiles = null;
+        try
+        {
+            mapFiles = ClientMapFiles.Read(options.ClientPath);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Cash shop: {e.Message}");
+        }
+        Console.WriteLine(mapFiles == null ? "Cash shop: not available" : "Cash shop: from the client");
         catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet(), skills == null ? null : skills.Find,
-            quests == null ? null : quests.Find, terrain);
+            quests == null ? null : quests.Find, terrain, mapFiles);
         npcs = NpcFile.Complete(npcs, catalog);
         Console.WriteLine("Classes, items and monsters: from the client");
     }

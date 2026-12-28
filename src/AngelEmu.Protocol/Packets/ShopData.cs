@@ -31,7 +31,7 @@ public sealed record DividendData(int Amount) : NumbersData(0x118, Amount);
 public sealed record CashShopItem(ushort Index, byte Option, int Template, int Price, int State, int Level, DateTimeOffset From,
     DateTimeOffset? Until = null, TimeSpan Lasts = default)
 {
-    internal static void WriteList(PacketWriter writer, ushort first, ushort last, IReadOnlyList<CashShopItem> items)
+    internal static void WriteList(PacketWriter writer, ushort first, ushort last, IReadOnlyList<CashShopItem> items, bool withDates = true)
     {
         writer.WriteUInt16LittleEndian(first);
         writer.WriteUInt16LittleEndian(last);
@@ -46,6 +46,8 @@ public sealed record CashShopItem(ushort Index, byte Option, int Template, int P
             writer.WriteInt32LittleEndian(item.Price);
             writer.WriteInt32LittleEndian(item.State);
             writer.WriteInt32LittleEndian(item.Level);  // Of the VIP, from 0 to 6
+            if (!withDates)
+                continue;
             writer.WriteInt32LittleEndian(1);       // Always the same. Unknown
             writer.WriteInt32LittleEndian((int)item.From.ToUnixTimeSeconds());
             writer.WriteInt32LittleEndian((int)(item.Until?.ToUnixTimeSeconds() ?? 0));
@@ -58,6 +60,16 @@ public sealed record CashShopItem(ushort Index, byte Option, int Template, int P
 public sealed record CashShopPricesData(ushort First, ushort Last, IReadOnlyList<CashShopItem> Items) : GameData(0x10E)
 {
     protected override void WriteBody(PacketWriter writer) => CashShopItem.WriteList(writer, First, Last, Items);
+}
+
+/// <summary>
+/// Answers <see cref="GameDataRequest.DividendShopPrices"/>: the page of the events, whose items cost
+/// what <see cref="DividendData"/> has. Not recorded. The client reads it as the others, without the dates.
+/// </summary>
+/// <param name="Last">The index after the last one.</param>
+public sealed record DividendShopPricesData(ushort First, ushort Last, IReadOnlyList<CashShopItem> Items) : GameData(0x119)
+{
+    protected override void WriteBody(PacketWriter writer) => CashShopItem.WriteList(writer, First, Last, Items, withDates: false);
 }
 
 /// <summary>Answers <see cref="GameDataRequest.VipShopPrices"/>.</summary>

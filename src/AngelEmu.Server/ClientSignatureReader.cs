@@ -27,12 +27,20 @@ public static class ClientSignatureReader
     {
         string data = FindDataFolder(clientPath);
         string stamps =
-            ReadStamp(data, "elements.data", 0, 4) +
-            ReadStamp(data, "tasks.data", 4, 1) +
-            ReadStamp(data, "gshop.data", 0, 4) +
-            ReadStamp(data, "gshop1.data", 0, 4) +
-            ReadStamp(data, "gshop2.data", 0, 4);
+            Read("elements.data", 0, 4) +
+            Read("tasks.data", 4, 1) +
+            Read("gshop.data", 0, 4) +
+            Read("gshop1.data", 0, 4) +
+            Read("gshop2.data", 0, 4);
         return Encoding.ASCII.GetBytes(stamps + "x"); // Suffix seen in 1.8.7, meaning unknown
+
+        // Stamps are little endian in the files and big endian in the signature.
+        string Read(string name, int offset, int length)
+        {
+            byte[] stamp = ReadStamp(data, name, offset, length);
+            Array.Reverse(stamp);
+            return Convert.ToHexStringLower(stamp);
+        }
     }
 
     internal static string FindDataFolder(string clientPath)
@@ -54,8 +62,7 @@ public static class ClientSignatureReader
             .FirstOrDefault(e => Path.GetFileName(e).Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
-    // Stamps are little endian in the files and big endian in the signature.
-    private static string ReadStamp(string folder, string name, int offset, int length)
+    internal static byte[] ReadStamp(string folder, string name, int offset, int length)
     {
         string path = FindEntry(folder, name)
             ?? throw new FileNotFoundException($"{name} not found in {folder}");
@@ -63,7 +70,6 @@ public static class ClientSignatureReader
         using FileStream file = File.OpenRead(path);
         file.Seek(offset, SeekOrigin.Begin);
         file.ReadExactly(stamp);
-        Array.Reverse(stamp);
-        return Convert.ToHexStringLower(stamp);
+        return stamp;
     }
 }
