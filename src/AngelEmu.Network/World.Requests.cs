@@ -34,6 +34,7 @@ internal sealed partial class World
         Duel,
         Trade,
         Friend,
+        Faction,
 
         /// <summary>To carry who asks.</summary>
         Carrying,

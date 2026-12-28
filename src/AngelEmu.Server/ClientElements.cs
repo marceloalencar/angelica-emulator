@@ -357,6 +357,7 @@ public sealed class ClientElements
             Recipes = craftsmen.TryGetValue(ReadInt32(r, 796), out byte[]? craftsman) ? ReadRecipePages(craftsman) : new HashSet<int>(),
             DecomposingSkill = decomposers.TryGetValue(ReadInt32(r, 800), out byte[]? decomposer) ? ReadInt32(decomposer, 68) : null,
             HasStorage = ReadInt32(r, 792) != 0,
+            HasFactions = (ReadInt32(r, 852) & 0x10) != 0,
             Pool = giver != null && ReadInt32(giver, 68) is > 0 and <= 32 ? ReadPool(giver) : null,
             QuestsTaken = taken.TryGetValue(ReadInt32(r, 764), out byte[]? taker) ? ReadNumbers(taker, 68) : new HashSet<int>()
         });

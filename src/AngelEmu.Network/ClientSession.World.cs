@@ -77,7 +77,7 @@ internal sealed partial class ClientSession
         };
         _fighter.Resume(Buff.Read(_character.Buffs, Environment.TickCount64), _character.Health, _character.Mana);
         (_reach, _lastMove) = (MaxReach, Environment.TickCount64);
-        await SendAsync(new PlayerFactionInfo(_character.Id, _character.Name), cancellation);
+        await SendAsync(DescribeOwnFaction(), cancellation);
         await SendAsync(new GameDataPacket([
             new OwnPlaceData(position),
             StatusOf(_character, _fighter),
@@ -91,6 +91,7 @@ internal sealed partial class ClientSession
         if (_character.WearsFashion)
             Post(new GameDataPacket(new FashionModeData(_character.Id, true)));
         world.Follow(_character.Id, this, _friends.Friends.Select(f => f.CharacterId));
+        ShowOwnFaction();
     }
 
     private async Task LeaveWorldAsync(int reason, CancellationToken cancellation)
@@ -131,7 +132,7 @@ internal sealed partial class ClientSession
     {
         // Only the character in the world counts, not the one in the requests.
         Character character = _character!;
-        if (TryHandleTrade(packet) || TryHandleFriends(packet) || TryHandleMail(packet))
+        if (TryHandleTrade(packet) || TryHandleFriends(packet) || TryHandleMail(packet) || TryHandleFactions(packet))
             return Task.CompletedTask;
         switch (packet.Id)
         {
@@ -199,14 +200,10 @@ internal sealed partial class ClientSession
                 // TODO: homes. This does not depend on them, but the official server sends it at this moment.
                 return SendAsync(new NoCollectionReply(HomeRequest.Parse(packet.Body).OwnerId), cancellation);
 
-            // There are no factions yet, and the official server only answers about the ones that exist.
-            case PacketId.GetFactionInfo:
-
             // It has the state of the player's computer, and AngelEmu has no use for it.
             case PacketId.AntiCheatReport:
 
             // The official server did not answer these in the recorded sessions.
-            case PacketId.FactionRequest:
             case PacketId.GetEnemyList:
             case PacketId.FactionSignalRequest:
             case PacketId.PeakClientRequest:

@@ -354,6 +354,9 @@ internal sealed partial class World
         /// <summary>Shows the fashion clothes instead of the armor.</summary>
         public bool WearsFashion { get; set; }
 
+        /// <summary>The number is 0 when it is in none.</summary>
+        public (int Id, byte Role) Faction { get; set; }
+
         /// <summary>Accepts to be attacked by the others who do.</summary>
         public bool IsInPvp { get; set; }
 
@@ -377,6 +380,6 @@ internal sealed partial class World
         public CarryKind CarryKind { get; set; }
 
         public NearbyCharacter Describe() =>
-            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0, WearsFashion, Stall?.Version);
+            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0, WearsFashion, Stall?.Version, Faction.Id, Faction.Role);
     }
 }

@@ -44,7 +44,7 @@ public sealed partial class LoginTests
     {
         [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) 
         {
-            HasStorage = true, Repairs = true, PlacesStones = true, RemovesStones = true, DecomposingSkill = 0, Recipes = new HashSet<int> { 90, 91 }
+            HasStorage = true, HasFactions = true, Repairs = true, PlacesStones = true, RemovesStones = true, DecomposingSkill = 0, Recipes = new HashSet<int> { 90, 91 }
         }
     }, [])
     {

@@ -463,6 +463,10 @@ internal sealed partial class ClientSession
                 Repair(request.ParseRepair());
                 break;
 
+            case NpcServiceRequest.Faction when services.HasFactions:
+                ChangeFactionAtNpc(request.ParseNumber(), request.Content[4..]);
+                break;
+
             case NpcServiceRequest.Craft:
                 Craft(services, request.ParseCraft());
                 break;

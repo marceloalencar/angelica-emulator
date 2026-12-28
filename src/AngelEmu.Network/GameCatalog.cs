@@ -431,6 +431,9 @@ public sealed record NpcServices(
     /// <summary>Keeps items and money.</summary>
     public bool HasStorage { get; init; }
 
+    /// <summary>Creates factions.</summary>
+    public bool HasFactions { get; init; }
+
     public IReadOnlySet<int> QuestsGiven { get; init; } = new HashSet<int>();
 
     /// <summary>The ones that are handed in to it, and also the parts of quests.</summary>

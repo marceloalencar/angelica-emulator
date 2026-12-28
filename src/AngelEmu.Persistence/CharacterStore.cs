@@ -16,7 +16,7 @@ using SQLite;
 
 namespace AngelEmu.Persistence;
 
-public sealed class CharacterStore : IDisposable
+public sealed partial class CharacterStore : IDisposable
 {
     private const byte MaxMails = 100;
 
@@ -28,6 +28,8 @@ public sealed class CharacterStore : IDisposable
         _connection.CreateTable<Character>();
         _connection.CreateTable<SavedMessage>();
         _connection.CreateTable<Mail>();
+        _connection.CreateTable<Faction>();
+        _connection.CreateTable<FactionMember>();
     }
 
     /// <returns>Null when the name is already taken.</returns>

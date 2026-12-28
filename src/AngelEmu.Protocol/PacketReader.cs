@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System.Buffers.Binary;
+using System.Text;
 
 namespace AngelEmu.Protocol;
 
@@ -54,6 +55,8 @@ public ref struct PacketReader(ReadOnlySpan<byte> data)
     }
 
     public ReadOnlySpan<byte> ReadOctets() => ReadBytes(ReadCompactUInt());
+
+    public string ReadText() => Encoding.Unicode.GetString(ReadOctets());
 
     public uint ReadCompactUInt()
     {

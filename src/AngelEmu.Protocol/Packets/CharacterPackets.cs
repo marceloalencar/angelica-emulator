@@ -159,8 +159,10 @@ public sealed record IdByNameReply(IdByNameRequest Request, int? CharacterId) : 
     }
 }
 
-/// <summary>Sent when entering the world: the character is in no faction.</summary>
-public sealed record PlayerFactionInfo(int CharacterId, string Name) : ServerPacket(PacketId.PlayerFactionInfo)
+/// <summary>Sent when entering the world, and when the client asks.</summary>
+/// <param name="FactionId">0 for none.</param>
+public sealed record PlayerFactionInfo(int CharacterId, string Name, int FactionId = 0, byte Class = 0, byte Role = 0, string Title = "")
+    : ServerPacket(PacketId.PlayerFactionInfo)
 {
     protected override void WriteBody(PacketWriter writer)
     {
@@ -168,7 +170,12 @@ public sealed record PlayerFactionInfo(int CharacterId, string Name) : ServerPac
         writer.WriteUInt32(0);          // Session id
         writer.WriteInt32(CharacterId);
         writer.WriteOctets(Encoding.Unicode.GetBytes(Name));
-        writer.WriteBytes(new byte[9]); // Faction and position in it
+        writer.WriteInt32(FactionId);
+        writer.WriteByte(FactionId != 0 ? Class : (byte)0);
+        writer.WriteByte(Role);
+        writer.WriteOctets([]);         // When it will be expelled
+        writer.WriteOctets([]);         // Unknown
+        writer.WriteOctets(Encoding.Unicode.GetBytes(Title));
     }
 }
 

@@ -336,6 +336,7 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     public const int Craft = 0x0C;
     public const int Decompose = 0x0D;
     public const int OpenStorage = 0x0F;
+    public const int Faction = 0x12;
     public const int BuyFromStall = 0x13;
     public const int SellToStall = 0x15;
     public const int HatchPet = 0x1C;
