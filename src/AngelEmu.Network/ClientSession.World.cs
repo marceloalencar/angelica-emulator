@@ -123,7 +123,7 @@ internal sealed partial class ClientSession
     {
         // Only the character in the world counts, not the one in the requests.
         Character character = _character!;
-        if (TryHandleTrade(packet) || TryHandleFriends(packet))
+        if (TryHandleTrade(packet) || TryHandleFriends(packet) || TryHandleMail(packet))
             return Task.CompletedTask;
         switch (packet.Id)
         {
@@ -172,9 +172,6 @@ internal sealed partial class ClientSession
                 IdByNameRequest request = IdByNameRequest.Parse(packet.Body);
                 return SendAsync(new IdByNameReply(request, characters.Find(request.Name)?.Id), cancellation);
 
-            case PacketId.GetMailList:
-                return SendAsync(new NoMailReply(character.Id), cancellation);
-
             case PacketId.BattleGetMap:
                 return SendAsync(new NoTerritoriesReply(), cancellation);
 
@@ -202,7 +199,6 @@ internal sealed partial class ClientSession
 
             // The official server did not answer these in the recorded sessions.
             case PacketId.FactionRequest:
-            case PacketId.CheckNewMail:
             case PacketId.GetEnemyList:
             case PacketId.FactionSignalRequest:
             case PacketId.PeakClientRequest:

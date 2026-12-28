@@ -18,6 +18,8 @@ namespace AngelEmu.Persistence;
 
 public sealed class CharacterStore : IDisposable
 {
+    private const byte MaxMails = 100;
+
     private readonly SQLiteConnection _connection;
 
     public CharacterStore(string databasePath)
@@ -25,6 +27,7 @@ public sealed class CharacterStore : IDisposable
         _connection = new SQLiteConnection(databasePath);
         _connection.CreateTable<Character>();
         _connection.CreateTable<SavedMessage>();
+        _connection.CreateTable<Mail>();
     }
 
     /// <returns>Null when the name is already taken.</returns>
@@ -71,6 +74,40 @@ public sealed class CharacterStore : IDisposable
             _connection.Delete(message);
         return messages;
     }
+
+    /// <summary>The oldest first.</summary>
+    public List<Mail> ListMail(int characterId) => _connection.Table<Mail>().Where(m => m.To == characterId).OrderBy(m => m.Id).ToList();
+
+    public Mail? FindMail(int characterId, byte number) => _connection.Table<Mail>().FirstOrDefault(m => m.To == characterId && m.Number == number);
+
+    /// <returns>For a new mail, or null when the character cannot have more.</returns>
+    public byte? FindFreeMailNumber(int characterId)
+    {
+        HashSet<byte> used = [.. ListMail(characterId).Select(m => m.Number)];
+        for (byte number = 0; number < MaxMails; number++)
+        {
+            if (!used.Contains(number))
+                return number;
+        }
+        return null;
+    }
+
+    public void Update(Mail mail) => _connection.Update(mail);
+
+    /// <summary>Both or none, for what goes from one to the other. The mail may be a new one.</summary>
+    public void Update(Character character, Mail mail)
+    {
+        _connection.RunInTransaction(() =>
+        {
+            _connection.Update(character);
+            if (mail.Id == 0)
+                _connection.Insert(mail);
+            else
+                _connection.Update(mail);
+        });
+    }
+
+    public bool Delete(Mail mail) => _connection.Delete(mail) > 0;
 
     public void Dispose() => _connection.Dispose();
 }

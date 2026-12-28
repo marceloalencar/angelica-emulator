@@ -187,17 +187,6 @@ public sealed record PlayerLogout(int Reason, int CharacterId) : ServerPacket(Pa
 
 // The features below do not exist yet, so the replies are always empty.
 
-public sealed record NoMailReply(int CharacterId) : ServerPacket(PacketId.GetMailListReply)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteInt32(0);           // Result: success
-        writer.WriteInt32(CharacterId);
-        writer.WriteUInt32(0);          // Session id
-        writer.WriteCompactUInt(0);     // Mails
-    }
-}
-
 /// <summary>The territories that factions fight for: none.</summary>
 public sealed record NoTerritoriesReply() : ServerPacket(PacketId.BattleGetMapReply)
 {
