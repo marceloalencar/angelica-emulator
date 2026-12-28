@@ -63,7 +63,10 @@ without items or skills. "Not confirmed" means that it follows the client's
 code or a recorded session, but was not tried with the real client.
 
 [docs/PACKETS.md](docs/PACKETS.md) lists every packet type of the client and which
-ones are implemented.
+ones are implemented. AngelEmu knows the format of all of them except four, so the
+log shows the name and the fields of what the client sends even when the feature
+does not exist yet. The formats without a feature come from the client's code and
+were not confirmed with a recorded session.
 
 ## Running
 
