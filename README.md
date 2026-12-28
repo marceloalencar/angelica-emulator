@@ -30,17 +30,28 @@ characters, and starts entering the world.
 | Monsters going around walls and other obstacles | Not confirmed. They still go straight to who stands on a floor that the map of obstacles does not have |
 | Monsters using their attack skills | Works, but their damage is an approximation |
 | NPCs: teleporting, teaching skills, buying, selling | Works |
-| NPCs: healing | Not confirmed. In the game, the NPCs that heal only serve the faction that owns the territory, and there are no factions yet |
+| NPCs: healing | Not confirmed. In the game, the NPCs that heal only serve the faction that owns the territory, and there are no territories yet |
+| NPCs: storage, repairing | Not confirmed. The storage has no password, and the one of the whole account does not exist yet |
+| Making and taking apart items, stones in equipment | Not confirmed |
+| Gathering plants and ores, and opening chests | Not confirmed. The ones that are part of quests only give their items |
 | Attack skills | Works, but only some of them were tried. The damage follows the client's data for the main ones up to level 59, and is an approximation for the others |
-| Wings and flying | Works, without the faster flight. How the monsters react to who flies is an approximation |
+| Wings and flying | Works, but the faster flight is not confirmed. How the monsters react to who flies is an approximation |
 | Pets: hatching, riding, turning into an egg | Works, but only the ones to ride |
 | Pets: letting go | Not confirmed. The client can ask for it, but its windows have no button for that |
-| Genies: experience, levels and energy | Works, without their skills and attributes |
+| Genies: experience, levels and energy | Works. Their attributes are not confirmed, and they have no skills yet |
 | Reputation | Works |
 | Items that start quests | Works |
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Works |
+| Reviving other players, scrolls that revive or go back to a town | Not confirmed |
+| Teams, duels, fights between players, carrying others | Not confirmed |
+| Trading, shops of the players | Not confirmed |
+| Friends, mail, chat rooms | Not confirmed |
+| Factions | Not confirmed. Without alliances, wars and bases |
+| Clothes, wear of the equipment, arrows and bullets | Not confirmed |
+| Cash shop, and the services for who has VIP points | Not confirmed. Without the items that only last for some time |
+| Commands of the game masters | Not confirmed |
 | Refusing moves that are too fast | Normal moves are not refused. The rest is not confirmed |
 | Quests: accepting, killing, collecting, handing in, giving up, and drawing the ones of the day | Works, but only part of the quests, see below |
 | Quests: reaching places | Not confirmed |
@@ -139,6 +150,26 @@ The client does not say where they are, so the world is empty until you write
 | `Health`, `Experience`, `Spirit` | from the client | Without `ClientPath`, a monster with no `Health` can't be attacked |
 | `RespawnSeconds` | `60` | Time to appear again after dying |
 | `IdleAnimation` | none | Name, in the client, of an animation to repeat from time to time |
+
+Plants, ores and chests go in the same file, with their own numbers. The client's data
+says what each one needs and gives.
+
+### Cash, VIP points and game masters
+
+Only the database gives them. With the server stopped, change these columns of the table `User`.
+A database of an older version gets them when the server starts:
+
+| Column | Description |
+|---|---|
+| `Cash` | For the cash shop, in hundredths: `1000` shows as 10 |
+| `VipPoints` | The client's data says how many each level needs. The first one needs 24000. Some are lost every day |
+| `IsGameMaster` | `1` to let the account use the client's console: going to players and calling them, being invisible or invincible, creating items and monsters, and silencing or banning |
+
+For example, with the [SQLite tool](https://sqlite.org/cli.html):
+
+```
+sqlite3 AngelEmu.db "UPDATE User SET Cash = 100000, IsGameMaster = 1 WHERE Name = 'myaccount'"
+```
 
 ### Quests
 
