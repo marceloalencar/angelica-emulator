@@ -108,8 +108,9 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 
 Setting `ClientPath` is recommended. The server reads from there the signature,
 which must match the data files of the client that connects, and the numbers of
-the classes, levels, items, monsters, shops and quests. Without it, every class has the
-same health, nobody levels up, and there are no items or quests.
+the classes, levels, items, monsters, shops and quests. It also reads the
+terrain, for the monsters to follow. Without it, every class has the same
+health, nobody levels up, and there are no items or quests.
 
 The numbers of the skills are only in the client's `elementskill_64.dll`, so the
 server loads that library to ask for them. This needs 64-bit Windows, and without

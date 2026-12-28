@@ -195,6 +195,13 @@ public sealed class ClientDataTests : IDisposable
         Assert.Contains(snowman.Drops, d => d.Template == 5634); // Taken in a recorded session
         Assert.Equal(2, monsters.Count);
 
+        // The start, then a bridge that has a street under it.
+        ClientTerrain terrain = ClientTerrain.Load(client);
+        Assert.Equal(219.6f, terrain.FindHeight(1284, 1130, 1000)!.Value, 0.1f);
+        Assert.Equal(231.3f, terrain.FindHeight(1520, 630, 1000)!.Value, 0.5f);
+        Assert.InRange(terrain.FindHeight(1520, 630, 224)!.Value, 200, 224);
+        Assert.Null(terrain.FindHeight(5000, 0, 1000));
+
         using (ClientQuests quests = ClientQuests.Load(client)!)
         {
             QuestInfo hunt = quests.Find(2460)!;

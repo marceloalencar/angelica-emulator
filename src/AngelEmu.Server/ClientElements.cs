@@ -95,13 +95,17 @@ public sealed class ClientElements
     /// <summary>Everything that the server uses, for the NPCs that it has.</summary>
     /// <param name="clientPath">Also has the places where the NPCs teleport to.</param>
     /// <param name="templates">The NPCs and monsters to look for. The ones that don't exist are left out.</param>
-    public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates, Func<int, SkillInfo?>? skills = null, Func<int, QuestInfo?>? quests = null)
+    public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates, Func<int, SkillInfo?>? skills = null, Func<int, QuestInfo?>? quests = null,
+        ITerrain? terrain = null)
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
             ReadRules(), ReadItems(), ReadMonsters(templates), ReadServices(templates, places),
             [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)], skills,
-            [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()], quests);
+            [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()], quests)
+        {
+            Terrain = terrain
+        };
     }
 
     public Dictionary<int, MonsterInfo> ReadMonsters(IReadOnlySet<int> ids)

@@ -334,6 +334,9 @@ public sealed class GameCatalog(
 
     public CharacterRules Rules => rules;
 
+    /// <summary>Null when it is not known.</summary>
+    public ITerrain? Terrain { get; init; }
+
     public IReadOnlyCollection<int> TeleportPoints => teleportPoints ?? [];
 
     /// <summary>Several NPCs may have the same one.</summary>

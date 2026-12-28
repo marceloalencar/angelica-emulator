@@ -743,6 +743,51 @@ public sealed class LoginTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MonstersFollowTheGroundUnderWhoFlies()
+    {
+        // From a hill to a lower place, under a bridge.
+        NpcSpawn[] npcs = [new(10, 1300, 229.6f, 1130, Health: 100_000, RespawnSeconds: 60)];
+        GameCatalog catalog = new(CharacterRules.Default,
+            new Dictionary<int, ItemInfo> { [1] = new(1, ItemKind.Wings, 1, 1, 1, 1 << 12) { FlySpeed = 1, FlyTime = 900, Level = 1 } },
+            new Dictionary<int, MonsterInfo>
+            {
+                [10] = new(10, 1, 1, 1) { Damage = 1, MaxDamage = 1, AttackRange = 3, AttackInterval = 0.5f, RunSpeed = 8, IsAggressive = true, SightRange = 20 }
+            }, new Dictionary<int, NpcServices>(), []) { Terrain = new Slope() };
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        using TestClient client = await EnterWorldAsync("test", "Pilot", 1, port: server.Port, prepare: character =>
+        {
+            character.Items = """[{"Bag":1,"Slot":12,"Template":1,"Count":1}]""";
+            (character.X, character.Height, character.Z) = (1270, 219.6f, 1130);
+        });
+        await client.SendAsync(client.Encrypt(GameMessage("7302" + "01" + "0C00" + "01000000" + "01000000")));
+        await WaitForAsync(client, "6000");
+        await client.SendAsync(client.Encrypt(GameMessage(StopAt(1282, 232))));
+
+        List<(float X, float Height)> places = [];
+        while (places.Count == 0 || places[^1].X > 1284)
+        {
+            byte[] move = Convert.FromHexString(await WaitForAsync(client, "0F00" + "01001084"));
+            places.Add((BitConverter.ToSingle(move, 6), BitConverter.ToSingle(move, 10)));
+        }
+        Assert.True(places.Count > 2);
+        Assert.All(places, p => Assert.Equal(Slope.GetHeight(p.X), p.Height, 0.01f));
+        Assert.Contains(places, p => Slope.IsUnderBridge(p.X));
+    }
+
+    /// <summary>1 m down for each 2 m to the west, with a bridge over a part of it.</summary>
+    private sealed class Slope : ITerrain
+    {
+        public static float GetHeight(float x) => 219.6f + Math.Clamp((x - 1280) / 2, 0, 10);
+
+        public static bool IsUnderBridge(float x) => x is > 1287 and < 1293;
+
+        public float? FindHeight(float x, float z, float highest)
+        {
+            return IsUnderBridge(x) && highest >= 231 ? 231 : GetHeight(x);
+        }
+    }
+
+    [Fact]
     public async Task SkillsHealAndStrengthen()
     {
         SkillInfo Skill(int id, SupportEffect support, int castTime = 0) => new(id, 8, SkillType.Blessing,

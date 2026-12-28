@@ -103,8 +103,18 @@ else
             Console.Error.WriteLine($"Quests: {e.Message}");
         }
         Console.WriteLine(quests == null ? "Quests: not available" : "Quests: from the client");
+        ClientTerrain? terrain = null;
+        try
+        {
+            terrain = ClientTerrain.Load(options.ClientPath);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Terrain: {e.Message}");
+        }
+        Console.WriteLine(terrain == null ? "Terrain: not available" : "Terrain: from the client");
         catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet(), skills == null ? null : skills.Find,
-            quests == null ? null : quests.Find);
+            quests == null ? null : quests.Find, terrain);
         npcs = NpcFile.Complete(npcs, catalog);
         Console.WriteLine("Classes, items and monsters: from the client");
     }

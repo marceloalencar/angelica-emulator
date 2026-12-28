@@ -26,6 +26,14 @@ internal sealed partial class World
     private const float ChaseDistance = 50;
 
     private const float MinAttackRange = 2;
+
+    // In each meter. A floor that is higher than this is a wall, or a bridge over the monster.
+    private const float MaxClimb = 1.5f;
+
+    // Some platforms are not in the terrain. Who is up to this far above it may be on one.
+    private const float MinPlatformHeight = 0.5f;
+    private const float MaxPlatformHeight = 4;
+
     private const byte RunMode = 1;
 
     // Of the idle animations. The official server waits between 2 and 6 seconds in the recorded session.
@@ -102,7 +110,9 @@ internal sealed partial class World
                 {
                     // It stays on the ground, under who flies.
                     // TODO: the monsters that also fly.
-                    Position destination = target.Fighter.IsFlying ? target.Position with { Height = npc.Position.Height } : target.Position;
+                    Position destination = target.Position;
+                    if (target.Fighter.IsFlying)
+                        destination = destination with { Height = _catalog.Terrain?.FindHeight(destination.X, destination.Z, destination.Height) ?? npc.Position.Height };
                     return Walk(npc, info, destination, destination.DistanceTo(npc.Position) - range / 2);
                 }
                 if (!ActWithSkill(npc, info, target, now) && now >= npc.NextAttack)
@@ -124,8 +134,8 @@ internal sealed partial class World
     }
 
     /// <summary>
-    /// The height only counts for who flies: without the terrain, the server does not know
-    /// the real height of the monsters, and nobody should escape by jumping.
+    /// The height only counts for who flies: the server does not know all the floors, and
+    /// nobody should escape by jumping.
     /// </summary>
     private static float MeasureCombat(Presence player, Position other)
     {
@@ -140,12 +150,15 @@ internal sealed partial class World
         if (step <= 0 || total <= 0)
             return false;
 
-        // TODO: follow the terrain and avoid the obstacles.
+        // TODO: avoid the obstacles.
         float part = Math.Min(1, step / total);
-        npc.Position = new Position(
+        Position next = new(
             npc.Position.X + (destination.X - npc.Position.X) * part,
             npc.Position.Height + (destination.Height - npc.Position.Height) * part,
             npc.Position.Z + (destination.Z - npc.Position.Z) * part);
+        if (_catalog.Terrain is ITerrain terrain && !IsOnUnknownFloor(destination, terrain))
+            next = next with { Height = FollowGround(npc.Position, next, terrain) };
+        npc.Position = next;
 
         GameDataPacket packet = new(new CharacterMovedData(npc.Id, new MoveRequest(
             npc.Position, npc.Position, (ushort)TickTime.TotalMilliseconds, (ushort)(info.RunSpeed * 256), RunMode, 0)));
@@ -155,6 +168,25 @@ internal sealed partial class World
                 player.Session.Post(packet);
         }
         return true;
+    }
+
+    /// <returns>The height at the end, going one meter at a time.</returns>
+    private static float FollowGround(Position from, Position to, ITerrain terrain)
+    {
+        int meters = (int)MathF.Ceiling(from.DistanceTo(to));
+        float height = from.Height;
+        for (int i = 1; i <= meters; i++)
+        {
+            float part = (float)i / meters;
+            height = terrain.FindHeight(float.Lerp(from.X, to.X, part), float.Lerp(from.Z, to.Z, part), height + MaxClimb) ?? to.Height;
+        }
+        return height;
+    }
+
+    private static bool IsOnUnknownFloor(Position position, ITerrain terrain)
+    {
+        float above = position.Height - (terrain.FindHeight(position.X, position.Z, position.Height + MinPlatformHeight) ?? position.Height);
+        return above is < -MinPlatformHeight or > MinPlatformHeight and < MaxPlatformHeight;
     }
 
     private void Hit(Npc npc, MonsterInfo info, Presence target, long now)
