@@ -20,4 +20,10 @@ public interface ITerrain
     /// <param name="highest">The floors above this don't count, such as a bridge over who passes under it.</param>
     /// <returns>Null outside of the map, or when it can't be read.</returns>
     float? FindHeight(float x, float z, float highest);
+
+    /// <summary>
+    /// Whether nothing blocks the square of 1 m that starts there, such as a wall or water. It is also
+    /// false in some places where the characters can go, such as the floors of some buildings.
+    /// </summary>
+    bool IsFree(int x, int z);
 }

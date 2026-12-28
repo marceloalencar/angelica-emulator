@@ -205,6 +205,11 @@ public sealed class ClientDataTests : IDisposable
         Assert.InRange(terrain.FindHeight(1520, 630, 224)!.Value, 200, 224);
         Assert.Null(terrain.FindHeight(5000, 0, 1000));
 
+        // On that bridge and beside it.
+        Assert.True(terrain.IsFree(1520, 630));
+        Assert.False(terrain.IsFree(1515, 630));
+        Assert.True(terrain.IsFree(5000, 0));
+
         using (ClientQuests quests = ClientQuests.Load(client)!)
         {
             QuestInfo hunt = quests.Find(2460)!;

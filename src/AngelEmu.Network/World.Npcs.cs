@@ -313,6 +313,9 @@ internal sealed partial class World
         /// <summary>As in <see cref="Environment.TickCount64"/>.</summary>
         public long NextAttack { get; set; }
 
+        /// <summary>When it looks for characters again, after it found no way to one.</summary>
+        public long NextChase { get; set; }
+
         /// <summary>The one that it is using, or null.</summary>
         public MonsterSkill? Skill { get; set; }
 

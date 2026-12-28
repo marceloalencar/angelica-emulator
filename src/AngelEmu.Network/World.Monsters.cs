@@ -27,6 +27,9 @@ internal sealed partial class World
 
     private const float MinAttackRange = 2;
 
+    // For how long a monster ignores the characters after it found no way to one.
+    private const int NoWayTime = 3000;
+
     // In each meter. A floor that is higher than this is a wall, or a bridge over the monster.
     private const float MaxClimb = 1.5f;
 
@@ -88,7 +91,7 @@ internal sealed partial class World
     /// <returns>True when it moved.</returns>
     private bool Act(Npc npc, MonsterInfo info, long now)
     {
-        if (npc.TargetId == null && info.IsAggressive)
+        if (npc.TargetId == null && info.IsAggressive && now >= npc.NextChase)
         {
             npc.TargetId = _characters.Values
                 .Where(p => p.Fighter is { IsDead: false, IsProtected: false } && MeasureCombat(p, npc.Position) <= info.SightRange)
@@ -106,29 +109,37 @@ internal sealed partial class World
                     ActWithSkill(npc, info, target, now);
                     return false;
                 }
-                if (MeasureCombat(target, npc.Position) > range)
+                if (MeasureCombat(target, npc.Position) <= range)
                 {
-                    // It stays on the ground, under who flies.
-                    // TODO: the monsters that also fly.
-                    Position destination = target.Position;
-                    if (target.Fighter.IsFlying)
-                        destination = destination with { Height = _catalog.Terrain?.FindHeight(destination.X, destination.Z, destination.Height) ?? npc.Position.Height };
-                    return Walk(npc, info, destination, destination.DistanceTo(npc.Position) - range / 2);
+                    if (!ActWithSkill(npc, info, target, now) && now >= npc.NextAttack)
+                    {
+                        npc.NextAttack = now + (long)(Math.Max(0.5f, info.AttackInterval) * 1000);
+                        Hit(npc, info, target, now);
+                    }
+                    return false;
                 }
-                if (!ActWithSkill(npc, info, target, now) && now >= npc.NextAttack)
-                {
-                    npc.NextAttack = now + (long)(Math.Max(0.5f, info.AttackInterval) * 1000);
-                    Hit(npc, info, target, now);
-                }
-                return false;
+
+                // It stays on the ground, under who flies.
+                // TODO: the monsters that also fly.
+                Position destination = target.Position;
+                if (target.Fighter.IsFlying)
+                    destination = destination with { Height = _catalog.Terrain?.FindHeight(destination.X, destination.Z, destination.Height) ?? npc.Position.Height };
+                if (FindWay(npc, destination, range, target.Fighter.IsFlying) is List<Position> way)
+                    return Walk(npc, info, way, destination, range / 2);
+                npc.NextChase = now + NoWayTime;
             }
             npc.StopFight();
         }
 
         // Back to its place, where it recovers.
-        float away = npc.Position.DistanceTo(npc.Spawn.Position);
-        if (away > 0.1f)
-            return Walk(npc, info, npc.Spawn.Position, away);
+        Position home = npc.Spawn.Position;
+        if (npc.Position.DistanceTo(home) > 0.1f)
+        {
+            List<Position> wayHome = _pathFinder?.FindWay(npc.Position, home, home) ?? [];
+            if (wayHome.Count == 0 || wayHome[^1] != home)
+                wayHome.Add(home);
+            return Walk(npc, info, wayHome, home, 0);
+        }
         npc.Health = npc.MaxHealth;
         return false;
     }
@@ -142,22 +153,62 @@ internal sealed partial class World
         return player.Fighter.IsFlying ? player.Position.DistanceInSpaceTo(other) : player.Position.DistanceTo(other);
     }
 
-    /// <param name="distance">How far to go in that direction.</param>
-    private bool Walk(Npc npc, MonsterInfo info, Position destination, float distance)
+    /// <param name="range">How far from the character it can attack.</param>
+    /// <returns>Null when it can't be reached.</returns>
+    private List<Position>? FindWay(Npc npc, Position target, float range, bool isFlying)
     {
-        float total = npc.Position.DistanceTo(destination);
-        float step = Math.Min(distance, info.RunSpeed * (float)TickTime.TotalSeconds);
-        if (step <= 0 || total <= 0)
+        if (_pathFinder == null || _catalog.Terrain is not ITerrain terrain)
+            return [target];
+        List<Position> way = _pathFinder.FindWay(npc.Position, target, npc.Spawn.Position);
+        if ((way.Count > 0 ? way[^1] : npc.Position).DistanceTo(target) <= range)
+            return way;
+
+        // Someone who stands on a blocked place shows that it is a floor that the terrain does not know.
+        if (isFlying || terrain.IsFree((int)MathF.Floor(target.X), (int)MathF.Floor(target.Z)))
+            return null;
+        way.Add(target);
+        return way;
+    }
+
+    /// <param name="way">Where to turn, and where to stop.</param>
+    /// <param name="margin">How far from the destination it can already stop.</param>
+    /// <returns>True when it moved.</returns>
+    private bool Walk(Npc npc, MonsterInfo info, List<Position> way, Position destination, float margin)
+    {
+        float total = 0;
+        Position last = npc.Position;
+        foreach (Position place in way)
+        {
+            total += last.DistanceTo(place);
+            last = place;
+        }
+        float step = Math.Min(total - Math.Max(0, margin - last.DistanceTo(destination)), info.RunSpeed * (float)TickTime.TotalSeconds);
+        if (step <= 0)
             return false;
 
-        // TODO: avoid the obstacles.
-        float part = Math.Min(1, step / total);
-        Position next = new(
-            npc.Position.X + (destination.X - npc.Position.X) * part,
-            npc.Position.Height + (destination.Height - npc.Position.Height) * part,
-            npc.Position.Z + (destination.Z - npc.Position.Z) * part);
-        if (_catalog.Terrain is ITerrain terrain && !IsOnUnknownFloor(destination, terrain))
-            next = next with { Height = FollowGround(npc.Position, next, terrain) };
+        float walked = 0;
+        Position next = npc.Position;
+        foreach (Position place in way)
+        {
+            float distance = next.DistanceTo(place);
+            if (distance <= 0)
+                continue;
+            float part = Math.Min(1, (step - walked) / distance);
+            Position turned = next with { X = float.Lerp(next.X, place.X, part), Z = float.Lerp(next.Z, place.Z, part) };
+            // The client shows it going straight, which can't be through a corner.
+            if (walked > 0 && _pathFinder?.IsFree(npc.Position, turned) == false)
+                break;
+            next = turned;
+            walked += distance * part;
+            if (part < 1)
+                break;
+        }
+        next = next with
+        {
+            Height = _catalog.Terrain is ITerrain terrain && !IsOnUnknownFloor(destination, terrain)
+                ? FollowGround(npc.Position, next, terrain)
+                : float.Lerp(npc.Position.Height, destination.Height, walked / total)
+        };
         npc.Position = next;
 
         GameDataPacket packet = new(new CharacterMovedData(npc.Id, new MoveRequest(

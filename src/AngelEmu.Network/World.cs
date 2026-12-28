@@ -29,12 +29,14 @@ internal sealed partial class World
     private readonly Dictionary<int, Presence> _characters = [];
     private readonly Npc[] _npcs;
     private readonly GameCatalog _catalog;
+    private readonly PathFinder? _pathFinder;
     private readonly ILogger _logger;
 
     public World(IReadOnlyList<NpcSpawn> npcs, GameCatalog catalog, ILogger logger)
     {
         _npcs = [.. npcs.Select((spawn, i) => new Npc(FirstNpcId + i, spawn, catalog.FindMonster(spawn.Template)))];
         _catalog = catalog;
+        _pathFinder = catalog.Terrain is ITerrain terrain ? new PathFinder(terrain) : null;
         _logger = logger;
     }
 

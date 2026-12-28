@@ -27,6 +27,7 @@ characters, and starts entering the world.
 | Bag, equipment, potions | Works |
 | Loot | Not confirmed |
 | Monsters fighting back, dying, reviving in a town | Works |
+| Monsters going around walls and other obstacles | Not confirmed. They still go straight to who stands on a floor that the map of obstacles does not have |
 | Monsters using their attack skills | Works, but their damage is an approximation |
 | NPCs: teleporting, teaching skills | Works |
 | NPCs: buying, selling, healing | Not confirmed |
@@ -109,9 +110,9 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 Setting `ClientPath` is recommended. The server reads from there the signature,
 which must match the data files of the client that connects, and the numbers of
 the classes, levels, items, monsters, shops and quests. It also reads the
-terrain, for the monsters to follow, and the dates of the cash shop, which only
-opens when they match. Without it, every class has the same health, nobody
-levels up, and there are no items or quests.
+terrain and its obstacles, for the monsters to follow, and the dates of the cash
+shop, which only opens when they match. Without it, every class has the same
+health, nobody levels up, and there are no items or quests.
 
 The numbers of the skills are only in the client's `elementskill_64.dll`, so the
 server loads that library to ask for them. This needs 64-bit Windows, and without

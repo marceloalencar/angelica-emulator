@@ -807,6 +807,58 @@ public sealed class LoginTests : IAsyncLifetime
         {
             return IsUnderBridge(x) && highest >= 231 ? 231 : GetHeight(x);
         }
+
+        public bool IsFree(int x, int z) => true;
+    }
+
+    [Fact]
+    public async Task MonstersGoAroundObstacles()
+    {
+        Walls walls = new();
+        NpcSpawn[] npcs = [new(10, 1290.5f, 219.6f, 1130.5f, Health: 100_000, RespawnSeconds: 60)];
+        GameCatalog catalog = new(CharacterRules.Default, new Dictionary<int, ItemInfo>(), new Dictionary<int, MonsterInfo>
+        {
+            [10] = new(10, 1, 1, 1) { Damage = 1, MaxDamage = 1, AttackRange = 2, AttackInterval = 0.5f, RunSpeed = 8, IsAggressive = true, SightRange = 20 }
+        }, new Dictionary<int, NpcServices>(), []) { Terrain = walls };
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
+        using TestClient client = await EnterWorldAsync("test", "Hidden", 1, port: server.Port,
+            prepare: character => (character.X, character.Height, character.Z) = (1280.5f, 219.6f, 1130.5f));
+        const string move = "0F00" + "01001084", hit = "1A00" + "01001084", pong = "2301";
+
+        // There is no way, so it stays in its place.
+        await Task.Delay(1500);
+        await client.SendAsync(client.Encrypt(GameMessage("DB02" + "01000000")));
+        Assert.Equal(pong + "01000000", await WaitForAsync(client, pong, move, hit));
+
+        walls.IsOpen = true;
+        Position place = new(1290.5f, 219.6f, 1130.5f);
+        List<Position> places = [];
+        PathFinder finder = new(walls);
+        while (await WaitForAsync(client, move, hit) is string message && message.StartsWith(move, StringComparison.Ordinal))
+        {
+            byte[] data = Convert.FromHexString(message);
+            Position next = new(BitConverter.ToSingle(data, 6), BitConverter.ToSingle(data, 10), BitConverter.ToSingle(data, 14));
+            Assert.True(finder.IsFree(place, next), $"From {place} to {next}");
+            Assert.True(place.DistanceTo(next) <= 4.01f);
+            places.Add(place = next);
+        }
+        Assert.Contains(places, p => p.Z > 1136);
+        Assert.True(place.DistanceTo(new Position(1280.5f, 219.6f, 1130.5f)) <= 2);
+    }
+
+    /// <summary>Four walls around the character, 5 m from it. The north one can have a door.</summary>
+    private sealed class Walls : ITerrain
+    {
+        private volatile bool _isOpen;
+
+        public bool IsOpen { set => _isOpen = value; }
+
+        public float? FindHeight(float x, float z, float highest) => 219.6f;
+
+        public bool IsFree(int x, int z)
+        {
+            return Math.Max(Math.Abs(x - 1280), Math.Abs(z - 1130)) != 5 || (_isOpen && x == 1281 && z == 1135);
+        }
     }
 
     [Fact]
