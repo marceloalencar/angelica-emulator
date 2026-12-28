@@ -199,9 +199,6 @@ internal sealed partial class ClientSession
             // TODO: SafeZoneEnteredData, when the server knows the safe zones. Without them it could not tell when the character leaves.
             case GameDataRequest.EnterSafeZone:
 
-            // Nobody sells from a stall yet.
-            case GameDataRequest.StallNames:
-
             // The official server did not answer these in the recorded sessions.
             case GameDataRequest.RandomShop:
             case GameDataRequest.ForceAttack:

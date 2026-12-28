@@ -231,16 +231,16 @@ public sealed record ItemEquippedData(byte InventorySlot, byte EquipmentSlot, in
     }
 }
 
-public readonly record struct PurchasedItem(int Template, int Count, ushort Slot);
+public readonly record struct PurchasedItem(int Template, int Count, ushort Slot, byte StallPosition = 0);
 
-/// <summary>The NPC sold these to the player.</summary>
-public sealed record ItemsPurchasedData(int Cost, IReadOnlyList<PurchasedItem> Items) : GameData(0x48)
+/// <summary>An NPC sold these to the player, or another player from a stall.</summary>
+public sealed record ItemsPurchasedData(int Cost, IReadOnlyList<PurchasedItem> Items, bool IsFromStall = false) : GameData(0x48)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Cost);
         writer.WriteInt32LittleEndian(0);               // Paid in another currency
-        writer.WriteByte(0);
+        writer.WriteByte((byte)(IsFromStall ? 1 : 0));
         writer.WriteUInt16LittleEndian((ushort)Items.Count);
         foreach (PurchasedItem item in Items)
         {
@@ -248,7 +248,7 @@ public sealed record ItemsPurchasedData(int Cost, IReadOnlyList<PurchasedItem> I
             writer.WriteInt32LittleEndian(0);           // Expires: never
             writer.WriteInt32LittleEndian(item.Count);
             writer.WriteUInt16LittleEndian(item.Slot);
-            writer.WriteByte(0);                        // Position in a player's shop
+            writer.WriteByte(item.StallPosition);
         }
     }
 }
@@ -296,6 +296,8 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     public const int AcceptQuest = 7;
     public const int LearnSkill = 9;
     public const int OpenStorage = 0x0F;
+    public const int BuyFromStall = 0x13;
+    public const int SellToStall = 0x15;
     public const int HatchPet = 0x1C;
     public const int RestoreEgg = 0x1D;
 

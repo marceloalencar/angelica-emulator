@@ -257,7 +257,15 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     public const ushort PutInStorage = 0x3C;
     public const ushort MoveStorageMoney = 0x3D;
 
+    // Of the stalls of the players.
+    public const ushort OpenStall = 0x4C;
+    public const ushort CloseStall = 0x4D;
     public const ushort StallNames = 0x4E;
+    public const ushort PrepareStall = 0x54;
+
+    /// <summary>What is in the list of a service. The players' stalls also use it.</summary>
+    public const ushort NpcServiceContent = 0x24;
+
     public const ushort SwitchFashionMode = 0x55;
 
     /// <summary>Asks for <see cref="StoragePasswordAcceptedData"/>. The client tries an empty one by itself.</summary>

@@ -319,9 +319,10 @@ public sealed record AllDataConfirmed() : GameData(0x282)
 /// <summary>A character of another player, as the client needs it to show it.</summary>
 /// <param name="Mount">Template of what it rides, or 0.</param>
 public readonly record struct NearbyCharacter(int CharacterId, Position Position, byte Direction, ushort EquipmentChecksum = 0,
-    bool IsFlying = false, int Mount = 0, bool WearsFashion = false)
+    bool IsFlying = false, int Mount = 0, bool WearsFashion = false, byte? StallVersion = null)
 {
     private const int FlyingFlag = 0x10;
+    private const int StallFlag = 0x1000;
     private const int FashionFlag = 0x2000;
     private const int MountedFlag = 0x80000;
 
@@ -334,9 +335,11 @@ public readonly record struct NearbyCharacter(int CharacterId, Position Position
         writer.WriteByte(Direction);
         writer.WriteByte(0);                // Second level
         // State flags. Many of them add more fields.
-        writer.WriteInt32LittleEndian((IsFlying ? FlyingFlag : 0) | (Mount != 0 ? MountedFlag : 0) | (WearsFashion ? FashionFlag : 0));
+        writer.WriteInt32LittleEndian((IsFlying ? FlyingFlag : 0) | (Mount != 0 ? MountedFlag : 0) | (WearsFashion ? FashionFlag : 0) | (StallVersion != null ? StallFlag : 0));
         writer.WriteInt32LittleEndian(0);   // More state flags
         writer.WriteInt32LittleEndian(0);   // Unknown
+        if (StallVersion is byte version)
+            writer.WriteByte(version);
         if (Mount != 0)
         {
             writer.WriteUInt16LittleEndian(0);  // Color

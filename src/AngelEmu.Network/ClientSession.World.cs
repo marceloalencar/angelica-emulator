@@ -316,7 +316,7 @@ internal sealed partial class ClientSession
                 break;
 
             default:
-                if (TryHandleItems(request) || TryHandleTeam(request) || TryHandleInteraction(request))
+                if (TryHandleStall(request) || TryHandleItems(request) || TryHandleTeam(request) || TryHandleInteraction(request))
                     break;
                 if (AnswerMissingFeature(request) is ServerPacket[] answer)
                 {

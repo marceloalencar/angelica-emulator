@@ -98,6 +98,7 @@ internal sealed partial class World
                 return;
             StopCarrying(moving);
             BreakTrade(moving);
+            CloseStall(moving);
             moving.Pose = null;
             foreach (Presence other in moving.Visible)
             {
@@ -293,6 +294,7 @@ internal sealed partial class World
         GiveUpDuel(leaving);
         StopCarrying(leaving);
         BreakTrade(leaving);
+        CloseStall(leaving);
         ForgetQuestions(leaving.Id);
         _characters.Remove(leaving.Id);
         TellFriends(leaving, false);
@@ -342,6 +344,12 @@ internal sealed partial class World
 
         public Trade? Trade { get; set; }
 
+        /// <summary>Its own, while it is open.</summary>
+        public Stall? Stall { get; set; }
+
+        /// <summary>Whose stall it looks at, or null.</summary>
+        public Presence? StallOwner { get; set; }
+
         /// <summary>Who the player wants to know about.</summary>
         public HashSet<int> Friends { get; set; } = [];
 
@@ -354,6 +362,6 @@ internal sealed partial class World
         public CarryKind CarryKind { get; set; }
 
         public NearbyCharacter Describe() =>
-            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0, WearsFashion);
+            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0, WearsFashion, Stall?.Version);
     }
 }

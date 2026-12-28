@@ -79,11 +79,17 @@ internal sealed partial class World
     {
         lock (_lock)
         {
-            if (Find(characterId, session) is Presence player
-                && player.VisibleNpcs.FirstOrDefault(n => n.Id == npcId) is Npc npc
-                && player.Position.DistanceTo(npc.Position) <= TalkDistance)
+            if (Find(characterId, session) is not Presence player)
+                return;
+            if (player.VisibleNpcs.FirstOrDefault(n => n.Id == npcId) is Npc npc && player.Position.DistanceTo(npc.Position) <= TalkDistance)
             {
                 player.TalkingTo = npc;
+                session.Post(new GameDataPacket(new NpcGreetingData(npcId)));
+            }
+            else if (player.Visible.FirstOrDefault(p => p.Id == npcId) is { Stall: not null } owner
+                && player.Position.DistanceTo(owner.Position) <= TalkDistance)
+            {
+                player.StallOwner = owner;
                 session.Post(new GameDataPacket(new NpcGreetingData(npcId)));
             }
         }

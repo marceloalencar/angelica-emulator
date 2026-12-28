@@ -104,6 +104,58 @@ public sealed partial class LoginTests
     }
 
     [Fact]
+    public async Task PlayersSellFromStalls()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        (TestClient first, TestClient second) = await EnterTogetherAsync(port: server.Port, prepare: character =>
+        {
+            character.Money = 100;
+            character.Items = character.Id == 1 ? """[{"Bag":0,"Slot":4,"Template":4,"Count":1,"Data":"AQI="}]"""
+                : """[{"Bag":0,"Slot":6,"Template":1,"Count":5}]""";
+        });
+        using TestClient _ = first, __ = second;
+
+        await AskAsync(first, GameDataRequest.PrepareStall, "");
+        Assert.Equal("BC00", await FindAsync(first, "BC00"));
+        string name = "41004200" + new string('0', 116);
+        const string sold = "04000000", wanted = "01000000";
+        // More money than there is for what it wants to buy, and then enough.
+        await AskAsync(first, GameDataRequest.OpenStall, "0100" + name + wanted + "FFFF0000" + "03000000" + "28000000");
+        Assert.Equal("1900" + "10000000", await FindAsync(first, "1900"));
+        await AskAsync(first, GameDataRequest.OpenStall, "0200" + name + sold + "04000000" + "01000000" + "50000000" + wanted + "FFFF0000" + "03000000" + "0A000000");
+        Assert.Equal("A700" + "0200" + sold + "0400" + "01000000" + "50000000" + wanted + "FFFF" + "03000000" + "0A000000", await FindAsync(first, "A700"));
+        Assert.Equal("A600" + "01000000" + "01" + "04" + "41004200", await FindAsync(second, "A600"));
+        await AskAsync(second, GameDataRequest.StallNames, "0100" + "01000000");
+        Assert.Equal("AB00" + "01000000" + "01" + "04" + "41004200", await FindAsync(second, "AB00"));
+
+        await AskAsync(second, GameDataRequest.Greet, "01000000");
+        Assert.Equal("4600" + "01000000", await FindAsync(second, "4600"));
+        await AskAsync(second, GameDataRequest.NpcServiceContent, "13000000");
+        Assert.Equal("A900" + "01000000" + "01000000" + "02000000" + sold + "01000000" + "50000000" + "00000000" + "00000000" + "0200" + "0102"
+            + wanted + "FDFFFFFF" + "0A000000", await FindAsync(second, "A900"));
+
+        // Buys the weapon, which only exists once, and sells two of the others.
+        string buy = "13000000" + "1C000000" + "01000000" + "00000000" + "00000000" + "01000000" + sold + "0000" + "0000" + "01000000";
+        await AskAsync(second, GameDataRequest.NpcService, buy);
+        Assert.Equal("4800" + "50000000" + "00000000" + "01" + "0100" + sold + "00000000" + "01000000" + "0000" + "00", await FindAsync(second, "4800"));
+        Assert.Equal("BF00" + "0400" + "02000000" + "01000000" + sold, await FindAsync(first, "BF00"));
+        Assert.Equal("AA00" + "01000000", await FindAsync(second, "AA00"));
+        await AskAsync(second, GameDataRequest.NpcService, buy);
+        Assert.Equal("1900" + "12000000", await FindAsync(second, "1900"));
+        await AskAsync(second, GameDataRequest.NpcService,
+            "15000000" + "1C000000" + "01000000" + "00000000" + "00000000" + "01000000" + wanted + "0600" + "0100" + "02000000");
+        Assert.Equal("4800" + "14000000" + "00000000" + "01" + "0100" + wanted + "00000000" + "02000000" + "0000" + "01", await FindAsync(first, "4800"));
+        Assert.StartsWith("2E00" + "00" + "06" + "02000000", await FindAsync(second, "2E00"));
+        await AskAsync(second, GameDataRequest.NpcServiceContent, "13000000");
+        Assert.Equal("A900" + "01000000" + "01000000" + "02000000" + "00000000" + wanted + "FFFFFFFF" + "0A000000", await FindAsync(second, "A900"));
+
+        await AskAsync(first, GameDataRequest.CloseStall, "");
+        Assert.Equal("A800" + "01000000", await FindAsync(second, "A800"));
+        Assert.Equal((160, 40), (_characters.Find(1)!.Money, _characters.Find(2)!.Money));
+        Assert.Contains("\"Template\":4,\"Count\":1,\"Data\":\"AQI=\"", _characters.Find(2)!.Items);
+    }
+
+    [Fact]
     public async Task PlayersWearFashionClothes()
     {
         await using RunningListener server = new(ListenWithServices());
