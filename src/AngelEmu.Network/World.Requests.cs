@@ -33,12 +33,54 @@ internal sealed partial class World
         Team,
         Duel,
         Trade,
+        Friend,
 
         /// <summary>To carry who asks.</summary>
         Carrying,
 
         /// <summary>To let who asks carry the other.</summary>
         BeingCarried
+    }
+
+    /// <returns>False when the other one is not in the world.</returns>
+    public bool AskToBeFriend(int characterId, ClientSession session, int friendId, string name)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not Presence player || !_characters.TryGetValue(friendId, out Presence? friend))
+                return false;
+            // Who asks is the number of the question, since there is only one at a time for the same player.
+            if (TryAsk(AskedFor.Friend, player, friend))
+                friend.Session.Post(new FriendQuestion(characterId, characterId, name));
+            return true;
+        }
+    }
+
+    /// <returns>Who asked, or null when it is gone or did not ask.</returns>
+    public ClientSession? TakeFriendAnswer(int characterId, ClientSession session, int askingId)
+    {
+        lock (_lock)
+        {
+            return Find(characterId, session) != null && TryTakeAnswer(AskedFor.Friend, askingId, characterId, out _)
+                ? _characters.GetValueOrDefault(askingId)?.Session : null;
+        }
+    }
+
+    /// <summary>The character will know when these enter and leave.</summary>
+    public void Follow(int characterId, ClientSession session, IEnumerable<int> friends)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is Presence player)
+                player.Friends = [.. friends];
+        }
+    }
+
+    private void TellFriends(Presence player, bool isOnline)
+    {
+        FriendStatus status = new(player.Id, isOnline);
+        foreach (Presence other in _characters.Values.Where(c => c.Friends.Contains(player.Id)))
+            other.Session.Post(status);
     }
 
     /// <param name="detail">Given back with the answer.</param>

@@ -69,6 +69,12 @@ public sealed class Character
     public string? Buffs { get; set; }
     public string? Pets { get; set; }
 
+    /// <summary>The friends and their groups, in JSON.</summary>
+    public string? Friends { get; set; }
+
+    /// <summary>When it last left the world.</summary>
+    public DateTime? LastSeenAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
+
     // Points that the player added to the attributes.
     public int AddedVitality { get; set; }
     public int AddedMagic { get; set; }

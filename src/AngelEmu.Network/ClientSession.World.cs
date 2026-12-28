@@ -67,6 +67,7 @@ internal sealed partial class ClientSession
         _skills = ReadSkills(_character);
         _quests = new QuestLog(_character, catalog);
         _pets = new PetList(_character);
+        _friends = new FriendList(_character);
         _fighter = new Fighter(
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
@@ -86,6 +87,7 @@ internal sealed partial class ClientSession
 
         // After the client knows its own character.
         world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter);
+        world.Follow(_character.Id, this, _friends.Friends.Select(f => f.CharacterId));
     }
 
     private async Task LeaveWorldAsync(int reason, CancellationToken cancellation)
@@ -110,6 +112,7 @@ internal sealed partial class ClientSession
             _character.Health = _fighter!.Health;
             _character.Mana = _fighter.Mana;
             _character.Buffs = Buff.Store(_fighter.Buffs, Environment.TickCount64);
+            _character.LastSeenAt = DateTime.UtcNow;
             characters.Update(_character);
             logger.LogInformation("Character {Name} left the world", _character.Name);
             _character = null;
@@ -120,7 +123,7 @@ internal sealed partial class ClientSession
     {
         // Only the character in the world counts, not the one in the requests.
         Character character = _character!;
-        if (TryHandleTrade(packet))
+        if (TryHandleTrade(packet) || TryHandleFriends(packet))
             return Task.CompletedTask;
         switch (packet.Id)
         {
@@ -169,12 +172,6 @@ internal sealed partial class ClientSession
                 IdByNameRequest request = IdByNameRequest.Parse(packet.Body);
                 return SendAsync(new IdByNameReply(request, characters.Find(request.Name)?.Id), cancellation);
 
-            case PacketId.GetFriends:
-                return SendFriendsAsync(character.Id, cancellation);
-
-            case PacketId.GetSavedMessages:
-                return SendAsync(new NoSavedMessagesReply(character.Id), cancellation);
-
             case PacketId.GetMailList:
                 return SendAsync(new NoMailReply(character.Id), cancellation);
 
@@ -216,12 +213,6 @@ internal sealed partial class ClientSession
                 LogUnsupported(packet);
                 return Task.CompletedTask;
         }
-    }
-
-    private async Task SendFriendsAsync(int characterId, CancellationToken cancellation)
-    {
-        await SendAsync(new NoFriendsReply(characterId), cancellation);
-        await SendAsync(new FriendDetailsReply(characterId), cancellation);
     }
 
     private async Task HandleGameDataAsync(GameDataRequest request, CancellationToken cancellation)
@@ -443,8 +434,8 @@ internal sealed partial class ClientSession
             PrivateChat.FirstFriend => message with { Channel = PrivateChat.Friend },
             _ => message
         };
-        if (characters.Find(message.To) is not Character target
-            || !world.TrySend(target.Id, message = message with { To = target.Name, ToId = target.Id }))
+        if ((message.To.Length > 0 ? characters.Find(message.To) : characters.Find(message.ToId)) is not Character target
+            || !world.TrySend(target.Id, message = message with { To = target.Name, ToId = target.Id }) && !TrySave(message))
             logger.LogInformation("Character {From} wrote to {To}, who is not in the world", message.From, message.To);
         else if (target.Id != _character.Id)
             Post(message);

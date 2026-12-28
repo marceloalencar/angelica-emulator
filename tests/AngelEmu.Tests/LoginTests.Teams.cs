@@ -73,11 +73,22 @@ public sealed partial class LoginTests
         Assert.Equal("2400" + "05000000" + "01000000", await FindAsync(first, "2400"));
         Assert.Equal("2400" + "05000000" + "01000000", await FindAsync(second, "2400"));
 
+        // What it says also comes back to who said it.
+        await SendPacketAsync(second, "4F", "02" + "FF" + SecondId + NoNumber + Octets("Hello") + "00");
+        string said = "=5016" + "02" + "FF" + SecondId + Octets("Hello") + "00" + "00000001";
+        Assert.Equal(said, await FindAsync(first, "=50"));
+        Assert.Equal(said, await FindAsync(second, "=50"));
+
         await AskAsync(first, GameDataRequest.ChangeTeamLeader, "02000000");
         Assert.Equal("C700" + "01000000" + "02000000", await FindAsync(first, "C700"));
         await AskAsync(second, GameDataRequest.KickFromTeam, "01000000");
         Assert.Equal("3D00" + "02000000" + "0100", await FindAsync(first, "3D00"));
         Assert.Equal("3D00" + "02000000" + "0200", await FindAsync(second, "3D00")); // Nobody else is there
+
+        // Without a team, nobody receives the first one.
+        await SendPacketAsync(second, "4F", "02" + "FF" + SecondId + NoNumber + Octets("Alone") + "00");
+        await SendPacketAsync(second, "4F", "00" + "FF" + SecondId + NoNumber + Octets("Hello") + "00");
+        Assert.StartsWith("=5016" + "00" + "FF" + SecondId + Octets("Hello"), await FindAsync(first, "=50"));
     }
 
     [Fact]

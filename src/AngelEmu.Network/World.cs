@@ -74,6 +74,7 @@ internal sealed partial class World
             Presence entering = new(characterId, session, fighter) { Position = position, Direction = direction };
             _characters.Add(characterId, entering);
             Appear(entering, true);
+            TellFriends(entering, true);
         }
     }
 
@@ -236,6 +237,12 @@ internal sealed partial class World
         }
     }
 
+    public bool IsIn(int characterId)
+    {
+        lock (_lock)
+            return _characters.ContainsKey(characterId);
+    }
+
     /// <returns>False when the character is not in the world.</returns>
     public bool TrySend(int characterId, ServerPacket packet)
     {
@@ -277,6 +284,7 @@ internal sealed partial class World
         BreakTrade(leaving);
         ForgetQuestions(leaving.Id);
         _characters.Remove(leaving.Id);
+        TellFriends(leaving, false);
         foreach (Presence other in leaving.Visible)
         {
             other.Visible.Remove(leaving);
@@ -319,6 +327,9 @@ internal sealed partial class World
         public bool IsInPvp { get; set; }
 
         public Trade? Trade { get; set; }
+
+        /// <summary>Who the player wants to know about.</summary>
+        public HashSet<int> Friends { get; set; } = [];
 
         /// <summary>The emote that it stays in, or null.</summary>
         public ushort? Pose { get; set; }

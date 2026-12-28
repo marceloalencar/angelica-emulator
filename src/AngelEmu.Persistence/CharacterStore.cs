@@ -24,6 +24,7 @@ public sealed class CharacterStore : IDisposable
     {
         _connection = new SQLiteConnection(databasePath);
         _connection.CreateTable<Character>();
+        _connection.CreateTable<SavedMessage>();
     }
 
     /// <returns>Null when the name is already taken.</returns>
@@ -57,6 +58,19 @@ public sealed class CharacterStore : IDisposable
 
     /// <summary>All of them or none, for what passes from one to the other.</summary>
     public void Update(params Character[] characters) => _connection.UpdateAll(characters);
+
+    public void Save(SavedMessage message) => _connection.Insert(message);
+
+    public int CountMessages(int characterId) => _connection.Table<SavedMessage>().Count(m => m.To == characterId);
+
+    /// <summary>The oldest first. They are not kept after this.</summary>
+    public List<SavedMessage> TakeMessages(int characterId)
+    {
+        List<SavedMessage> messages = _connection.Table<SavedMessage>().Where(m => m.To == characterId).OrderBy(m => m.Id).ToList();
+        foreach (SavedMessage message in messages)
+            _connection.Delete(message);
+        return messages;
+    }
 
     public void Dispose() => _connection.Dispose();
 }

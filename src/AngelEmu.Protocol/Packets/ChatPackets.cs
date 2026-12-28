@@ -71,6 +71,12 @@ public sealed record PrivateChat(
     public const byte Normal = 0;
     public const byte Friend = 2;
 
+    /// <summary>
+    /// The clients ask each other about a friend, without showing it: "R", which is answered with the level ("L30") and the area ("A3804").
+    /// The answers only have the id of who asked, without the name.
+    /// </summary>
+    public const byte FriendDetails = 4;
+
     /// <summary>The first one to a character. The server sends it as <see cref="Normal"/>.</summary>
     public const byte FirstNormal = 7;
 

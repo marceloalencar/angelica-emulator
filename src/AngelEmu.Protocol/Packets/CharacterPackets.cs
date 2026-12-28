@@ -187,29 +187,6 @@ public sealed record PlayerLogout(int Reason, int CharacterId) : ServerPacket(Pa
 
 // The features below do not exist yet, so the replies are always empty.
 
-public sealed record NoFriendsReply(int CharacterId) : ServerPacket(PacketId.GetFriendsReply)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteInt32(CharacterId);
-        writer.WriteCompactUInt(0);     // Groups
-        writer.WriteCompactUInt(0);     // Friends
-        writer.WriteCompactUInt(0);     // Who is online
-        writer.WriteUInt32(0);          // Session id
-    }
-}
-
-public sealed record NoSavedMessagesReply(int CharacterId) : ServerPacket(PacketId.GetSavedMessagesReply)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteByte(0);            // Result: success
-        writer.WriteCompactUInt(0);     // Messages
-        writer.WriteInt32(CharacterId);
-        writer.WriteUInt32(0);          // Session id
-    }
-}
-
 public sealed record NoMailReply(int CharacterId) : ServerPacket(PacketId.GetMailListReply)
 {
     protected override void WriteBody(PacketWriter writer)
@@ -274,43 +251,6 @@ public sealed record NoCrossMatchesReply(int CharacterId) : ServerPacket(PacketI
         writer.WriteCompactUInt(0);
         writer.WriteCompactUInt(0);
         writer.WriteBytes(new byte[8]); // Unknown
-    }
-}
-
-/// <summary>More about a friend than its name.</summary>
-/// <param name="LastLogin">Or when it left. The recorded ones are years apart.</param>
-/// <param name="Updated">When the server last looked.</param>
-public sealed record FriendDetails(uint AccountId, int CharacterId, int Level, DateTimeOffset LastLogin, DateTimeOffset Updated);
-
-/// <summary>Goes right after the list of friends.</summary>
-/// <param name="Contacts">Characters and a time, probably of the last message to them.</param>
-public sealed record FriendDetailsReply(int CharacterId, IReadOnlyList<FriendDetails> Friends, IReadOnlyList<(int CharacterId, DateTimeOffset Time)> Contacts)
-    : ServerPacket(PacketId.FriendDetails)
-{
-    public FriendDetailsReply(int characterId) : this(characterId, [], [])
-    {
-    }
-
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteInt32(CharacterId);
-        writer.WriteCompactUInt((uint)Friends.Count);
-        foreach (FriendDetails friend in Friends)
-        {
-            writer.WriteUInt32(friend.AccountId);
-            writer.WriteInt32(friend.CharacterId);
-            writer.WriteInt32(friend.Level);
-            writer.WriteInt32((int)friend.LastLogin.ToUnixTimeSeconds());
-            writer.WriteInt32((int)friend.Updated.ToUnixTimeSeconds());
-            writer.WriteBytes(new byte[12]);    // Unknown. One of the recorded ones has a 1 at the start
-        }
-        writer.WriteCompactUInt((uint)Contacts.Count);
-        foreach ((int id, DateTimeOffset time) in Contacts)
-        {
-            writer.WriteInt32(id);
-            writer.WriteInt32((int)time.ToUnixTimeSeconds());
-        }
-        writer.WriteUInt32(0);                  // Session id
     }
 }
 
