@@ -45,6 +45,8 @@ public sealed class ClientElements
     private static readonly TableType Stones = new(352, 5634);
     private static readonly TableType OtherItems = new(344, 2590);
     private static readonly TableType QuestItems = new(208, 2106);
+    private static readonly TableType FashionClothes = new(744, 3951);
+    private static readonly TableType FashionTypes = new(72, 3937);
     private static readonly TableType Ammunition = new(892, 410);
     private static readonly TableType Wings = new(1188, 2092);
     private static readonly TableType Eggs = new(908, 8794);
@@ -140,7 +142,7 @@ public sealed class ClientElements
     public Dictionary<int, ItemInfo> ReadItems()
     {
         Dictionary<int, float> intervals = ReadRecords(WeaponTypes).ToDictionary(r => ReadInt32(r, 0), r => ReadSingle(r, 344));
-        Dictionary<int, long> slots = ReadRecords(ArmorTypes).Concat(ReadRecords(OrnamentTypes))
+        Dictionary<int, long> slots = ReadRecords(ArmorTypes).Concat(ReadRecords(OrnamentTypes)).Concat(ReadRecords(FashionTypes))
             .ToDictionary(r => ReadInt32(r, 0), r => (long)ReadInt32(r, 68));
 
         IEnumerable<ItemInfo> weapons = ReadRecords(Weapons).Select(r => new ItemInfo(
@@ -209,9 +211,16 @@ public sealed class ClientElements
             Mana = ReadInt32(r, 348)
         });
         IEnumerable<ItemInfo> materials = ReadRecords(Materials).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 356), ReadInt32(r, 332), ReadInt32(r, 336)) { Flags = (ItemFlags)ReadInt32(r, 364) });
+            ReadInt32(r, 0), ItemKind.Material, Stack(r, 356), ReadInt32(r, 332), ReadInt32(r, 336)) { Flags = (ItemFlags)ReadInt32(r, 364) });
         IEnumerable<ItemInfo> stones = ReadRecords(Stones).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332)) { Flags = (ItemFlags)ReadInt32(r, 344) });
+        IEnumerable<ItemInfo> clothes = ReadRecords(FashionClothes).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Fashion, 1, ReadInt32(r, 380), ReadInt32(r, 384), slots.GetValueOrDefault(ReadInt32(r, 8)))
+        {
+            Flags = (ItemFlags)ReadInt32(r, 408),
+            Level = ReadInt32(r, 372),
+            Gender = (byte)ReadInt32(r, 388)
+        });
         IEnumerable<ItemInfo> ammunition = ReadRecords(Ammunition).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 880), 0, 0, 1 << 11) { Flags = (ItemFlags)ReadInt32(r, 888) });
 
@@ -256,7 +265,7 @@ public sealed class ClientElements
 
         Dictionary<int, ItemInfo> items = [];
         foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(ammunition)
-            .Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
+            .Concat(clothes).Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
             items[item.Id] = item;
         return items;
 
@@ -279,6 +288,7 @@ public sealed class ClientElements
             // and the client does not offer the list by itself.
             QuestsGiven = given.TryGetValue(ReadInt32(r, 760), out byte[]? giver) && ReadInt32(giver, 68) == 0
                 ? ReadNumbers(giver, 104, 8) : new HashSet<int>(),
+            HasStorage = ReadInt32(r, 792) != 0,
             Pool = giver != null && ReadInt32(giver, 68) is > 0 and <= 32 ? ReadPool(giver) : null,
             QuestsTaken = taken.TryGetValue(ReadInt32(r, 764), out byte[]? taker) ? ReadNumbers(taker, 68) : new HashSet<int>()
         });

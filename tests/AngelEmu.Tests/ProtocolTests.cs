@@ -205,7 +205,7 @@ public class ProtocolTests
         AssertMessage("2A00" + "02" + "03" + "14000000" + "FFFFFFFF" + two + zeros + "05000000" + "FFFFFFFF",
             new BagContentData(Bag.Quest, 3, [new BagItem(1, 2, 5, [])]));
         AssertMessage("4300" + "3412" + one + "1000000000000000" + "2000000000000000" + two + "0000",
-            new EquipmentChangedData(1, 0x1234, new Dictionary<int, int> { [4] = 2 }, [5]));
+            new EquipmentChangedData(1, 0x1234, new Dictionary<int, WornItem> { [4] = new(2) }, [5]));
         AssertMessage("A000" + one + two, new QuestCultivationData(1, 2));
         AssertMessage("AB00" + one + "61" + "04" + "41004200", new StallNameData(1, 0x61, "AB"));
         AssertMessage("BA00" + "0100" + "2000" + "00000000" + "30750000", new CooldownsData((32, TimeSpan.Zero, TimeSpan.FromSeconds(30))));

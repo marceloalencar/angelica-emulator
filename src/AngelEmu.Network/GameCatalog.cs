@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using System.Buffers.Binary;
 using AngelEmu.Protocol;
 using AngelEmu.Protocol.Packets;
 
@@ -31,7 +32,13 @@ public enum ItemKind
     Genie,
 
     /// <summary>Starts a quest when used.</summary>
-    QuestStarter
+    QuestStarter,
+
+    /// <summary>To make other items.</summary>
+    Material,
+
+    /// <summary>Clothes that only change the appearance.</summary>
+    Fashion
 }
 
 /// <summary>What the client's data says about a pet that can be ridden.</summary>
@@ -58,6 +65,8 @@ public enum ItemFlags
 /// <param name="Classes">One bit for each class that can use it.</param>
 public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, int ShopPrice, long Slots = 0, int Classes = -1)
 {
+    private const ushort White = 0x7FFF;
+
     public ItemFlags Flags { get; init; }
 
     // Requirements.
@@ -66,6 +75,9 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public int Dexterity { get; init; }
     public int Magic { get; init; }
     public int Vitality { get; init; }
+
+    /// <summary>Of the characters that can wear it, or null for any.</summary>
+    public byte? Gender { get; init; }
 
     // What it gives.
     public int Damage { get; init; }
@@ -137,6 +149,8 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
                 return CreateEgg(Mount);
             case ItemKind.Genie:
                 return CreateGenie();
+            case ItemKind.Fashion:
+                return CreateFashion();
         }
         if (Kind is not (ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament))
             return [];
@@ -189,6 +203,18 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
         writer.WriteBytes([1, 0, 3, 2]);                    // Unknown, as recorded
         return writer.Written.ToArray();
     }
+
+    private byte[] CreateFashion()
+    {
+        PacketWriter writer = new();
+        writer.WriteInt32LittleEndian(Level);
+        writer.WriteUInt16LittleEndian(White);
+        writer.WriteUInt16LittleEndian(Gender ?? 0);
+        return writer.Written.ToArray();
+    }
+
+    /// <summary>Of fashion clothes with these attributes, with 5 bits for each of red, green and blue.</summary>
+    public static ushort GetColor(ReadOnlySpan<byte> fashion) => fashion.Length < 6 ? White : BinaryPrimitives.ReadUInt16LittleEndian(fashion[4..]);
 
     private static byte[] CreateEgg(MountInfo mount)
     {
@@ -299,6 +325,9 @@ public sealed record Destination(int Id, Position Position, int Price, int Level
 public sealed record NpcServices(
     IReadOnlyDictionary<int, int> Shop, IReadOnlyList<Destination> Destinations, IReadOnlySet<int> Skills, bool Heals)
 {
+    /// <summary>Keeps items and money.</summary>
+    public bool HasStorage { get; init; }
+
     public IReadOnlySet<int> QuestsGiven { get; init; } = new HashSet<int>();
 
     /// <summary>The ones that are handed in to it, and also the parts of quests.</summary>

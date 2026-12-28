@@ -183,7 +183,12 @@ public enum Bag : byte
 {
     Inventory = 0,
     Equipment = 1,
-    Quest = 2
+    Quest = 2,
+
+    // With the NPCs that keep items.
+    Storage = 3,
+    MaterialStorage = 4,
+    FashionStorage = 5
 }
 
 public sealed record MoneyData(int Amount) : GameData(0x52)
@@ -293,7 +298,8 @@ public enum RefusalReason
     DuelAlreadyAsked = 64,
     CannotInteract = 68,
     CannotHatch = 76,
-    CannotRestoreEgg = 77
+    CannotRestoreEgg = 77,
+    CannotDrop = 96
 }
 
 /// <summary>Ends the reply to <see cref="GameDataRequest.AllData"/>.</summary>
@@ -313,9 +319,10 @@ public sealed record AllDataConfirmed() : GameData(0x282)
 /// <summary>A character of another player, as the client needs it to show it.</summary>
 /// <param name="Mount">Template of what it rides, or 0.</param>
 public readonly record struct NearbyCharacter(int CharacterId, Position Position, byte Direction, ushort EquipmentChecksum = 0,
-    bool IsFlying = false, int Mount = 0)
+    bool IsFlying = false, int Mount = 0, bool WearsFashion = false)
 {
     private const int FlyingFlag = 0x10;
+    private const int FashionFlag = 0x2000;
     private const int MountedFlag = 0x80000;
 
     internal void WriteTo(PacketWriter writer)
@@ -327,7 +334,7 @@ public readonly record struct NearbyCharacter(int CharacterId, Position Position
         writer.WriteByte(Direction);
         writer.WriteByte(0);                // Second level
         // State flags. Many of them add more fields.
-        writer.WriteInt32LittleEndian((IsFlying ? FlyingFlag : 0) | (Mount != 0 ? MountedFlag : 0));
+        writer.WriteInt32LittleEndian((IsFlying ? FlyingFlag : 0) | (Mount != 0 ? MountedFlag : 0) | (WearsFashion ? FashionFlag : 0));
         writer.WriteInt32LittleEndian(0);   // More state flags
         writer.WriteInt32LittleEndian(0);   // Unknown
         if (Mount != 0)
@@ -335,6 +342,8 @@ public readonly record struct NearbyCharacter(int CharacterId, Position Position
             writer.WriteUInt16LittleEndian(0);  // Color
             writer.WriteInt32LittleEndian(Mount);
         }
+        if (WearsFashion)
+            writer.WriteByte(0);                // Not with the weapon, as in FashionModeData. Without it the client ignores the message.
     }
 }
 

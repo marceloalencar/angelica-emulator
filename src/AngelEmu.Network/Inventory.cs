@@ -26,9 +26,14 @@ public sealed class Inventory
     public const byte QuestSlots = 64;
     public const int WeaponSlot = 0;
 
+    // TODO: start with less and get more with the items for that. The official numbers were not recorded.
+    public const byte StorageSlots = 32;
+
+    public static readonly Bag[] Storages = [Bag.Storage, Bag.MaterialStorage, Bag.FashionStorage];
+
     private readonly Character _character;
     private readonly GameCatalog _catalog;
-    private readonly SortedDictionary<int, BagItem>[] _bags = [[], [], []];
+    private readonly SortedDictionary<int, BagItem>[] _bags = [[], [], [], [], [], []];
 
     public Inventory(Character character, GameCatalog catalog)
     {
@@ -49,10 +54,17 @@ public sealed class Inventory
         get
         {
             uint checksum = 0;
-            foreach (BagItem item in this[Bag.Equipment])
-                checksum = checksum * 31 + (uint)(item.Slot * 65537 + item.Template);
+            foreach ((int slot, WornItem item) in DescribeEquipment())
+                checksum = checksum * 31 + (uint)(slot * 65537 + item.Template + item.Look);
             return this[Bag.Equipment].Count == 0 ? (ushort)0 : (ushort)Math.Max(1, checksum % 65536);
         }
+    }
+
+    /// <summary>As the other players see it, by slot.</summary>
+    public Dictionary<int, WornItem> DescribeEquipment()
+    {
+        return this[Bag.Equipment].ToDictionary(i => i.Slot, i => new WornItem(i.Template,
+            _catalog.FindItem(i.Template)?.Kind == ItemKind.Fashion ? ItemInfo.GetColor(i.Data) : (ushort)0));
     }
 
     public BagItem? Find(Bag bag, int slot) => _bags[(int)bag].GetValueOrDefault(slot);
@@ -64,7 +76,17 @@ public sealed class Inventory
 
     private static byte SlotsOf(Bag bag)
     {
-        return bag switch { Bag.Inventory => InventorySlots, Bag.Equipment => EquipmentSlots, _ => QuestSlots };
+        return bag switch { Bag.Inventory => InventorySlots, Bag.Equipment => EquipmentSlots, Bag.Quest => QuestSlots, _ => StorageSlots };
+    }
+
+    private bool CanBeIn(Bag bag, BagItem? item)
+    {
+        return item == null || bag switch
+        {
+            Bag.MaterialStorage => _catalog.FindItem(item.Template)?.Kind == ItemKind.Material,
+            Bag.FashionStorage => _catalog.FindItem(item.Template)?.Kind == ItemKind.Fashion,
+            _ => true
+        };
     }
 
     /// <returns>How many of an item there are, in all the slots.</returns>
@@ -192,39 +214,47 @@ public sealed class Inventory
     }
 
     /// <summary>The slots change places. Any of them may be empty.</summary>
-    public bool TryExchange(int slot, int other)
+    public bool TryExchange(int slot, int other) => TryExchange(Bag.Inventory, slot, Bag.Inventory, other);
+
+    /// <summary>For the inventory and the storages.</summary>
+    public bool TryExchange(Bag bag, int slot, Bag otherBag, int other)
     {
-        if (slot is < 0 or >= InventorySlots || other is < 0 or >= InventorySlots || slot == other)
+        if (slot < 0 || slot >= SlotsOf(bag) || other < 0 || other >= SlotsOf(otherBag) || (bag, slot) == (otherBag, other)
+            || !CanBeIn(otherBag, Find(bag, slot)) || !CanBeIn(bag, Find(otherBag, other)))
             return false;
-        Exchange(Bag.Inventory, slot, Bag.Inventory, other);
+        Exchange(bag, slot, otherBag, other);
         return true;
     }
 
     /// <summary>Moves some of the items to an empty slot or to one with the same kind.</summary>
-    public bool TryMove(int from, int to, int count)
+    public bool TryMove(int from, int to, int count) => TryMove(Bag.Inventory, from, Bag.Inventory, to, count);
+
+    /// <summary>For the inventory and the storages.</summary>
+    public bool TryMove(Bag bag, int from, Bag toBag, int to, int count)
     {
-        if (from == to || to is < 0 or >= InventorySlots || count <= 0
-            || Find(Bag.Inventory, from) is not BagItem item || item.Count < count)
+        if ((bag, from) == (toBag, to) || to < 0 || to >= SlotsOf(toBag) || count <= 0
+            || Find(bag, from) is not BagItem item || item.Count < count || !CanBeIn(toBag, item))
             return false;
-        BagItem? target = Find(Bag.Inventory, to);
+        BagItem? target = Find(toBag, to);
         if (target != null && (target.Template != item.Template
             || target.Count + (long)count > (_catalog.FindItem(item.Template)?.StackLimit ?? 1)))
             return false;
-        Set(Bag.Inventory, from, item with { Count = item.Count - count });
-        Set(Bag.Inventory, to, item with { Slot = to, Count = (target?.Count ?? 0) + count });
+        Set(bag, from, item with { Count = item.Count - count });
+        Set(toBag, to, item with { Slot = to, Count = (target?.Count ?? 0) + count });
         Store();
         return true;
     }
 
     /// <summary>Exchanges an inventory slot with an equipment slot. Any of them may be empty.</summary>
     /// <param name="stats">Without the item, to know if the character can use it.</param>
-    public bool TryEquip(int slot, int equipmentSlot, byte characterClass, Protocol.CharacterStats stats)
+    public bool TryEquip(int slot, int equipmentSlot, byte characterClass, Protocol.CharacterStats stats, byte gender = 0)
     {
         if (slot is < 0 or >= InventorySlots || equipmentSlot is < 0 or >= EquipmentSlots)
             return false;
         if (Find(Bag.Inventory, slot) is BagItem item
             && !(_catalog.FindItem(item.Template) is ItemInfo info && FitsIn(info, equipmentSlot)
                 && (info.Classes >> characterClass & 1) != 0 && _character.Level >= info.Level
+                && (info.Gender == null || info.Gender == gender)
                 && stats.Strength >= info.Strength && stats.Dexterity >= info.Dexterity
                 && stats.Magic >= info.Magic && stats.Vitality >= info.Vitality))
             return false;

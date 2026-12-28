@@ -253,10 +253,21 @@ public sealed record ItemsPurchasedData(int Cost, IReadOnlyList<PurchasedItem> I
     }
 }
 
+/// <summary>Something that a character wears, as the others see it.</summary>
+/// <param name="Look">The color of fashion clothes. For the others it was 0 in most of the recorded messages.</param>
+public readonly record struct WornItem(int Template, ushort Look = 0)
+{
+    internal void WriteTo(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteUInt16LittleEndian(Look);
+    }
+}
+
 /// <summary>What a character wears, for the players who see it.</summary>
 /// <param name="Checksum">The same as in <see cref="NearbyCharacter"/>.</param>
-/// <param name="Items">The templates, by slot.</param>
-public sealed record EquipmentData(int CharacterId, ushort Checksum, IReadOnlyDictionary<int, int> Items) : GameData(0x42)
+/// <param name="Items">By slot.</param>
+public sealed record EquipmentData(int CharacterId, ushort Checksum, IReadOnlyDictionary<int, WornItem> Items) : GameData(0x42)
 {
     protected override void WriteBody(PacketWriter writer)
     {
@@ -265,10 +276,7 @@ public sealed record EquipmentData(int CharacterId, ushort Checksum, IReadOnlyDi
         writer.WriteInt64LittleEndian(Items.Keys.Aggregate(0L, (mask, slot) => mask | 1L << slot));
         writer.WriteBytes(new byte[40]);                // Five fashion items and their colors
         foreach (int slot in Items.Keys.Order())
-        {
-            writer.WriteInt32LittleEndian(Items[slot]);
-            writer.WriteUInt16LittleEndian(0);          // Refinement and others
-        }
+            Items[slot].WriteTo(writer);
     }
 }
 
@@ -287,6 +295,7 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     public const int HandInQuest = 6;
     public const int AcceptQuest = 7;
     public const int LearnSkill = 9;
+    public const int OpenStorage = 0x0F;
     public const int HatchPet = 0x1C;
     public const int RestoreEgg = 0x1D;
 
@@ -402,8 +411,8 @@ public sealed record BagContentData(Bag Bag, byte Slots, IReadOnlyList<BagItem> 
 public sealed record GroundItemGoneData(int ItemId) : NumbersData(0x15, ItemId);
 
 /// <summary>What another character put on and took off, since <see cref="EquipmentData"/>.</summary>
-/// <param name="Added">Templates by slot.</param>
-public sealed record EquipmentChangedData(int CharacterId, ushort Checksum, IReadOnlyDictionary<int, int> Added, IReadOnlyCollection<int> Removed)
+/// <param name="Added">By slot.</param>
+public sealed record EquipmentChangedData(int CharacterId, ushort Checksum, IReadOnlyDictionary<int, WornItem> Added, IReadOnlyCollection<int> Removed)
     : GameData(0x43)
 {
     protected override void WriteBody(PacketWriter writer)
@@ -413,10 +422,7 @@ public sealed record EquipmentChangedData(int CharacterId, ushort Checksum, IRea
         writer.WriteInt64LittleEndian(Added.Keys.Aggregate(0L, (mask, slot) => mask | 1L << slot));
         writer.WriteInt64LittleEndian(Removed.Aggregate(0L, (mask, slot) => mask | 1L << slot));
         foreach (int slot in Added.Keys.Order())
-        {
-            writer.WriteInt32LittleEndian(Added[slot]);
-            writer.WriteUInt16LittleEndian(0);          // Refinement and others
-        }
+            Added[slot].WriteTo(writer);
     }
 }
 

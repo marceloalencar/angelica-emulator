@@ -64,17 +64,28 @@ internal sealed partial class World
         }
     }
 
-    public void Enter(int characterId, ClientSession session, Position position, byte direction, Fighter fighter)
+    public void Enter(int characterId, ClientSession session, Position position, byte direction, Fighter fighter, bool wearsFashion = false)
     {
         lock (_lock)
         {
             if (_characters.TryGetValue(characterId, out Presence? old))
                 Remove(old);
 
-            Presence entering = new(characterId, session, fighter) { Position = position, Direction = direction };
+            Presence entering = new(characterId, session, fighter) { Position = position, Direction = direction, WearsFashion = wearsFashion };
             _characters.Add(characterId, entering);
             Appear(entering, true);
             TellFriends(entering, true);
+        }
+    }
+
+    public void SetFashionMode(int characterId, ClientSession session, bool isOn)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not Presence player)
+                return;
+            player.WearsFashion = isOn;
+            Show(characterId, session, new FashionModeData(characterId, isOn));
         }
     }
 
@@ -323,6 +334,9 @@ internal sealed partial class World
         /// <summary>For the team that it may create.</summary>
         public PickUpMode PickUpMode { get; set; } = PickUpMode.Free;
 
+        /// <summary>Shows the fashion clothes instead of the armor.</summary>
+        public bool WearsFashion { get; set; }
+
         /// <summary>Accepts to be attacked by the others who do.</summary>
         public bool IsInPvp { get; set; }
 
@@ -340,6 +354,6 @@ internal sealed partial class World
         public CarryKind CarryKind { get; set; }
 
         public NearbyCharacter Describe() =>
-            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0);
+            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0, WearsFashion);
     }
 }

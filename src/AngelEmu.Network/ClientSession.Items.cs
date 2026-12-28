@@ -30,7 +30,7 @@ internal sealed partial class ClientSession
     private readonly Dictionary<int, long> _nextPotion = [];
 
     // What the others know, by slot. They ask for all of it when they see the character, and then only receive the changes.
-    private Dictionary<int, int> _shownEquipment = [];
+    private Dictionary<int, WornItem> _shownEquipment = [];
 
     /// <returns>False when it is not one of these requests.</returns>
     private bool TryHandleItems(GameDataRequest request)
@@ -161,8 +161,12 @@ internal sealed partial class ClientSession
                     Teleport(town);
                 break;
 
+            case GameDataRequest.SwitchFashionMode:
+                SwitchFashionMode();
+                break;
+
             default:
-                return false;
+                return TryHandleStorage(request);
         }
         characters.Update(character);
         return true;
@@ -207,6 +211,11 @@ internal sealed partial class ClientSession
 
     private void Drop(Bag bag, byte slot, int count)
     {
+        if (_inventory!.Find(bag, slot) is BagItem owned && catalog.FindItem(owned.Template)?.Flags.HasFlag(ItemFlags.CannotDrop) == true)
+        {
+            Refuse(RefusalReason.CannotDrop);
+            return;
+        }
         if (_inventory!.TryRemove(bag, slot, count) is not BagItem item)
             return;
         Post(new GameDataPacket(new ItemLostData(bag, slot, count, item.Template, ItemLostReason.Dropped)));
@@ -219,7 +228,7 @@ internal sealed partial class ClientSession
     {
         Character character = _character!;
         Inventory inventory = _inventory!;
-        if (!inventory.TryEquip(slot, equipmentSlot, new CharacterInfo(character.Info).Class, catalog.Rules.GetStats(character)))
+        if (!inventory.TryEquip(slot, equipmentSlot, new CharacterInfo(character.Info).Class, catalog.Rules.GetStats(character), new CharacterInfo(character.Info).Gender))
         {
             logger.LogInformation("Character {Name} cannot use the item in slot {Slot} as equipment {Equipment}", character.Name, slot, equipmentSlot);
             Refuse(RefusalReason.CannotEquip);
@@ -240,7 +249,7 @@ internal sealed partial class ClientSession
         PostStatus();
         Post(new GameDataPacket(DescribeSet(_character!.Id, _inventory!)));
 
-        Dictionary<int, int> equipment = _inventory![Bag.Equipment].ToDictionary(i => i.Slot, i => i.Template);
+        Dictionary<int, WornItem> equipment = _inventory!.DescribeEquipment();
         world.ShowToOthers(_character.Id, this, new EquipmentChangedData(_character.Id, _inventory.EquipmentChecksum,
             equipment.Except(_shownEquipment).ToDictionary(), [.. _shownEquipment.Keys.Except(equipment.Keys)]));
         _shownEquipment = equipment;
@@ -267,7 +276,7 @@ internal sealed partial class ClientSession
 
     private static EquipmentData DescribeEquipment(int characterId, Inventory inventory)
     {
-        return new EquipmentData(characterId, inventory.EquipmentChecksum, inventory[Bag.Equipment].ToDictionary(i => i.Slot, i => i.Template));
+        return new EquipmentData(characterId, inventory.EquipmentChecksum, inventory.DescribeEquipment());
     }
 
     private void UseItem(UseItemRequest request)
@@ -372,6 +381,10 @@ internal sealed partial class ClientSession
                 HandIn(services, quest, reward);
                 break;
 
+            case NpcServiceRequest.OpenStorage when services.HasStorage:
+                OpenStorage();
+                break;
+
             case NpcServiceRequest.HatchPet:
                 (int place, int egg) = request.ParseHatch();
                 Hatch(place, egg);
@@ -417,7 +430,7 @@ internal sealed partial class ClientSession
         foreach (SaleItem item in items)
         {
             if (_inventory!.Find(Bag.Inventory, item.Slot)?.Template != item.Template
-                || catalog.FindItem(item.Template) is not { Price: > 0 } info
+                || catalog.FindItem(item.Template) is not { Price: > 0 } info || info.Flags.HasFlag(ItemFlags.CannotSell)
                 || _inventory.TryRemove(Bag.Inventory, item.Slot, item.Count) == null)
                 continue;
             long amount = (long)info.Price * item.Count;

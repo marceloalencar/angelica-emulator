@@ -69,6 +69,12 @@ public sealed class Character
     public string? Buffs { get; set; }
     public string? Pets { get; set; }
 
+    /// <summary>With the NPCs that keep it.</summary>
+    public int StoredMoney { get; set; }
+
+    /// <summary>Shows the fashion clothes instead of the armor.</summary>
+    public bool WearsFashion { get; set; }
+
     /// <summary>The friends and their groups, in JSON.</summary>
     public string? Friends { get; set; }
 

@@ -63,7 +63,7 @@ internal sealed partial class ClientSession
         _inWorld = true;
         Position position = PositionOf(_character);
         _inventory = new Inventory(_character, catalog);
-        _shownEquipment = _inventory[Bag.Equipment].ToDictionary(i => i.Slot, i => i.Template);
+        _shownEquipment = _inventory.DescribeEquipment();
         _skills = ReadSkills(_character);
         _quests = new QuestLog(_character, catalog);
         _pets = new PetList(_character);
@@ -86,7 +86,9 @@ internal sealed partial class ClientSession
             .. DescribeArrival(_character.Id)]), cancellation);
 
         // After the client knows its own character.
-        world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter);
+        world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter, _character.WearsFashion);
+        if (_character.WearsFashion)
+            Post(new GameDataPacket(new FashionModeData(_character.Id, true)));
         world.Follow(_character.Id, this, _friends.Friends.Select(f => f.CharacterId));
     }
 
@@ -106,6 +108,7 @@ internal sealed partial class ClientSession
         lock (_stateLock)
         {
             _inWorld = false;
+            _isStorageOpen = false;
             StopAttack();
             ApplyTakenPlace();
             world.Leave(_character!.Id, this);
@@ -268,6 +271,7 @@ internal sealed partial class ClientSession
 
             case GameDataRequest.CancelAction:
                 StopAttack();
+                CloseStorage();
                 break;
 
             case GameDataRequest.Greet:

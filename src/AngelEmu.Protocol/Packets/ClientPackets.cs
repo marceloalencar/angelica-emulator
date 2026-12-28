@@ -248,7 +248,17 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     public const ushort EnterSafeZone = 0x4B;
 
     /// <summary>Asks for <see cref="StallNameData"/>, after seeing characters that sell.</summary>
+    // Of the storage. The slots come after the bag, which is always the storage.
+    public const ushort StorageContent = 0x37;
+    public const ushort ExchangeStorageItems = 0x38;
+    public const ushort MoveStorageItem = 0x39;
+    public const ushort ExchangeStorageAndInventory = 0x3A;
+    public const ushort TakeFromStorage = 0x3B;
+    public const ushort PutInStorage = 0x3C;
+    public const ushort MoveStorageMoney = 0x3D;
+
     public const ushort StallNames = 0x4E;
+    public const ushort SwitchFashionMode = 0x55;
 
     /// <summary>Asks for <see cref="StoragePasswordAcceptedData"/>. The client tries an empty one by itself.</summary>
     public const ushort CheckStoragePassword = 0x78;
