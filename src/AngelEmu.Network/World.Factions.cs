@@ -30,7 +30,7 @@ internal sealed partial class World
             player.Faction = (factionId, role);
             GameDataPacket packet = new(new CharacterFactionData(characterId, factionId, role));
             player.Session.Post(packet);
-            foreach (Presence other in player.Visible)
+            foreach (Presence other in player.Viewers)
                 other.Session.Post(packet);
         }
     }

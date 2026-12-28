@@ -49,7 +49,7 @@ internal sealed partial class World
 
             GameDataPacket result = new(new SupportResultData(characterId, target.Id, skillId, (byte)level));
             session.Post(result);
-            foreach (Presence other in caster.Visible)
+            foreach (Presence other in caster.Viewers)
                 other.Session.Post(result);
 
             Fighter fighter = target.Fighter;
@@ -130,7 +130,7 @@ internal sealed partial class World
         player.Session.Post(new GameDataPacket(
             new OwnPropertiesData(fighter.Stats, fighter.Health, fighter.BaseStats), new ExtraSkillLevelsData(),
             new OwnSpeedData(player.Id, fighter.Stats), effects, buffs));
-        foreach (Presence other in player.Visible)
+        foreach (Presence other in player.Viewers)
             other.Session.Post(other.TargetId == player.Id ? new GameDataPacket(effects, buffs) : new GameDataPacket(effects));
     }
 

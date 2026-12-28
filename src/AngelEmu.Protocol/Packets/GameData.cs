@@ -68,8 +68,10 @@ public sealed record GameDataPacket(params GameData[] Items) : ServerPacket(Pack
 /// fields at the end, so other values change the size.
 /// </summary>
 public sealed record OwnCharacterData(int CharacterId, Position Position, byte Direction = 0, int Experience = 0, int Spirit = 0,
-    ushort EquipmentChecksum = 0, byte Cultivation = 0) : GameData(0x08)
+    ushort EquipmentChecksum = 0, byte Cultivation = 0, bool IsGameMaster = false) : GameData(0x08)
 {
+    private const int GameMasterFlag = 0x4000;
+
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Experience);
@@ -80,7 +82,7 @@ public sealed record OwnCharacterData(int CharacterId, Position Position, byte D
         writer.WriteUInt16LittleEndian(0);      // Checksum of the appearance
         writer.WriteByte(Direction);
         writer.WriteByte(Cultivation);
-        writer.WriteInt32LittleEndian(0);       // State flags: none
+        writer.WriteInt32LittleEndian(IsGameMaster ? GameMasterFlag : 0); // State flags
         writer.WriteInt32LittleEndian(0);       // More state flags, not present in older versions
         writer.WriteInt32LittleEndian(0);       // Zero in a recorded packet, meaning unknown
     }
@@ -319,12 +321,14 @@ public sealed record AllDataConfirmed() : GameData(0x282)
 /// <summary>A character of another player, as the client needs it to show it.</summary>
 /// <param name="Mount">Template of what it rides, or 0.</param>
 public readonly record struct NearbyCharacter(int CharacterId, Position Position, byte Direction, ushort EquipmentChecksum = 0,
-    bool IsFlying = false, int Mount = 0, bool WearsFashion = false, byte? StallVersion = null, int FactionId = 0, byte FactionRole = 0)
+    bool IsFlying = false, int Mount = 0, bool WearsFashion = false, byte? StallVersion = null, int FactionId = 0, byte FactionRole = 0,
+    bool IsGameMaster = false)
 {
     private const int FlyingFlag = 0x10;
     private const int FactionFlag = 0x400;
     private const int StallFlag = 0x1000;
     private const int FashionFlag = 0x2000;
+    private const int GameMasterFlag = 0x4000;
     private const int MountedFlag = 0x80000;
 
     internal void WriteTo(PacketWriter writer)
@@ -337,7 +341,7 @@ public readonly record struct NearbyCharacter(int CharacterId, Position Position
         writer.WriteByte(0);                // Second level
         // State flags. Many of them add more fields.
         writer.WriteInt32LittleEndian((IsFlying ? FlyingFlag : 0) | (Mount != 0 ? MountedFlag : 0) | (WearsFashion ? FashionFlag : 0)
-            | (StallVersion != null ? StallFlag : 0) | (FactionId != 0 ? FactionFlag : 0));
+            | (StallVersion != null ? StallFlag : 0) | (FactionId != 0 ? FactionFlag : 0) | (IsGameMaster ? GameMasterFlag : 0));
         writer.WriteInt32LittleEndian(0);   // More state flags
         writer.WriteInt32LittleEndian(0);   // Unknown
         if (FactionId != 0)

@@ -53,6 +53,19 @@ internal sealed partial class ClientSession(
 
     public async Task RunAsync(CancellationToken cancellation)
     {
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _kicked.Token);
+        try
+        {
+            await RunUntilClosedAsync(either.Token);
+        }
+        catch (OperationCanceledException) when (_kicked.IsCancellationRequested)
+        {
+            logger.LogInformation("A game master closed the connection of {User}", _account?.Name);
+        }
+    }
+
+    private async Task RunUntilClosedAsync(CancellationToken cancellation)
+    {
         await SendAsync(new Challenge(RandomNumberGenerator.GetBytes(8), serverInfo), cancellation);
 
         try
@@ -252,6 +265,13 @@ internal sealed partial class ClientSession(
         {
             logger.LogWarning("User {User} selected character {Id}, which is not theirs or is being deleted",
                 _account.Name, request.CharacterId);
+            return SendAsync(new SelectRoleReply(-1), cancellation);
+        }
+
+        if (characters.IsBanned(_character.Id, _account.Id))
+        {
+            logger.LogInformation("User {User} selected character {Name}, which is banned", _account.Name, _character.Name);
+            _character = null;
             return SendAsync(new SelectRoleReply(-1), cancellation);
         }
 

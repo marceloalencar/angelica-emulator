@@ -32,6 +32,9 @@ public sealed class Account
     [Column("passwd"), NotNull]
     public string PasswordHash { get; set; } = "";
 
+    /// <summary>The client shows more commands to them. It only changes by hand.</summary>
+    public bool IsGameMaster { get; set; }
+
     /// <summary>For the cash shop, in hundredths. It only changes here, or by hand.</summary>
     public int Cash { get; set; }
 

@@ -83,7 +83,7 @@ internal sealed partial class World
     {
         GameDataPacket packet = new(action);
         player.Session.Post(packet);
-        foreach (Presence other in player.Visible)
+        foreach (Presence other in player.Viewers)
             other.Session.Post(packet);
     }
 }

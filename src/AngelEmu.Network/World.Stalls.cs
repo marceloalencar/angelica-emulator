@@ -62,7 +62,7 @@ internal sealed partial class World
         player.Stall = null;
         GameDataPacket packet = new(new StallClosedData(player.Id));
         player.Session.Post(packet);
-        foreach (Presence other in player.Visible)
+        foreach (Presence other in player.Viewers)
             other.Session.Post(packet);
     }
 

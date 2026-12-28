@@ -537,6 +537,9 @@ public sealed class GameCatalog(
 
     public MonsterInfo? FindMonster(int template) => monsters.GetValueOrDefault(template);
 
+    /// <summary>For the monsters that are not in the world from the start. It is slow. Null when it is not possible.</summary>
+    public Func<int, MonsterInfo?>? FindOtherMonster { get; init; }
+
     public NpcServices? FindServices(int template) => services.GetValueOrDefault(template);
 
     public SkillInfo? FindSkill(int id) => skills?.Invoke(id);

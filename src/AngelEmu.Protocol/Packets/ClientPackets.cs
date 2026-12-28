@@ -318,6 +318,23 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Asks for <see cref="VipShopPricesData"/>.</summary>
     public const ushort VipShopPrices = 0xBB;
 
+    // The next ones are only for game masters.
+
+    /// <summary>With the position, but without its height.</summary>
+    public const ushort GoToPlace = 0x13;
+
+    /// <summary>With the character, as the next one.</summary>
+    public const ushort GoToPlayer = 0x2711;
+    public const ushort CallPlayer = 0x2712;
+    public const ushort ToggleInvisibility = 0x2714;
+    public const ushort ToggleInvincibility = 0x2715;
+
+    /// <summary>With the template of the item.</summary>
+    public const ushort CreateItem = 0x2716;
+
+    /// <summary>A <see cref="CreateMonstersRequest"/>.</summary>
+    public const ushort CreateMonsters = 0x2718;
+
     /// <summary>A <see cref="PortalRequest"/>.</summary>
     public const ushort Portal = 0xB9;
 

@@ -154,7 +154,7 @@ internal sealed partial class World
             return HitNpc(attacker, npc, damage, dealt =>
             {
                 GameDataPacket seen = new(new AttackSeenData(characterId, npc.Id, dealt, speed));
-                foreach (Presence other in attacker.Visible)
+                foreach (Presence other in attacker.Viewers)
                     other.Session.Post(seen);
                 return new GameDataPacket(new AttackMadeData(ammunition), new AttackResultData(npc.Id, dealt, speed));
             });
@@ -200,7 +200,7 @@ internal sealed partial class World
             Strike strike = HitNpc(caster, npc, (int)Math.Min(damage, int.MaxValue), dealt =>
             {
                 GameDataPacket seen = new(new SkillHitSeenData(characterId, npc.Id, skillId, dealt));
-                foreach (Presence other in caster.Visible)
+                foreach (Presence other in caster.Viewers)
                     other.Session.Post(seen);
                 return new GameDataPacket(new SkillResultData(npc.Id, skillId, dealt, stats.AttackInterval));
             });
@@ -296,6 +296,11 @@ internal sealed partial class World
             }
             npc.IsPresent = false;
             DropItems(npc);
+            if (npc.IsTemporary)
+            {
+                _npcs.Remove(npc);
+                return;
+            }
         }
         _ = RespawnAsync(npc);
     }
@@ -367,6 +372,12 @@ internal sealed partial class World
         /// <summary>Null when the client's data does not have it as a monster.</summary>
         public MonsterInfo? Info => info;
         public Position Position { get; set; } = spawn.Position;
+
+        /// <summary>It does not come back after it dies.</summary>
+        public bool IsTemporary { get; init; }
+
+        /// <summary>As in <see cref="Environment.TickCount64"/>, or null when it stays.</summary>
+        public long? LeavesAt { get; init; }
 
         /// <summary>The character that it fights with, or null.</summary>
         public int? TargetId { get; set; }

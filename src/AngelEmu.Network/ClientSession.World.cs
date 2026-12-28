@@ -83,7 +83,7 @@ internal sealed partial class ClientSession
             new OwnPlaceData(position),
             StatusOf(_character, _fighter),
             new OwnCharacterData(_character.Id, position, _character.Direction ?? 0,
-                _character.Experience, _character.Spirit, _fighter.EquipmentChecksum, (byte)_character.Cultivation),
+                _character.Experience, _character.Spirit, _fighter.EquipmentChecksum, (byte)_character.Cultivation, IsGameMaster),
             .. DescribeArrival(_character.Id)]), cancellation);
 
         // After the client knows its own character.
@@ -133,7 +133,8 @@ internal sealed partial class ClientSession
     {
         // Only the character in the world counts, not the one in the requests.
         Character character = _character!;
-        if (TryHandleTrade(packet) || TryHandleFriends(packet) || TryHandleMail(packet) || TryHandleFactions(packet) || TryHandleChatRooms(packet))
+        if (TryHandleTrade(packet) || TryHandleFriends(packet) || TryHandleMail(packet) || TryHandleFactions(packet) || TryHandleChatRooms(packet)
+            || TryHandleGameMaster(packet))
             return Task.CompletedTask;
         switch (packet.Id)
         {
@@ -415,6 +416,8 @@ internal sealed partial class ClientSession
 
     private void Say(PublicChatRequest message)
     {
+        if (IsSilenced())
+            return;
         switch (message.Channel)
         {
             case PublicChatRequest.Local:
@@ -430,6 +433,10 @@ internal sealed partial class ClientSession
                 world.SayToTeam(_character!.Id, this, new ChatMessage(_character.Id, _character.Level, message));
                 break;
 
+            case PublicChatRequest.System when IsGameMaster:
+                world.Broadcast(new ChatMessage(_character!.Id, _character.Level, message));
+                break;
+
             default:
                 logger.LogWarning("Chat channel {Channel} is not supported yet", message.Channel);
                 break;
@@ -438,6 +445,8 @@ internal sealed partial class ClientSession
 
     private void Whisper(PrivateChat message)
     {
+        if (message.Channel != PrivateChat.FriendDetails && IsSilenced())
+            return;
         // The client says who sent it, but it could lie.
         message = message with { From = _character!.Name, FromId = _character.Id };
         message = message.Channel switch

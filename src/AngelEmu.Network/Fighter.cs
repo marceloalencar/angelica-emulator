@@ -70,8 +70,14 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     /// <summary>When it last hit or was hit, as in <see cref="Environment.TickCount64"/>.</summary>
     public long LastFight { get; set; } = long.MinValue / 2;
 
+    /// <summary>A game master that nothing hurts.</summary>
+    public bool IsInvincible { get; set; }
+
+    /// <summary>A game master that nobody sees.</summary>
+    public bool IsInvisible { get; set; }
+
     /// <summary>Monsters ignore who has just revived, until it attacks.</summary>
-    public bool IsProtected => Environment.TickCount64 < _protectedUntil;
+    public bool IsProtected => IsInvincible || IsInvisible || Environment.TickCount64 < _protectedUntil;
 
     public void Protect() => _protectedUntil = Environment.TickCount64 + ProtectionTime;
 

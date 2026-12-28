@@ -23,6 +23,9 @@ public sealed record PublicChatRequest(byte Channel, byte Emotion, byte[] Text, 
     public const byte World = 1;
     public const byte Team = 2;
 
+    /// <summary>The announcements of game masters.</summary>
+    public const byte System = 9;
+
     public static PublicChatRequest Parse(ReadOnlySpan<byte> body)
     {
         PacketReader reader = new(body);

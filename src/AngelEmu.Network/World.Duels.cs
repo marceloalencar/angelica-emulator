@@ -79,7 +79,7 @@ internal sealed partial class World
                 {
                     player.Session.Post(new GameDataPacket(new DuelStartedData(rival.Id)));
                     GameDataPacket seen = new(new DuelSeenData(player.Id));
-                    foreach (Presence other in player.Visible)
+                    foreach (Presence other in player.Viewers)
                         other.Session.Post(seen);
                 }
             }
@@ -102,7 +102,7 @@ internal sealed partial class World
         if (!duel.HasStarted)
             return;
         GameDataPacket result = new(new DuelResultData(other.Id, loser.Id, winner != null));
-        foreach (Presence near in loser.Visible.Union(other.Visible).Union([loser, other]))
+        foreach (Presence near in loser.Viewers.Union(other.Viewers).Union([loser, other]))
             near.Session.Post(result);
     }
 

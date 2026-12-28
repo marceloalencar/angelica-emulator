@@ -29,6 +29,7 @@ public sealed partial class CharacterStore : IDisposable
         _connection.CreateTable<SavedMessage>();
         _connection.CreateTable<Mail>();
         _connection.CreateTable<Faction>();
+        _connection.CreateTable<Punishment>();
         _connection.CreateTable<FactionMember>();
     }
 

@@ -320,7 +320,7 @@ internal sealed partial class World
     private static void ShowTeamState(Presence player)
     {
         GameDataPacket packet = new(DescribeTeamState(player));
-        foreach (Presence other in player.Visible)
+        foreach (Presence other in player.Viewers)
             other.Session.Post(packet);
     }
 

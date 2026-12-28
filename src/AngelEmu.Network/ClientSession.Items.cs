@@ -230,7 +230,7 @@ internal sealed partial class ClientSession
                 break;
 
             default:
-                return TryHandleStorage(request) || TryHandleVip(request);
+                return TryHandleStorage(request) || TryHandleVip(request) || TryHandleGameMaster(request);
         }
         characters.Update(character);
         return true;

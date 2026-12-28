@@ -48,6 +48,7 @@ internal sealed partial class World
 
     private void Tick(long now)
     {
+        RemoveOldMonsters(now);
         bool moved = false;
         foreach (Npc npc in _npcs)
         {
@@ -267,6 +268,8 @@ internal sealed partial class World
         Presence? attacker = null)
     {
         Fighter fighter = target.Fighter;
+        if (fighter.IsInvincible)
+            damage = 0;
         fighter.Health = Math.Max(0, fighter.Health - damage);
         fighter.LastFight = now;
         target.Pose = null;
@@ -286,7 +289,7 @@ internal sealed partial class World
         if (describeToOthers != null)
         {
             GameDataPacket seen = new(describeToOthers(damage));
-            foreach (Presence other in target.Visible.Where(o => o != attacker))
+            foreach (Presence other in target.Viewers.Where(o => o != attacker))
                 other.Session.Post(seen);
         }
         ShowStatus(target);
@@ -312,7 +315,7 @@ internal sealed partial class World
         target.Session.Post(new GameDataPacket(new OwnDeathData(attackerId, target.Position)));
         target.Session.OfferRevival(target.Id);
         GameDataPacket death = new(new CharacterDiedData(attackerId, target.Id));
-        foreach (Presence other in target.Visible)
+        foreach (Presence other in target.Viewers)
             other.Session.Post(death);
     }
 
@@ -342,7 +345,7 @@ internal sealed partial class World
             return;
         player.IsShownFighting = isFighting;
         GameDataPacket packet = new(new CharacterFightingData(player.Id, isFighting));
-        foreach (Presence other in player.Visible)
+        foreach (Presence other in player.Viewers)
             other.Session.Post(packet);
     }
 
@@ -360,7 +363,7 @@ internal sealed partial class World
             // else such as an attack replaced its state since the death. The first one brings it back.
             session.Post(new GameDataPacket(new OwnDeathData(0, player.Position), revived));
             GameDataPacket packet = new(revived);
-            foreach (Presence other in player.Visible)
+            foreach (Presence other in player.Viewers)
                 other.Session.Post(packet);
             return true;
         }

@@ -53,7 +53,8 @@ internal sealed partial class ClientSession
                 return true;
 
             case PacketId.ChatRoomMessage:
-                world.SayInChatRoom(id, this, ChatRoomMessage.Parse(packet.Body));
+                if (!IsSilenced())
+                    world.SayInChatRoom(id, this, ChatRoomMessage.Parse(packet.Body));
                 return true;
 
             case PacketId.GetChatRooms:

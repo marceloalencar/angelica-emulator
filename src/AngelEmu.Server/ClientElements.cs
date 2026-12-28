@@ -121,6 +121,8 @@ public sealed class ClientElements
             Vip = vip ?? new VipRules(),
             Recipes = ReadRecipes(),
             Terrain = terrain,
+            // Without keeping the whole file in memory.
+            FindOtherMonster = id => Load(clientPath).ReadMonsters(new HashSet<int> { id }).GetValueOrDefault(id),
             MapFiles = mapFiles
         };
     }

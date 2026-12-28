@@ -27,7 +27,8 @@ internal sealed partial class World
 
     private readonly Lock _lock = new();
     private readonly Dictionary<int, Presence> _characters = [];
-    private readonly Npc[] _npcs;
+    private readonly List<Npc> _npcs;
+    private int _nextNpcId;
     private readonly GameCatalog _catalog;
     private readonly PathFinder? _pathFinder;
     private readonly ILogger _logger;
@@ -35,6 +36,7 @@ internal sealed partial class World
     public World(IReadOnlyList<NpcSpawn> npcs, GameCatalog catalog, ILogger logger)
     {
         _npcs = [.. npcs.Select((spawn, i) => new Npc(FirstNpcId + i, spawn, catalog.FindMonster(spawn.Template)))];
+        _nextNpcId = FirstNpcId + _npcs.Count;
         _catalog = catalog;
         _pathFinder = catalog.Terrain is ITerrain terrain ? new PathFinder(terrain) : null;
         _logger = logger;
@@ -122,7 +124,10 @@ internal sealed partial class World
             if (other == entering || entering.Position.DistanceTo(other.Position) > AppearDistance)
                 continue;
             See(entering, other);
-            nearby.Add(other.Describe());
+            if (!other.IsInvisible)
+                nearby.Add(other.Describe());
+            if (entering.IsInvisible)
+                continue;
             other.Session.Post(new GameDataPacket(
                 fromOutside ? new CharacterEnteredData(entering.Describe()) : new CharacterAppearedData(entering.Describe())));
         }
@@ -130,8 +135,10 @@ internal sealed partial class World
             entering.Session.Post(new GameDataPacket(new CharactersNearbyData(nearby)));
         foreach (Presence other in entering.Visible)
         {
-            ShowEffects(other, entering);
-            ShowEffects(entering, other);
+            if (!other.IsInvisible)
+                ShowEffects(other, entering);
+            if (!entering.IsInvisible)
+                ShowEffects(entering, other);
         }
         UpdateVisibleNpcs(entering);
         UpdateVisibleItems(entering);
@@ -181,10 +188,16 @@ internal sealed partial class World
                 if (distance > AppearDistance)
                     continue;
                 See(moving, other);
-                moving.Session.Post(new GameDataPacket(new CharacterAppearedData(other.Describe())));
-                other.Session.Post(new GameDataPacket(new CharacterAppearedData(moving.Describe())));
-                ShowEffects(other, moving);
-                ShowEffects(moving, other);
+                if (!other.IsInvisible)
+                {
+                    moving.Session.Post(new GameDataPacket(new CharacterAppearedData(other.Describe())));
+                    ShowEffects(other, moving);
+                }
+                if (!moving.IsInvisible)
+                {
+                    other.Session.Post(new GameDataPacket(new CharacterAppearedData(moving.Describe())));
+                    ShowEffects(moving, other);
+                }
             }
             else if (distance > DisappearDistance)
             {
@@ -193,7 +206,7 @@ internal sealed partial class World
                 moving.Session.Post(new GameDataPacket(new CharacterDisappearedData(other.Id)));
                 other.Session.Post(new GameDataPacket(new CharacterDisappearedData(moving.Id)));
             }
-            else if (movement != null)
+            else if (movement != null && !moving.IsInvisible)
             {
                 other.Session.Post(movement);
             }
@@ -222,7 +235,7 @@ internal sealed partial class World
                 return;
             GameDataPacket packet = new(action);
             session.Post(packet);
-            foreach (Presence other in character.Visible)
+            foreach (Presence other in character.Viewers)
                 other.Session.Post(packet);
         }
     }
@@ -234,7 +247,7 @@ internal sealed partial class World
             if (Find(characterId, session) is not Presence character)
                 return;
             GameDataPacket packet = new(action);
-            foreach (Presence other in character.Visible)
+            foreach (Presence other in character.Viewers)
                 other.Session.Post(packet);
         }
     }
@@ -282,7 +295,7 @@ internal sealed partial class World
             if (Find(characterId, session) is not Presence player)
                 return;
             GameData[] messages = [
-                .. player.Visible.Where(c => ids.Contains(c.Id)).Select(c => new CharacterAppearedData(c.Describe())),
+                .. player.Visible.Where(c => !c.IsInvisible && ids.Contains(c.Id)).Select(c => new CharacterAppearedData(c.Describe())),
                 .. player.VisibleNpcs.Where(n => ids.Contains(n.Id)).Select(n => new NpcAppearedData(n.Describe()))];
             if (messages.Length > 0)
                 session.Post(new GameDataPacket(messages));
@@ -336,8 +349,14 @@ internal sealed partial class World
         public Position Position { get; set; }
         public byte Direction { get; set; }
 
-        /// <summary>Always mutual.</summary>
+        /// <summary>Always mutual, even for who is invisible.</summary>
         public HashSet<Presence> Visible { get; } = [];
+
+        /// <summary>Who may know what it does.</summary>
+        public IEnumerable<Presence> Viewers => IsInvisible ? [] : Visible;
+
+        /// <summary>Only game masters are.</summary>
+        public bool IsInvisible => Fighter.IsInvisible;
 
         public HashSet<Npc> VisibleNpcs { get; } = [];
         public HashSet<Ground> VisibleItems { get; } = [];
@@ -390,6 +409,6 @@ internal sealed partial class World
         public CarryKind CarryKind { get; set; }
 
         public NearbyCharacter Describe() =>
-            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0, WearsFashion, Stall?.Version, Faction.Id, Faction.Role);
+            new(Id, Position, Direction, Fighter.EquipmentChecksum, Fighter.IsFlying, Fighter.Mount?.Template ?? 0, WearsFashion, Stall?.Version, Faction.Id, Faction.Role, Session.IsGameMaster);
     }
 }

@@ -58,7 +58,7 @@ internal sealed partial class ClientSession
 
             case PacketId.FactionChat:
                 FactionChat chat = FactionChat.Parse(packet.Body) with { CharacterId = id, Level = _character.Level };
-                if (characters.FindMember(id) is FactionMember member)
+                if (characters.FindMember(id) is FactionMember member && !IsSilenced())
                     PostToFaction(member.FactionId, _ => chat);
                 return true;
 
