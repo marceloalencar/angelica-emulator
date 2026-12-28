@@ -161,6 +161,66 @@ internal sealed partial class ClientSession
                     Teleport(town);
                 break;
 
+            case GameDataRequest.ReviveWithItem:
+                ReviveWithItem();
+                break;
+
+            case GameDataRequest.AddToEquipment:
+                byte moreFrom = reader.ReadByte();
+                byte moreTo = reader.ReadByte();
+                int more = inventory.AddToEquipment(moreFrom, moreTo);
+                if (more > 0)
+                    Post(new GameDataPacket(new EquipmentAddedData(moreFrom, moreTo, more)));
+                Unlock(Bag.Inventory, moreFrom);
+                Unlock(Bag.Equipment, moreTo);
+                break;
+
+            case GameDataRequest.PickUpAll:
+                int items = Math.Min(reader.ReadInt32LittleEndian(), MaxPickedUp);
+                for (int i = 0; i < items; i++)
+                {
+                    world.PickUp(character.Id, this, reader.ReadInt32LittleEndian(), Keep);
+                    reader.ReadInt32LittleEndian();     // Its template
+                }
+                break;
+
+            case GameDataRequest.ThrowMoney:
+                int thrown = reader.ReadInt32LittleEndian();
+                if (thrown > 0 && TryPay(thrown))
+                {
+                    Post(new GameDataPacket(new MoneyData(character.Money)));
+                    world.Drop(character.Id, this, Money, thrown);
+                }
+                break;
+
+            case GameDataRequest.ChargeOwnWings:
+                ChargeWings(reader.ReadByte(), Bag.Equipment, WingsSlot, reader.ReadInt32LittleEndian());
+                break;
+
+            case GameDataRequest.ChargeWings:
+                ChargeWings(reader.ReadByte(), Bag.Inventory, reader.ReadByte(), reader.ReadInt32LittleEndian());
+                break;
+
+            case GameDataRequest.FlyFaster:
+                FlyFaster(reader.ReadInt32LittleEndian() != 0);
+                break;
+
+            case GameDataRequest.AddGenieAttributes:
+                ushort[] attributes = [reader.ReadUInt16LittleEndian(), reader.ReadUInt16LittleEndian(), reader.ReadUInt16LittleEndian(), reader.ReadUInt16LittleEndian()];
+                ChangeGenie(data => Genie.TryAddAttributes(data, attributes),
+                    genie => new GenieAttributesAddedData(genie, attributes[0], attributes[1], attributes[2], attributes[3]));
+                break;
+
+            case GameDataRequest.AddGenieAffinities:
+                ushort[] affinities = [reader.ReadUInt16LittleEndian(), reader.ReadUInt16LittleEndian(), reader.ReadUInt16LittleEndian(),
+                    reader.ReadUInt16LittleEndian(), reader.ReadUInt16LittleEndian()];
+                ChangeGenie(data => Genie.TryAddAffinities(data, affinities), genie => new GenieAffinitiesAddedData(genie));
+                break;
+
+            case GameDataRequest.TeachGenie:
+                GiveToGenie(reader.ReadInt32LittleEndian(), reader.ReadByte() == 1);
+                break;
+
             case GameDataRequest.BuyWithCash:
                 BuyWithCash(CashPurchase.ParseList(request.Data));
                 break;
@@ -208,9 +268,15 @@ internal sealed partial class ClientSession
             Post(new GameDataPacket([.. slots.Select(s => new SlotUnlockedData(bag, s))]));
     }
 
-    private GameDataPacket? Keep(int template, int count)
+    private GameDataPacket? Keep(int template, int count, byte[]? data = null)
     {
-        return _inventory!.TryAdd(template, count) is List<ItemReceivedData> received ? new GameDataPacket([.. received]) : null;
+        if (template == Money)
+        {
+            lock (_moneyLock)
+                _character!.Money = (int)Math.Min((long)_character.Money + count, MoneyData.Limit);
+            return new GameDataPacket(new MoneyPickedUpData(count), new MoneyData(_character.Money));
+        }
+        return _inventory!.TryAdd(template, count, data: data) is List<ItemReceivedData> received ? new GameDataPacket([.. received]) : null;
     }
 
     private void Drop(Bag bag, byte slot, int count)
@@ -223,7 +289,7 @@ internal sealed partial class ClientSession
         if (_inventory!.TryRemove(bag, slot, count) is not BagItem item)
             return;
         Post(new GameDataPacket(new ItemLostData(bag, slot, count, item.Template, ItemLostReason.Dropped)));
-        world.Drop(_character!.Id, this, item.Template, count);
+        world.Drop(_character!.Id, this, item.Template, count, item.Data);
         if (bag == Bag.Equipment)
             ShowEquipment();
     }
@@ -298,7 +364,14 @@ internal sealed partial class ClientSession
             return;
         }
 
-        // TODO: scrolls, food, boxes and everything else.
+        if (request.Bag == Bag.Inventory && _inventory!.Find(Bag.Inventory, request.Slot) is BagItem scroll && scroll.Template == request.Template
+            && catalog.FindItem(scroll.Template) is { Kind: ItemKind.TownScroll } scrollInfo)
+        {
+            UseTownScroll(scroll, scrollInfo);
+            return;
+        }
+
+        // TODO: food, boxes and everything else.
         if (request.Bag != Bag.Inventory || _inventory!.Find(Bag.Inventory, request.Slot) is not BagItem item || item.Template != request.Template
             || catalog.FindItem(item.Template) is not { Kind: ItemKind.Potion } info || _character!.Level < info.Level)
         {

@@ -267,6 +267,21 @@ internal sealed partial class World
         }
     }
 
+    /// <summary>For a client that forgot some of what it sees.</summary>
+    public void ShowAgain(int characterId, ClientSession session, IReadOnlyCollection<int> ids)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is not Presence player)
+                return;
+            GameData[] messages = [
+                .. player.Visible.Where(c => ids.Contains(c.Id)).Select(c => new CharacterAppearedData(c.Describe())),
+                .. player.VisibleNpcs.Where(n => ids.Contains(n.Id)).Select(n => new NpcAppearedData(n.Describe()))];
+            if (messages.Length > 0)
+                session.Post(new GameDataPacket(messages));
+        }
+    }
+
     /// <returns>True for another character that is near.</returns>
     public bool CanSee(int characterId, ClientSession session, int otherId)
     {

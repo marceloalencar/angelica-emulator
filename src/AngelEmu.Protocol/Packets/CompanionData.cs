@@ -171,6 +171,29 @@ public sealed record GenieLevelUpSeenData(int CharacterId) : GameData(0x110)
 /// <summary>Spent by the skills of the genie, and recovered with items.</summary>
 public sealed record GenieStaminaData(int Stamina) : NumbersData(0x108, Stamina);
 
+/// <summary>The player gave points to the attributes of the genie.</summary>
+public sealed record GenieAttributesAddedData(int Template, ushort Strength, ushort Dexterity, ushort Vitality, ushort Energy) : GameData(0x109)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(5);           // What happened
+        writer.WriteInt32LittleEndian(Template);
+        foreach (ushort value in new[] { Strength, Dexterity, Vitality, Energy })
+            writer.WriteUInt16LittleEndian(value);
+    }
+}
+
+/// <summary>The same for the affinities with the elements.</summary>
+public sealed record GenieAffinitiesAddedData(int Template) : GameData(0x109)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(6);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteBytes(new byte[8]);
+    }
+}
+
 /// <summary>Temporary points of the genie, which some items give. It goes after <see cref="GenieEnergyData"/> on entering and equipping.</summary>
 public sealed record GenieEnhancementData() : BlankData(0x107, 8);
 

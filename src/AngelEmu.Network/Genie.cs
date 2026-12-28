@@ -29,9 +29,11 @@ public static class Genie
 
     private const int LevelPosition = 4;
     private const int AttributePointsPosition = 6;
+    private const int AttributesPosition = 8;
     private const int VitalityPosition = 12;
     private const int EnergyPosition = 14;
     private const int AffinityPosition = 16;
+    private const int AffinitiesPosition = 18;
     private const int LevelsForAffinity = 5;
 
     public static int GetShare(int experience) => Math.Max(1, (int)(experience * ExperiencePart));
@@ -48,6 +50,27 @@ public static class Genie
         int vitality = info.GenieVitality + BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(VitalityPosition));
         int energy = info.GenieEnergy + BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(EnergyPosition));
         return new GenieEnergy(info.Id, 100 + vitality, 100 + 2 * energy);
+    }
+
+    /// <param name="points">For strength, dexterity, vitality and energy.</param>
+    /// <returns>False when it does not have that many points.</returns>
+    public static bool TryAddAttributes(byte[] data, ushort[] points) => TrySpend(data, AttributePointsPosition, AttributesPosition, points);
+
+    /// <param name="points">For each of the five elements.</param>
+    public static bool TryAddAffinities(byte[] data, ushort[] points) => TrySpend(data, AffinityPosition, AffinitiesPosition, points);
+
+    private static bool TrySpend(byte[] data, int pointsPosition, int position, ushort[] points)
+    {
+        int available = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(pointsPosition)), total = points.Sum(p => p);
+        if (total == 0 || total > available)
+            return false;
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(pointsPosition), (short)(available - total));
+        for (int i = 0; i < points.Length; i++)
+        {
+            Span<byte> place = data.AsSpan(position + 2 * i);
+            BinaryPrimitives.WriteInt16LittleEndian(place, (short)(BinaryPrimitives.ReadInt16LittleEndian(place) + points[i]));
+        }
+        return true;
     }
 
     /// <param name="factor">Compares what the genie needs with what a character does.</param>

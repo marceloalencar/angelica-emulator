@@ -279,6 +279,34 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Asks for <see cref="CashData"/>.</summary>
     public const ushort Cash = 0x6E;
 
+    /// <summary>With an item, where the character died.</summary>
+    public const ushort ReviveWithItem = 0x05;
+
+    /// <summary>Puts more of the same item with the equipment, as the arrows.</summary>
+    public const ushort AddToEquipment = 0x12;
+    public const ushort ThrowMoney = 0x14;
+
+    /// <summary>The wings that the character uses.</summary>
+    public const ushort ChargeOwnWings = 0x2B;
+
+    /// <summary>The ones in the bag.</summary>
+    public const ushort ChargeWings = 0x2C;
+
+    /// <summary>Asks again for characters that it should know.</summary>
+    public const ushort Characters = 0x43;
+
+    /// <summary>The same for NPCs and monsters.</summary>
+    public const ushort Npcs = 0x44;
+
+    public const ushort FlyFaster = 0x5A;
+    public const ushort DoubleExperience = 0x5B;
+    public const ushort AddGenieAttributes = 0x6F;
+    public const ushort AddGenieAffinities = 0x70;
+    public const ushort TeachGenie = 0x71;
+    public const ushort ProfitTime = 0x87;
+    public const ushort DailyGift = 0x9F;
+    public const ushort PickUpAll = 0xB8;
+
     public const ushort BuyWithCash = 0x6A;
 
     /// <summary>Asks for <see cref="CashShopPricesData"/>.</summary>
@@ -343,6 +371,16 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     }
 
     /// <summary>Numbers after their count.</summary>
+    /// <summary>For the ones that have the number of items in two bytes.</summary>
+    public static int[] ParseShortList(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        int[] list = new int[Math.Min(reader.ReadUInt16LittleEndian(), reader.Remaining / 4)];
+        for (int i = 0; i < list.Length; i++)
+            list[i] = reader.ReadInt32LittleEndian();
+        return list;
+    }
+
     public static int[] ParseList(ReadOnlySpan<byte> data)
     {
         PacketReader reader = new(data);

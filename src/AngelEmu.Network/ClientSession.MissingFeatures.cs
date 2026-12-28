@@ -55,7 +55,7 @@ internal sealed partial class ClientSession
             new CooldownsData(),
             new FlexibleCooldownsData(),
             new PvpCooldownData(TimeSpan.Zero, TimeSpan.FromHours(PvpCooldownHours)),
-            new CashData(0),
+            new CashData(accounts.GetCash(_account!.Id)),
             new DividendData(0),
             new MapEndData(),
             new DoubleExperienceLeftData(TimeSpan.FromHours(12)),
@@ -139,6 +139,16 @@ internal sealed partial class ClientSession
             case GameDataRequest.CheckStoragePassword:
                 // TODO: storages, which may have a password.
                 return Answer(new StoragePasswordAcceptedData());
+
+            case GameDataRequest.DoubleExperience:
+                return Answer(new DoubleExperienceLeftData(TimeSpan.FromHours(12)));
+
+            case GameDataRequest.ProfitTime:
+                return Answer(new ProfitTimeData(TimeSpan.FromHours(8)));
+
+            case GameDataRequest.DailyGift:
+                // TODO: asking for the gifts. What they are is not in the client.
+                return Answer(new DailyGiftData(DateTimeOffset.Now));
 
             case GameDataRequest.Runes:
                 return Answer(new RunesStateData(), new OwnRunesData());

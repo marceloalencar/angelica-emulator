@@ -108,8 +108,12 @@ internal sealed partial class ClientSession
             return;
         lock (_stateLock)
         {
+            StopFlyingFaster();
             _inWorld = false;
             _isStorageOpen = false;
+            // TODO: keep the times that are still running, for CooldownsData. Without it the client thinks that there are none.
+            _nextResurrection = long.MinValue;
+            _nextPotion.Clear();
             StopAttack();
             ApplyTakenPlace();
             world.Leave(_character!.Id, this);
@@ -268,6 +272,11 @@ internal sealed partial class ClientSession
 
             case GameDataRequest.Attack:
                 StartAttack();
+                break;
+
+            case GameDataRequest.Characters:
+            case GameDataRequest.Npcs:
+                world.ShowAgain(_character!.Id, this, GameDataRequest.ParseShortList(request.Data));
                 break;
 
             case GameDataRequest.CancelAction:

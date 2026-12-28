@@ -38,7 +38,13 @@ public enum ItemKind
     Material,
 
     /// <summary>Clothes that only change the appearance.</summary>
-    Fashion
+    Fashion,
+
+    /// <summary>Takes the character to a town.</summary>
+    TownScroll,
+
+    /// <summary>Feeds the wings.</summary>
+    EnergyStone
 }
 
 /// <summary>What the client's data says about a pet that can be ridden.</summary>
@@ -118,8 +124,14 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public float FastFlySpeed { get; init; }
     public int FlyTime { get; init; }
 
-    /// <summary>What each item that feeds the wings gives.</summary>
+    /// <summary>What the wings gain with each point of <see cref="Energy"/>.</summary>
     public int TimePerElement { get; init; }
+
+    /// <summary>Of the stones that feed the wings.</summary>
+    public int Energy { get; init; }
+
+    /// <summary>How long it takes to use it.</summary>
+    public TimeSpan UseTime { get; init; }
 
     /// <summary>What comes from an egg, or null when it is a kind of pet that is not supported yet.</summary>
     public MountInfo? Mount { get; init; }

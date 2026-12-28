@@ -45,11 +45,7 @@ internal sealed partial class ClientSession
                 return true;
 
             case GameDataRequest.StallNames:
-                PacketReader reader = new(request.Data);
-                int[] owners = new int[Math.Min(reader.ReadUInt16LittleEndian(), reader.Remaining / 4)];
-                for (int i = 0; i < owners.Length; i++)
-                    owners[i] = reader.ReadInt32LittleEndian();
-                world.ShowStallNames(id, this, owners);
+                world.ShowStallNames(id, this, GameDataRequest.ParseShortList(request.Data));
                 return true;
 
             case GameDataRequest.NpcServiceContent when new PacketReader(request.Data).ReadInt32LittleEndian() == NpcServiceRequest.BuyFromStall:

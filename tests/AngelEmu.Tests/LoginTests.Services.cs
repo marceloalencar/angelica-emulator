@@ -32,6 +32,11 @@ public sealed partial class LoginTests
         [4] = new(4, ItemKind.Weapon, 1, 5, 10, 1) { Durability = 1, RepairPrice = 50, Ammunition = 7, Damage = 1, MaxDamage = 1, AttackInterval = 1, AttackRange = 3 },
         [5] = new(5, ItemKind.Armor, 1, 5, 10, 1 << 4) { Durability = 1, RepairPrice = 100, Defense = 5 },
         [6] = new(6, ItemKind.Other, 100, 5, 10, 1 << 11),
+        [9] = new(9, ItemKind.TownScroll, 10, 5, 10) { UseTime = TimeSpan.FromMilliseconds(200) },
+        [10] = new(10, ItemKind.EnergyStone, 100, 5, 10) { Energy = 1 },
+        [11] = new(11, ItemKind.Wings, 1, 5, 10, 1 << 12) { FlySpeed = 1, FastFlySpeed = 2, FlyTime = 100, TimePerElement = 30 },
+        [3043] = new(3043, ItemKind.Other, 100, 5, 10) { Cooldown = TimeSpan.FromMinutes(30) },
+        [12] = new(12, ItemKind.Genie, 1, 5, 10, 1 << 23) { GrowthFactor = 1, GenieVitality = 5, GenieEnergy = 5 },
         [7] = new(7, ItemKind.Armor, 1, 5, 10, 1 << 4) { Durability = 1, Defense = 5, Sockets = [0, 0, 1], Remains = new(1, 3, 20, default) },
         [8] = new(8, ItemKind.Other, 100, 5, 10) { Stone = new(30, 40, null, new ItemBonus { Health = 25 }) }
     }, new Dictionary<int, MonsterInfo> { [10] = new(1, 1000, 1, 1) { Damage = 1, MaxDamage = 1, AttackRange = 3, AttackInterval = 60, RunSpeed = 4 } },
@@ -173,6 +178,101 @@ public sealed partial class LoginTests
         CashShopOffer offer = Assert.Single(ClientCashShop.Read(shop));
         Assert.Equal((9, 5, 2, 0, 100), (offer.Id, offer.Template, offer.Count, offer.Options[0].Price, offer.Options[1].Price));
         Assert.Throws<InvalidDataException>(() => ClientCashShop.Read(shop.AsSpan(0, 100)));
+    }
+
+    [Fact]
+    public async Task PlayersThrowMoneyAndKeepWhatTheyDrop()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        string armor = Convert.ToBase64String([.. ServiceCatalog.FindItem(5)!.CreateData()[..^1], 9]);
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+        {
+            character.Money = 1000;
+            character.Items = $$"""[{"Slot":0,"Template":5,"Count":1,"Data":"{{armor}}"},{"Slot":1,"Template":6,"Count":30},{"Bag":1,"Slot":11,"Template":6,"Count":80}]""";
+        });
+
+        await AskAsync(client, GameDataRequest.ThrowMoney, "2C010000");
+        string money = (await FindAsync(client, "1200"))[4..12];
+        await WaitUntilStoredAsync(client);
+        Assert.Equal(700, _characters.Find(1)!.Money);
+        await AskAsync(client, GameDataRequest.ThrowMoney, "2C0A0000");
+        await AskAsync(client, GameDataRequest.DropItem, "00" + "01000000");
+        string item = (await FindAsync(client, "1200"))[4..12];
+
+        await AskAsync(client, GameDataRequest.PickUpAll, "02000000" + money + "E40B0000" + item + "05000000");
+        Assert.StartsWith("1E00" + "2C010000", await FindAsync(client, "1E00"));
+        Assert.StartsWith("1F00" + "05000000", await FindAsync(client, "1F00"));
+        await WaitUntilStoredAsync(client);
+        AngelEmu.Persistence.Character stored = _characters.Find(1)!;
+        Assert.Equal(1000, stored.Money);
+        Assert.Equal(9, new Inventory(stored, ServiceCatalog).Find(Bag.Inventory, 0)!.Data[^1]);
+
+        // The arrows fill the ones that the character uses.
+        await AskAsync(client, GameDataRequest.AddToEquipment, "01" + "0B");
+        Assert.Equal("3100" + "01" + "0B" + "14000000", await FindAsync(client, "3100"));
+    }
+
+    [Fact]
+    public async Task ScrollsAndWingsTakeTheCharacter()
+    {
+        await using RunningListener server = new(ListenWithServices(new NpcSpawn(10, 1285, 219.6f, 1130, Health: 1000)));
+        string wings = Convert.ToBase64String([10, 0, 0, 0, .. ServiceCatalog.FindItem(11)!.CreateData()[4..]]);
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+        {
+            character.Items = $$"""[{"Slot":0,"Template":9,"Count":2},{"Slot":1,"Template":10,"Count":9},{"Bag":1,"Slot":12,"Template":11,"Count":1,"Data":"{{wings}}"}]""";
+        });
+
+        await AskAsync(client, GameDataRequest.UseItem, "00" + "0000" + "01000000" + "09000000");
+        Assert.Equal("6B00" + "01000000" + "09000000" + "C800", await FindAsync(client, "6B00"));
+        Assert.Equal("5B00" + "00" + "00" + "09000000" + "0100", await FindAsync(client, "5B00"));
+
+        // Three stones are enough for the 90 that it can still hold.
+        await AskAsync(client, GameDataRequest.ChargeOwnWings, "01" + "09000000");
+        Assert.Equal("6200" + "01" + "0C" + "64000000", await FindAsync(client, "6200"));
+        Assert.StartsWith("2E00" + "00" + "01" + "03000000", await FindAsync(client, "2E00"));
+        await AskAsync(client, GameDataRequest.UseItem, "01" + "0C00" + "01000000" + "0B000000");
+        await FindAsync(client, "5B00");
+        await AskAsync(client, GameDataRequest.FlyFaster, "01000000");
+        Assert.Equal("CF00" + "01", await FindAsync(client, "CF00"));
+        await AskAsync(client, GameDataRequest.FlyFaster, "00000000");
+        Assert.Equal("CF00" + "00", await FindAsync(client, "CF00"));
+        Assert.Equal("6200" + "01" + "0C" + "63000000", await FindAsync(client, "6200"));
+
+        await AskAsync(client, GameDataRequest.Npcs, "0100" + "02001084");
+        Assert.StartsWith("0B00" + "02001084", await FindAsync(client, "0B00"));
+    }
+
+    [Fact]
+    public async Task PlayersComeBackWithAScrollAndTeachTheGenie()
+    {
+        await using RunningListener server = new(ListenWithServices(new NpcSpawn(10, 1285, 219.6f, 1130, Health: 1000)));
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+        {
+            byte[] genie = ServiceCatalog.FindItem(12)!.CreateData();
+            genie[6] = 3;
+            character.Level = 5;
+            character.Spirit = 100;
+            character.Experience = 50;
+            character.Items = $$"""[{"Slot":0,"Template":3043,"Count":2},{"Bag":1,"Slot":23,"Template":12,"Count":1,"Data":"{{Convert.ToBase64String(genie)}}"}]""";
+        });
+        await AskAsync(client, GameDataRequest.AddGenieAttributes, "0000" + "0000" + "0200" + "0100");
+        Assert.Equal("0901" + "05000000" + "0C000000" + "0000" + "0000" + "0200" + "0100", await FindAsync(client, "0901" + "05"));
+        await AskAsync(client, GameDataRequest.AddGenieAttributes, "0000" + "0000" + "0200" + "0100");
+        await FindAsync(client, "1900");
+        await AskAsync(client, GameDataRequest.AddGenieAffinities, "0100" + "0000" + "0000" + "0000" + "0000");
+        await FindAsync(client, "0901" + "06");
+        await AskAsync(client, GameDataRequest.TeachGenie, "0A000000" + "01");
+        // The answer to the next one comes after it was stored.
+        await AskAsync(client, GameDataRequest.DoubleExperience, "");
+        await FindAsync(client, "D500");
+        AngelEmu.Persistence.Character stored = _characters.Find(1)!;
+        Assert.Equal((90, 50), (stored.Spirit, stored.Experience));
+
+        // It only works for the dead.
+        await AskAsync(client, GameDataRequest.ReviveWithItem, "00000000");
+        await AskAsync(client, GameDataRequest.DoubleExperience, "");
+        await FindAsync(client, "D500");
+        Assert.Equal(2, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 3043));
     }
 
     [Fact]

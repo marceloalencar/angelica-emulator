@@ -33,18 +33,19 @@ internal sealed partial class World
     private int _nextItemId = FirstItemId;
 
     /// <summary>Leaves an item near the character, for anyone to take.</summary>
-    public void Drop(int characterId, ClientSession session, int template, int count)
+    /// <param name="data">Its attributes, or null for a new one.</param>
+    public void Drop(int characterId, ClientSession session, int template, int count, byte[]? data = null)
     {
         lock (_lock)
         {
             if (Find(characterId, session) is Presence player)
-                AddItems(player.Position, [(template, count)]);
+                AddItems(player.Position, [(template, count, data)]);
         }
     }
 
     /// <summary>Takes an item from the ground, for the character or for someone else of its team.</summary>
-    /// <param name="keep">Puts the item in the bag, from its template and count. Null when it does not fit.</param>
-    public void PickUp(int characterId, ClientSession session, int itemId, Func<int, int, GameDataPacket?> keep)
+    /// <param name="keep">Puts the item in the bag, from its template, count and attributes. Null when it does not fit.</param>
+    public void PickUp(int characterId, ClientSession session, int itemId, Func<int, int, byte[]?, GameDataPacket?> keep)
     {
         lock (_lock)
         {
@@ -55,7 +56,7 @@ internal sealed partial class World
 
             Presence[] team = player.Team?.Mode == PickUpMode.Random ? FindTeamNear(player) : [player];
             Presence receiver = team[Random.Shared.Next(team.Length)];
-            GameDataPacket? received = receiver == player ? keep(ground.Item.Template, ground.Count) : null;
+            GameDataPacket? received = receiver == player ? keep(ground.Item.Template, ground.Count, ground.Data) : null;
             if (receiver == player && received == null)
             {
                 Refuse(player, RefusalReason.BagIsFull);
@@ -71,7 +72,7 @@ internal sealed partial class World
             if (received != null)
                 session.Post(received);     // After it left the ground, as recorded
             else
-                receiver.Session.Receive(receiver.Id, ground.Item.Template, ground.Count);
+                receiver.Session.Receive(receiver.Id, ground.Item.Template, ground.Count, ground.Data);
             foreach (Presence member in player.Team?.Members.Where(m => m != receiver) ?? [])
                 member.Session.Post(new GameDataPacket(new TeamItemPickedUpData(receiver.Id, ground.Item.Template, ground.Count)));
         }
@@ -85,19 +86,19 @@ internal sealed partial class World
     private void DropItems(Npc npc)
     {
         if (npc.Info is MonsterInfo info)
-            AddItems(npc.Position, info.RollDrops(Random.Shared).Where(t => _catalog.FindItem(t) != null).Select(t => (t, 1)));
+            AddItems(npc.Position, info.RollDrops(Random.Shared).Where(t => _catalog.FindItem(t) != null).Select(t => (t, 1, (byte[]?)null)));
     }
 
-    private void AddItems(Position center, IEnumerable<(int Template, int Count)> items)
+    private void AddItems(Position center, IEnumerable<(int Template, int Count, byte[]? Data)> items)
     {
         long expires = Environment.TickCount64 + GroundTime;
-        foreach ((int template, int count) in items)
+        foreach ((int template, int count, byte[]? data) in items)
         {
             float x = center.X + (Random.Shared.NextSingle() * 2 - 1) * DropDistance;
             float z = center.Z + (Random.Shared.NextSingle() * 2 - 1) * DropDistance;
             GroundItem item = new(_nextItemId, template, new Position(x, center.Height, z), (byte)Random.Shared.Next(256));
             _nextItemId = _nextItemId == MaxItemId ? FirstItemId : _nextItemId + 1;
-            _items.Add(new Ground(item, count, expires));
+            _items.Add(new Ground(item, count, data, expires));
         }
         foreach (Presence player in _characters.Values)
             UpdateVisibleItems(player);
@@ -141,5 +142,5 @@ internal sealed partial class World
         }
     }
 
-    private sealed record Ground(GroundItem Item, int Count, long Expires);
+    private sealed record Ground(GroundItem Item, int Count, byte[]? Data, long Expires);
 }

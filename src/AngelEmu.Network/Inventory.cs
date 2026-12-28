@@ -122,9 +122,10 @@ public sealed class Inventory
     /// <summary>Puts them with others of the same kind, or in the first empty slots.</summary>
     /// <returns>The slots that changed and how many each one received, or null when they don't fit.</returns>
     /// <param name="made">By a player, which may give it sockets.</param>
-    public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory, bool made = false)
+    /// <param name="data">Its attributes, or null for a new one.</param>
+    public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory, bool made = false, byte[]? data = null)
     {
-        byte[]? data = made && _catalog.FindItem(template) is { Sockets.Count: > 0 } info
+        data ??= made && _catalog.FindItem(template) is { Sockets.Count: > 0 } info
             ? info.CreateData(Math.Max(0, Drop.Pick(info.Sockets, Random.Shared))) : null;
         List<ItemReceivedData>? received = TryPut(_bags[(int)bag], bag, template, count, data);
         if (received != null)
@@ -375,6 +376,21 @@ public sealed class Inventory
             return false;
         Exchange(Bag.Inventory, slot, Bag.Equipment, equipmentSlot);
         return true;
+    }
+
+    /// <summary>Puts more of an item with the equipment that already has it.</summary>
+    /// <returns>How many went there.</returns>
+    public int AddToEquipment(int slot, int equipmentSlot)
+    {
+        if (Find(Bag.Inventory, slot) is not BagItem item || Find(Bag.Equipment, equipmentSlot) is not BagItem worn || worn.Template != item.Template)
+            return 0;
+        int added = Math.Min(item.Count, (_catalog.FindItem(item.Template)?.StackLimit ?? 1) - worn.Count);
+        if (added <= 0)
+            return 0;
+        Set(Bag.Inventory, slot, item with { Count = item.Count - added });
+        Set(Bag.Equipment, equipmentSlot, worn with { Count = worn.Count + added });
+        Store();
+        return added;
     }
 
     public bool TryExchangeEquipment(int slot, int other)

@@ -44,6 +44,10 @@ public sealed class ClientElements
     private static readonly TableType Materials = new(368, 399);
     private static readonly TableType Stones = new(352, 5634);
     private static readonly TableType SocketStones = new(476, 1996);
+    private static readonly TableType TownScrolls = new(348, 2100);
+
+    /// <summary>The scroll of resurrection, the money on the ground and others.</summary>
+    private static readonly TableType SpecialItems = new(352, 3043);
     private static readonly TableType Attributes = new(84, 216);
     private static readonly TableType Recipes = new(472, 4);
     private static readonly TableType Craftsmen = new(1232, 2098);
@@ -231,7 +235,23 @@ public sealed class ClientElements
         IEnumerable<ItemInfo> materials = ReadRecords(Materials).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Material, Stack(r, 356), ReadInt32(r, 332), ReadInt32(r, 336)) { Flags = (ItemFlags)ReadInt32(r, 364) });
         IEnumerable<ItemInfo> stones = ReadRecords(Stones).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332)) { Flags = (ItemFlags)ReadInt32(r, 344) });
+            ReadInt32(r, 0), ItemKind.EnergyStone, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332))
+        {
+            Flags = (ItemFlags)ReadInt32(r, 344),
+            Energy = ReadInt32(r, 324)
+        });
+        IEnumerable<ItemInfo> townScrolls = ReadRecords(TownScrolls).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.TownScroll, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332))
+        {
+            Flags = (ItemFlags)ReadInt32(r, 344),
+            UseTime = TimeSpan.FromSeconds(Math.Clamp(ReadSingle(r, 324), 0, 60))
+        });
+        IEnumerable<ItemInfo> specialItems = ReadRecords(SpecialItems).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 340), ReadInt32(r, 332), ReadInt32(r, 336))
+        {
+            Flags = (ItemFlags)ReadInt32(r, 348),
+            Cooldown = TimeSpan.FromMilliseconds(Math.Max(0, ReadInt32(r, 328)))
+        });
         IEnumerable<ItemInfo> socketStones = ReadRecords(SocketStones).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 424), ReadInt32(r, 336), ReadInt32(r, 340))
         {
@@ -288,7 +308,7 @@ public sealed class ClientElements
         });
 
         Dictionary<int, ItemInfo> items = [];
-        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(socketStones).Concat(ammunition)
+        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(townScrolls).Concat(specialItems).Concat(socketStones).Concat(ammunition)
             .Concat(clothes).Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
             items[item.Id] = item;
         return items;

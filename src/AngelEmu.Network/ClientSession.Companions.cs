@@ -35,7 +35,7 @@ internal sealed partial class ClientSession
     {
         Character character = _character!;
         _lastSummon++;
-        // TODO: flying faster, which spends the time of the wings.
+        StopFlyingFaster();
         if (world.SetFlying(character.Id, this, !_fighter!.IsFlying))
             Post(new GameDataPacket(new ItemUsedData(Bag.Equipment, (byte)wings.Slot, wings.Template, 0)));
     }
@@ -139,9 +139,15 @@ internal sealed partial class ClientSession
     /// <summary>The genie that the character uses learns with it.</summary>
     private void TeachGenie(int experience)
     {
-        if (experience <= 0 || FindGenie() is not var (item, info, data))
+        if (experience > 0)
+            AddGenieExperience(Genie.GetShare(experience));
+    }
+
+    private void AddGenieExperience(int experience)
+    {
+        if (FindGenie() is not var (item, info, data))
             return;
-        (int attributes, int affinity) = Genie.AddExperience(data, Genie.GetShare(experience), info.GrowthFactor, catalog.Rules);
+        (int attributes, int affinity) = Genie.AddExperience(data, experience, info.GrowthFactor, catalog.Rules);
         item = _inventory!.Update(Bag.Equipment, item with { Data = data });
         if (attributes == 0)
         {

@@ -158,6 +158,9 @@ public sealed record CooldownData(int Number, TimeSpan Duration) : GameData(0xC6
 {
     public const int FirstSkill = 1024;
 
+    /// <summary>Of the scroll of resurrection. Meanwhile the client disables its button in the window of the dead.</summary>
+    public const int Resurrection = 10;
+
     /// <summary>Of seeing what other characters wear.</summary>
     public const int Inspect = 17;
 
@@ -440,6 +443,58 @@ public sealed record UseItemRequest(Bag Bag, ushort Slot, int Template)
         reader.ReadInt32LittleEndian();                 // Count, always 1
         return new UseItemRequest(bag, slot, reader.ReadInt32LittleEndian());
     }
+}
+
+/// <summary>Some of an item went from the bag to the equipment that already had it.</summary>
+public sealed record EquipmentAddedData(byte Slot, byte EquipmentSlot, int Count) : GameData(0x31)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteBytes([Slot, EquipmentSlot]);
+        writer.WriteInt32LittleEndian(Count);
+    }
+}
+
+/// <summary>A character starts to use an item that takes some time.</summary>
+public sealed record ItemUseStartedData(int CharacterId, int Template, TimeSpan Duration) : GameData(0x6B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(Template);
+        writer.WriteUInt16LittleEndian((ushort)Math.Min(Duration.TotalMilliseconds, ushort.MaxValue));
+    }
+}
+
+/// <summary>It did something else before the end.</summary>
+public sealed record ItemUseCanceledData(int CharacterId) : GameData(0x6C)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(CharacterId);
+}
+
+/// <summary>For those who see it. The player who used the item receives <see cref="ItemUsedData"/>.</summary>
+public sealed record ItemUseSeenData(int CharacterId, int Template) : GameData(0x6D)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteInt32LittleEndian(CharacterId);
+        writer.WriteInt32LittleEndian(Template);
+    }
+}
+
+/// <summary>For how many seconds some wings can still fly faster.</summary>
+public sealed record WingsTimeData(Bag Bag, byte Slot, int Time) : GameData(0x62)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteBytes([(byte)Bag, Slot]);
+        writer.WriteInt32LittleEndian(Time);
+    }
+}
+
+public sealed record FastFlightData(bool IsActive) : GameData(0xCF)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(IsActive ? (byte)1 : (byte)0);
 }
 
 /// <summary>The player used an item.</summary>
