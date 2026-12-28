@@ -35,6 +35,7 @@ internal sealed partial class World
         Trade,
         Friend,
         Faction,
+        ChatRoom,
 
         /// <summary>To carry who asks.</summary>
         Carrying,

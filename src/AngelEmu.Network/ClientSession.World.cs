@@ -132,7 +132,7 @@ internal sealed partial class ClientSession
     {
         // Only the character in the world counts, not the one in the requests.
         Character character = _character!;
-        if (TryHandleTrade(packet) || TryHandleFriends(packet) || TryHandleMail(packet) || TryHandleFactions(packet))
+        if (TryHandleTrade(packet) || TryHandleFriends(packet) || TryHandleMail(packet) || TryHandleFactions(packet) || TryHandleChatRooms(packet))
             return Task.CompletedTask;
         switch (packet.Id)
         {

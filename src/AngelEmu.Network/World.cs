@@ -310,6 +310,7 @@ internal sealed partial class World
         StopCarrying(leaving);
         BreakTrade(leaving);
         CloseStall(leaving);
+        LeaveChatRoom(leaving);
         ForgetQuestions(leaving.Id);
         _characters.Remove(leaving.Id);
         TellFriends(leaving, false);
@@ -353,6 +354,8 @@ internal sealed partial class World
 
         /// <summary>Shows the fashion clothes instead of the armor.</summary>
         public bool WearsFashion { get; set; }
+
+        public ChatRoom? ChatRoom { get; set; }
 
         /// <summary>The number is 0 when it is in none.</summary>
         public (int Id, byte Role) Faction { get; set; }
