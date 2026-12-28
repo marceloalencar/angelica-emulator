@@ -161,6 +161,10 @@ internal sealed partial class ClientSession
                     Teleport(town);
                 break;
 
+            case GameDataRequest.BuyWithCash:
+                BuyWithCash(CashPurchase.ParseList(request.Data));
+                break;
+
             case GameDataRequest.SwitchFashionMode:
                 SwitchFashionMode();
                 break;

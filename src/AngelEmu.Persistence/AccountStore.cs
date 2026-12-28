@@ -53,8 +53,18 @@ public sealed class AccountStore : IDisposable
 
     public void RecordLogin(Account account)
     {
+        // Only this, since the cash may have changed.
         account.LastLoginAt = DateTime.UtcNow;
-        _connection.Update(account);
+        _connection.Execute($"UPDATE {Account.TableName} SET {nameof(Account.LastLoginAt)} = ? WHERE ID = ?", account.LastLoginAt, account.Id);
+    }
+
+    public int GetCash(uint accountId) => _connection.Find<Account>(accountId)?.Cash ?? 0;
+
+    /// <returns>False when there is not enough.</returns>
+    public bool TryPayWithCash(uint accountId, int price)
+    {
+        return _connection.Execute($"UPDATE {Account.TableName} SET {nameof(Account.Cash)} = {nameof(Account.Cash)} - ? WHERE ID = ? AND {nameof(Account.Cash)} >= ?",
+            price, accountId, price) > 0;
     }
 
     public void Dispose() => _connection.Dispose();

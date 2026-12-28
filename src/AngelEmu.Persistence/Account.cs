@@ -17,9 +17,11 @@ using SQLite;
 namespace AngelEmu.Persistence;
 
 // The table and column names are those of the databases created before 2026.
-[Table("User")]
+[Table(TableName)]
 public sealed class Account
 {
+    internal const string TableName = "User";
+
     [Column("ID"), PrimaryKey, AutoIncrement, NotNull]
     public uint Id { get; set; }
 
@@ -29,6 +31,9 @@ public sealed class Account
     /// <summary>SHA-256 of the password, in hex.</summary>
     [Column("passwd"), NotNull]
     public string PasswordHash { get; set; } = "";
+
+    /// <summary>For the cash shop, in hundredths. It only changes here, or by hand.</summary>
+    public int Cash { get; set; }
 
     public DateTime? LastLoginAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
 }

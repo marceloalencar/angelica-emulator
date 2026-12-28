@@ -165,7 +165,7 @@ internal sealed partial class ClientSession
                 return Answer(new QuestRankingsData(QuestRankingsData.ParseRequest(request.Data)));
 
             case GameDataRequest.Cash:
-                return Answer(new CashData(0));
+                return Answer(new CashData(accounts.GetCash(_account!.Id)));
 
             case GameDataRequest.CashExchangeRate:
                 return Answer(new CashExchangeRateData());

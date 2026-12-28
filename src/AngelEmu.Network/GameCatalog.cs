@@ -318,6 +318,14 @@ public sealed record MonsterInfo(int Level, int Health, int Experience, int Spir
     }
 }
 
+/// <summary>Something in the cash shop.</summary>
+/// <param name="Count">How many items come with each purchase.</param>
+/// <param name="Options">The ways to buy it. Only the ones with a price exist.</param>
+public sealed record CashShopOffer(int Id, int Template, int Count, IReadOnlyList<CashShopOption> Options);
+
+/// <param name="Lasts">For the items that disappear some time after the purchase, or zero.</param>
+public sealed record CashShopOption(int Price, TimeSpan Lasts);
+
 /// <param name="Price">For going there.</param>
 public sealed record Destination(int Id, Position Position, int Price, int Level);
 
@@ -380,6 +388,9 @@ public sealed class GameCatalog(
     public static GameCatalog Empty { get; } = Create(CharacterRules.Default);
 
     public CharacterRules Rules => rules;
+
+    /// <summary>In the order of the client.</summary>
+    public IReadOnlyList<CashShopOffer> CashShop { get; init; } = [];
 
     /// <summary>Null when it is not known.</summary>
     public ITerrain? Terrain { get; init; }

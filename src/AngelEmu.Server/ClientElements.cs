@@ -99,7 +99,7 @@ public sealed class ClientElements
     /// <param name="clientPath">Also has the places where the NPCs teleport to.</param>
     /// <param name="templates">The NPCs and monsters to look for. The ones that don't exist are left out.</param>
     public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates, Func<int, SkillInfo?>? skills = null, Func<int, QuestInfo?>? quests = null,
-        ITerrain? terrain = null, MapFilesData? mapFiles = null)
+        ITerrain? terrain = null, MapFilesData? mapFiles = null, IReadOnlyList<CashShopOffer>? cashShop = null)
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
@@ -107,6 +107,7 @@ public sealed class ClientElements
             [.. places.Values.Where(p => p.Map == 1).Select(p => p.Position)], skills,
             [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()], quests)
         {
+            CashShop = cashShop ?? [],
             Terrain = terrain,
             MapFiles = mapFiles
         };

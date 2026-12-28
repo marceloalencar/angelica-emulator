@@ -35,7 +35,10 @@ public sealed partial class LoginTests
     new Dictionary<int, NpcServices>
     {
         [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { HasStorage = true, Repairs = true }
-    }, []);
+    }, [])
+    {
+        CashShop = [new(77, 1, 5, [new(0, default), new(300, default)]), new(78, 6, 1, [new(100, TimeSpan.FromDays(1))])]
+    };
 
     private ClientListener ListenWithServices(params NpcSpawn[] others)
     {
@@ -90,6 +93,28 @@ public sealed partial class LoginTests
             data[12] = (byte)value;
             return data;
         }
+    }
+
+    [Fact]
+    public async Task PlayersBuyWithCash()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port);
+        using (SQLite.SQLiteConnection database = new(_folder.File("test.db")))
+            database.Execute("UPDATE User SET Cash = 1000");
+
+        await AskAsync(client, GameDataRequest.Cash, "");
+        Assert.Equal("FD00" + "E8030000", await FindAsync(client, "FD00"));
+        // An option without a price, and one that would disappear.
+        await AskAsync(client, GameDataRequest.BuyWithCash, "02000000" + "01000000" + "01000000" + "00000000" + "00000000" + "01000000" + "06000000" + "01000000" + "00000000");
+        Assert.Equal("0F01" + "0000" + "01", await FindAsync(client, "0F01"));
+        Assert.Equal("0F01" + "0100" + "01", await FindAsync(client, "0F01"));
+        await AskAsync(client, GameDataRequest.BuyWithCash, "01000000" + "03000000" + "01000000" + "00000000" + "01000000");
+        Assert.Equal("FD00" + "64000000", await FindAsync(client, "FD00"));
+        await AskAsync(client, GameDataRequest.BuyWithCash, "01000000" + "01000000" + "01000000" + "4D000000" + "01000000");
+        Assert.Equal("0F01" + "4D00" + "01", await FindAsync(client, "0F01"));
+        Assert.Equal(15, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 1));
+        Assert.Equal(100, _accounts.GetCash(1));
     }
 
     [Fact]

@@ -18,6 +18,39 @@ namespace AngelEmu.Protocol.Packets;
 /// <param name="Amount">In hundredths, as the prices there.</param>
 public sealed record CashData(int Amount) : NumbersData(0xFD, Amount);
 
+/// <summary>Something that a player buys in the cash shop.</summary>
+/// <param name="Index">Of the item in the shop.</param>
+/// <param name="Option">Of the ways to buy it.</param>
+public readonly record struct CashPurchase(int Count, int Template, int Index, int Option)
+{
+    private const int MaxPurchases = 64;
+
+    public static CashPurchase[] ParseList(ReadOnlySpan<byte> data)
+    {
+        PacketReader reader = new(data);
+        int count = reader.ReadInt32LittleEndian();
+        if (count is < 0 or > MaxPurchases)
+            throw new InvalidDataException("Too many items from the cash shop");
+        CashPurchase[] purchases = new CashPurchase[count];
+        for (int i = 0; i < count; i++)
+        {
+            purchases[i] = new CashPurchase(reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian(),
+                reader.ReadInt32LittleEndian(), reader.ReadInt32LittleEndian());
+        }
+        return purchases;
+    }
+}
+
+/// <summary>Not recorded.</summary>
+public sealed record CashPurchaseFailedData(ushort Index) : GameData(0x10F)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteUInt16LittleEndian(Index);
+        writer.WriteByte(1);                    // Why
+    }
+}
+
 /// <summary>Another currency of the cash shop, which comes from spending in it.</summary>
 public sealed record DividendData(int Amount) : NumbersData(0x118, Amount);
 
