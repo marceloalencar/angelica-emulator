@@ -28,15 +28,18 @@ public sealed partial class LoginTests
         [1] = new(1, ItemKind.Material, 10, 5, 10),
         [2] = new(2, ItemKind.Fashion, 1, 5, 10, 1 << 13) { Level = 1, Gender = 0, Flags = ItemFlags.CannotDrop | ItemFlags.CannotSell },
         [3] = new(3, ItemKind.Fashion, 1, 5, 10, 1 << 13) { Level = 1, Gender = 1 },
-        [4] = new(4, ItemKind.Weapon, 1, 5, 10, 1) { Durability = 1, Damage = 1, MaxDamage = 1, AttackInterval = 1, AttackRange = 3 }
-    }, new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>
+        [4] = new(4, ItemKind.Weapon, 1, 5, 10, 1) { Durability = 1, RepairPrice = 50, Ammunition = 7, Damage = 1, MaxDamage = 1, AttackInterval = 1, AttackRange = 3 },
+        [5] = new(5, ItemKind.Armor, 1, 5, 10, 1 << 4) { Durability = 1, RepairPrice = 100, Defense = 5 },
+        [6] = new(6, ItemKind.Other, 100, 5, 10, 1 << 11)
+    }, new Dictionary<int, MonsterInfo> { [10] = new(1, 1000, 1, 1) { Damage = 1, MaxDamage = 1, AttackRange = 3, AttackInterval = 60, RunSpeed = 4 } },
+    new Dictionary<int, NpcServices>
     {
-        [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { HasStorage = true }
+        [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { HasStorage = true, Repairs = true }
     }, []);
 
-    private ClientListener ListenWithServices()
+    private ClientListener ListenWithServices(params NpcSpawn[] others)
     {
-        return new ClientListener(0, Server, _accounts, _characters, [new(20, 1285, 219.6f, 1130)], ServiceCatalog, NullLoggerFactory.Instance);
+        return new ClientListener(0, Server, _accounts, _characters, [new(20, 1285, 219.6f, 1130), .. others], ServiceCatalog, NullLoggerFactory.Instance);
     }
 
     /// <summary>The server stores the character right after its answer, and only then reads the next request.</summary>
@@ -44,6 +47,49 @@ public sealed partial class LoginTests
     {
         await AskAsync(client, GameDataRequest.Cash, "");
         await FindAsync(client, "FD00");
+    }
+
+    [Fact]
+    public async Task EquipmentWearsOutAndIsRepaired()
+    {
+        await using RunningListener server = new(ListenWithServices(new NpcSpawn(10, 1285, 219.6f, 1130, Health: 1000)));
+        string weapon = Convert.ToBase64String(ServiceCatalog.FindItem(4)!.CreateData()), armor = Convert.ToBase64String(WithDurability(5, 20));
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+        {
+            character.Money = 1000;
+            character.Items = $$"""[{"Bag":1,"Slot":0,"Template":4,"Count":1,"Data":"{{weapon}}"},{"Bag":1,"Slot":4,"Template":5,"Count":1,"Data":"{{armor}}"},{"Bag":1,"Slot":11,"Template":6,"Count":3}]""";
+        });
+
+        // Each attack spends an arrow and wears the weapon a little. The monster hits back, which breaks the armor.
+        await AskAsync(client, GameDataRequest.SelectTarget, "02001084");
+        await AskAsync(client, GameDataRequest.Attack, "00");
+        Assert.Equal("5300" + "01", await FindAsync(client, "5300"));
+        Assert.Equal("84", (await FindAsync(client, "1A00"))[28..30]);
+        Assert.Equal("4400" + "04" + "00", await FindAsync(client, "4400"));
+        await AskAsync(client, GameDataRequest.CancelAction, "");
+        await FindAsync(client, "1700");
+
+        await AskAsync(client, GameDataRequest.Greet, ServiceNpc);
+        await AskAsync(client, GameDataRequest.NpcService, "03000000" + "06000000" + "05000000" + "01" + "04");
+        Assert.Equal("4B00" + "01" + "04" + "64000000", await FindAsync(client, "4B00"));
+        // With the money of the faction, which does not exist yet.
+        await AskAsync(client, GameDataRequest.NpcService, "03000000" + "06000000" + "FEFFFFFF" + "00" + "00");
+        Assert.Equal("1900" + "0E000000", await FindAsync(client, "1900"));
+        await AskAsync(client, GameDataRequest.NpcService, "03000000" + "06000000" + "FFFFFFFF" + "00" + "00");
+        Assert.StartsWith("4A00", await FindAsync(client, "4A00"));
+        await WaitUntilStoredAsync(client);
+        AngelEmu.Persistence.Character stored = _characters.Find(1)!;
+        Assert.InRange(stored.Money, 700, 899);
+        Inventory inventory = new(stored, ServiceCatalog);
+        Assert.All(inventory[Bag.Equipment], i => Assert.Equal(0, inventory.GetRepairPrice(i)));
+        Assert.InRange(inventory.Find(Bag.Equipment, Inventory.AmmunitionSlot)?.Count ?? 0, 0, 2);
+
+        static byte[] WithDurability(int template, int value)
+        {
+            byte[] data = ServiceCatalog.FindItem(template)!.CreateData();
+            data[12] = (byte)value;
+            return data;
+        }
     }
 
     [Fact]

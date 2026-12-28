@@ -131,7 +131,8 @@ internal sealed partial class World
     /// <summary>Hits the player's target once.</summary>
     /// <param name="targetId">Nothing happens when the player selected something else since.</param>
     /// <returns>Null when it can't be attacked anymore.</returns>
-    public Strike? Attack(int characterId, ClientSession session, int targetId)
+    /// <param name="ammunition">What the attack spends.</param>
+    public Strike? Attack(int characterId, ClientSession session, int targetId, byte ammunition = 0)
     {
         lock (_lock)
         {
@@ -144,7 +145,7 @@ internal sealed partial class World
             if (FindAttackRival(attacker) is Presence rival)
             {
                 HitRival(attacker, rival, damage, false,
-                    dealt => new GameDataPacket(new AttackMadeData(), new AttackResultData(rival.Id, dealt, speed)),
+                    dealt => new GameDataPacket(new AttackMadeData(ammunition), new AttackResultData(rival.Id, dealt, speed)),
                     dealt => new OwnDamageData(characterId, dealt, speed), dealt => new AttackSeenData(characterId, rival.Id, dealt, speed));
                 return new Strike(null);
             }
@@ -155,7 +156,7 @@ internal sealed partial class World
                 GameDataPacket seen = new(new AttackSeenData(characterId, npc.Id, dealt, speed));
                 foreach (Presence other in attacker.Visible)
                     other.Session.Post(seen);
-                return new GameDataPacket(new AttackMadeData(), new AttackResultData(npc.Id, dealt, speed));
+                return new GameDataPacket(new AttackMadeData(ammunition), new AttackResultData(npc.Id, dealt, speed));
             });
         }
     }

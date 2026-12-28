@@ -149,9 +149,10 @@ public sealed record AttackStartedData(int TargetId, byte Interval) : GameData(0
 }
 
 /// <summary>Comes before each <see cref="AttackResultData"/>.</summary>
-public sealed record AttackMadeData() : GameData(0x53)
+/// <param name="Ammunition">How many arrows and others it spent.</param>
+public sealed record AttackMadeData(byte Ammunition = 0) : GameData(0x53)
 {
-    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(0);
+    protected override void WriteBody(PacketWriter writer) => writer.WriteByte(Ammunition);
 }
 
 /// <param name="Speed">Of the attack's animation, in 1/20 s.</param>
@@ -208,13 +209,14 @@ public sealed record ExperienceGainedData(int Experience, int Spirit) : GameData
 }
 
 /// <summary>Something hit the player.</summary>
-public sealed record OwnDamageData(int AttackerId, long Damage, byte Speed) : GameData(0x1A)
+/// <param name="WornSlot">Of the equipment that lost some durability, or null.</param>
+public sealed record OwnDamageData(int AttackerId, long Damage, byte Speed, byte? WornSlot = null) : GameData(0x1A)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(AttackerId);
         writer.WriteInt64LittleEndian(Damage);
-        writer.WriteByte(0xFF);                     // Equipment that lost durability: none
+        writer.WriteByte((byte)(0x80 | (WornSlot ?? 0x7F)));
         writer.WriteInt32LittleEndian(1);           // As in AttackResultData
         writer.WriteByte(Speed);
     }
@@ -251,14 +253,15 @@ public sealed record CharacterRevivedData(int CharacterId, Position Position) : 
 }
 
 /// <summary>A skill hit the player.</summary>
-public sealed record OwnSkillDamageData(int AttackerId, int SkillId, long Damage) : GameData(0x90)
+/// <param name="WornSlot">As in <see cref="OwnDamageData"/>.</param>
+public sealed record OwnSkillDamageData(int AttackerId, int SkillId, long Damage, byte? WornSlot = null) : GameData(0x90)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(AttackerId);
         writer.WriteInt32LittleEndian(SkillId);
         writer.WriteInt64LittleEndian(Damage);
-        writer.WriteByte(0x7F);                     // Equipment that lost durability: none
+        writer.WriteByte(WornSlot ?? 0x7F);
         writer.WriteInt32LittleEndian(0);           // Critical and others
         writer.WriteBytes([1, 0]);                  // As recorded
     }

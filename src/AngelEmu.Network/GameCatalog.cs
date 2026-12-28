@@ -94,6 +94,9 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
 
     public int Durability { get; init; }
 
+    /// <summary>What the NPCs ask to repair it when it has no durability left.</summary>
+    public int RepairPrice { get; init; }
+
     // Of the weapons.
     public int WeaponType { get; init; }
     public int WeaponLevel { get; init; }
@@ -165,7 +168,7 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
         switch (Kind)
         {
             case ItemKind.Weapon:
-                foreach (int value in new[] { 0, WeaponType, WeaponLevel, Ammunition, Damage, MaxDamage, MagicDamage, MaxMagicDamage })
+                foreach (int value in new[] { Ammunition != 0 ? 1 : 0, WeaponType, WeaponLevel, Ammunition, Damage, MaxDamage, MagicDamage, MaxMagicDamage })
                     writer.WriteInt32LittleEndian(value);
                 writer.WriteInt32LittleEndian((int)MathF.Round(AttackInterval * 20));
                 writer.WriteSingleLittleEndian(AttackRange);
@@ -325,6 +328,8 @@ public sealed record Destination(int Id, Position Position, int Price, int Level
 public sealed record NpcServices(
     IReadOnlyDictionary<int, int> Shop, IReadOnlyList<Destination> Destinations, IReadOnlySet<int> Skills, bool Heals)
 {
+    public bool Repairs { get; init; }
+
     /// <summary>Keeps items and money.</summary>
     public bool HasStorage { get; init; }
 

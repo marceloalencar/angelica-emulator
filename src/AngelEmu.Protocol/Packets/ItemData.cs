@@ -231,6 +231,38 @@ public sealed record ItemEquippedData(byte InventorySlot, byte EquipmentSlot, in
     }
 }
 
+public readonly record struct RepairRequest(int Template, Bag Bag, byte Slot)
+{
+    private const int All = -1;
+    private const int AllWithFaction = -2;
+
+    /// <summary>Everything that the character wears.</summary>
+    public bool IsAll => Template == All;
+
+    /// <summary>The same, but the faction pays a part.</summary>
+    public bool IsPaidByFaction => Template == AllWithFaction;
+}
+
+public sealed record EquipmentRepairedData(int Cost) : GameData(0x4A)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteInt32LittleEndian(Cost);
+}
+
+public sealed record ItemRepairedData(Bag Bag, byte Slot, int Cost) : GameData(0x4B)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        writer.WriteBytes([(byte)Bag, Slot]);
+        writer.WriteInt32LittleEndian(Cost);
+    }
+}
+
+/// <summary>It has no durability anymore, and does nothing until it is repaired.</summary>
+public sealed record EquipmentBrokenData(byte Slot) : GameData(0x44)
+{
+    protected override void WriteBody(PacketWriter writer) => writer.WriteBytes([Slot, 0]);     // 1 would destroy it
+}
+
 public readonly record struct PurchasedItem(int Template, int Count, ushort Slot, byte StallPosition = 0);
 
 /// <summary>An NPC sold these to the player, or another player from a stall.</summary>
@@ -290,6 +322,7 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
 {
     public const int Buy = 1;
     public const int Sell = 2;
+    public const int Repair = 3;
     public const int Heal = 4;
     public const int Teleport = 5;
     public const int HandInQuest = 6;
@@ -311,6 +344,12 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     }
 
     public int ParseNumber() => new PacketReader(Content).ReadInt32LittleEndian();
+
+    public RepairRequest ParseRepair()
+    {
+        PacketReader reader = new(Content);
+        return new RepairRequest(reader.ReadInt32LittleEndian(), (Bag)reader.ReadByte(), reader.ReadByte());
+    }
 
     /// <returns>The quest, and the pool that it was drawn from or 0. Without a quest, it asks to draw others from the pool.</returns>
     public (int Quest, int Pool) ParseAccept()

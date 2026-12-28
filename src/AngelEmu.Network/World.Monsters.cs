@@ -274,7 +274,15 @@ internal sealed partial class World
         Duel? lost = fighter.IsDead ? _duels.Find(d => d.HasStarted && d.Has(target) && d.Other(target).Id == attackerId) : null;
         if (lost != null)
             fighter.Health = 1;
-        target.Session.Post(new GameDataPacket(describe(damage)));
+        byte? worn = fighter.WornArmor.Count > 0 ? fighter.WornArmor[Random.Shared.Next(fighter.WornArmor.Count)] : null;
+        target.Session.Post(new GameDataPacket(describe(damage) switch
+        {
+            OwnDamageData hit => hit with { WornSlot = worn },
+            OwnSkillDamageData hit => hit with { WornSlot = worn },
+            GameData other => other
+        }));
+        if (worn is byte slot)
+            target.Session.WearArmor(target.Id, slot);
         if (describeToOthers != null)
         {
             GameDataPacket seen = new(describeToOthers(damage));

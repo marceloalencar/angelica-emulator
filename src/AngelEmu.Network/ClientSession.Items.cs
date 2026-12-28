@@ -266,6 +266,7 @@ internal sealed partial class ClientSession
         CharacterStats stats = catalog.Rules.GetStats(character, _inventory!.Equipment);
         world.Change(character.Id, this, fighter =>
         {
+            fighter.WornArmor = _inventory.WornArmor;
             fighter.Update(stats, character.Level);
             fighter.EquipmentChecksum = _inventory.EquipmentChecksum;
             fighter.Genie = DescribeGenie();
@@ -379,6 +380,10 @@ internal sealed partial class ClientSession
             case NpcServiceRequest.HandInQuest:
                 (int quest, int reward) = request.ParseHandIn();
                 HandIn(services, quest, reward);
+                break;
+
+            case NpcServiceRequest.Repair when services.Repairs:
+                Repair(request.ParseRepair());
                 break;
 
             case NpcServiceRequest.OpenStorage when services.HasStorage:

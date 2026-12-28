@@ -61,8 +61,12 @@ internal sealed partial class ClientSession
                 while (true)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (world.Attack(character.Id, this, target) is not World.Strike strike)
+                    byte ammunition;
+                    lock (_stateLock)
+                        ammunition = GetSpentAmmunition();
+                    if (world.Attack(character.Id, this, target, ammunition) is not World.Strike strike)
                         break;
+                    WearWeapon(character, ammunition);
                     _lastAttack = Environment.TickCount64;
                     if (strike.Kill is World.Kill kill)
                     {

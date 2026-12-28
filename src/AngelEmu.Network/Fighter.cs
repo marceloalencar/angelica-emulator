@@ -85,6 +85,9 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     public bool IsFighting => Environment.TickCount64 - LastFight < RecoveryDelay;
 
     /// <summary>After changing the level, the attributes or the equipment. Who was complete remains so.</summary>
+    /// <summary>The slots of the equipment that wears out when something hits the character.</summary>
+    public IReadOnlyList<byte> WornArmor { get; set; } = [];
+
     public void Update(CharacterStats baseStats, int level)
     {
         CharacterStats stats = ApplyBuffs(baseStats);

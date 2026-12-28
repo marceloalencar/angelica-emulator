@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using System.Buffers.Binary;
 using System.Text.Json;
 using AngelEmu.Persistence;
 using AngelEmu.Protocol.Packets;
@@ -25,6 +26,10 @@ public sealed class Inventory
     public const byte EquipmentSlots = 39;
     public const byte QuestSlots = 64;
     public const int WeaponSlot = 0;
+    public const int AmmunitionSlot = 11;
+
+    // In the data of the equipment, after the requirements. The maximum comes next.
+    private const int DurabilityPosition = 12;
 
     // TODO: start with less and get more with the items for that. The official numbers were not recorded.
     public const byte StorageSlots = 32;
@@ -45,8 +50,8 @@ public sealed class Inventory
 
     public IReadOnlyCollection<BagItem> this[Bag bag] => _bags[(int)bag].Values;
 
-    /// <summary>What the equipment gives. The items that the client's data does not have are left out.</summary>
-    public IEnumerable<ItemInfo> Equipment => this[Bag.Equipment].Select(i => _catalog.FindItem(i.Template)).OfType<ItemInfo>();
+    /// <summary>What the equipment gives. The items that broke or that the client's data does not have are left out.</summary>
+    public IEnumerable<ItemInfo> Equipment => this[Bag.Equipment].Where(i => GetDurability(i) is not (0, > 0)).Select(i => _catalog.FindItem(i.Template)).OfType<ItemInfo>();
 
     /// <summary>Changes with the equipment. 0 when there is none.</summary>
     public ushort EquipmentChecksum
@@ -175,6 +180,56 @@ public sealed class Inventory
                 items.GetValueOrDefault(change.Slot)?.Data ?? data ?? info.CreateData());
         }
         return received;
+    }
+
+    /// <summary>The slots of what wears out when something hits the character.</summary>
+    public byte[] WornArmor => [.. this[Bag.Equipment].Where(i => i.Slot != WeaponSlot && GetDurability(i).Current > 0).Select(i => (byte)i.Slot)];
+
+    /// <returns>Zero for the items that don't wear out.</returns>
+    private (int Current, int Maximum) GetDurability(BagItem item)
+    {
+        return _catalog.FindItem(item.Template)?.Kind is ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament && item.Data.Length >= DurabilityPosition + 8
+            ? (BinaryPrimitives.ReadInt32LittleEndian(item.Data.AsSpan(DurabilityPosition)),
+                BinaryPrimitives.ReadInt32LittleEndian(item.Data.AsSpan(DurabilityPosition + 4))) : (0, 0);
+    }
+
+    /// <returns>True when the equipment broke.</returns>
+    public bool Wear(int slot, int amount)
+    {
+        if (Find(Bag.Equipment, slot) is not BagItem item || GetDurability(item).Current is not (> 0 and int current))
+            return false;
+        SetDurability(Bag.Equipment, item, Math.Max(0, current - amount));
+        return current <= amount;
+    }
+
+    /// <returns>The same that the client shows, or 0 when there is nothing to repair.</returns>
+    public int GetRepairPrice(params IEnumerable<BagItem> items)
+    {
+        // Only the total is rounded.
+        bool isWorn = false;
+        float total = 0;
+        foreach (BagItem item in items)
+        {
+            (int current, int maximum) = GetDurability(item);
+            if (current >= maximum)
+                continue;
+            isWorn = true;
+            total += (float)(maximum - current) / maximum * (_catalog.FindItem(item.Template)?.RepairPrice ?? 0);
+        }
+        return isWorn ? Math.Max(1, (int)total) : 0;
+    }
+
+    public void Repair(Bag bag, BagItem item)
+    {
+        if (GetDurability(item) is (int current, int maximum) && current < maximum)
+            SetDurability(bag, item, maximum);
+    }
+
+    private void SetDurability(Bag bag, BagItem item, int value)
+    {
+        byte[] data = [.. item.Data];
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(DurabilityPosition), value);
+        Update(bag, item with { Data = data });
     }
 
     /// <summary>For when the data of an item changes.</summary>

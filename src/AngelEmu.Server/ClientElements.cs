@@ -163,7 +163,8 @@ public sealed class ClientElements
             MaxMagicDamage = ReadInt32(r, 652),
             AttackRange = ReadSingle(r, 656),
             AttackInterval = intervals.GetValueOrDefault(ReadInt32(r, 8), 1),
-            Durability = ReadInt32(r, 664)
+            Durability = ReadInt32(r, 664),
+            RepairPrice = ReadInt32(r, 688)
         });
         IEnumerable<ItemInfo> armors = ReadRecords(Armors).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Armor, 1, ReadInt32(r, 492), ReadInt32(r, 496), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 388))
@@ -179,10 +180,11 @@ public sealed class ClientElements
             Mana = ReadInt32(r, 452),
             Health = ReadInt32(r, 460),
             Evasion = ReadInt32(r, 468),
-            Durability = ReadInt32(r, 476)
+            Durability = ReadInt32(r, 476),
+            RepairPrice = ReadInt32(r, 500)
         });
         IEnumerable<ItemInfo> ornaments = ReadRecords(Ornaments).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Ornament, 1, ReadInt32(r, 592), ReadInt32(r, 588), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 480))
+            ReadInt32(r, 0), ItemKind.Ornament, 1, ReadInt32(r, 584), ReadInt32(r, 588), slots.GetValueOrDefault(ReadInt32(r, 8)), ReadInt32(r, 480))
         {
             Flags = (ItemFlags)ReadInt32(r, 1168),
             Level = ReadInt32(r, 484),
@@ -191,7 +193,8 @@ public sealed class ClientElements
             MagicDamage = ReadInt32(r, 504),
             MaxMagicDamage = ReadInt32(r, 504),
             Defense = ReadInt32(r, 512),
-            Durability = ReadInt32(r, 568)
+            Durability = ReadInt32(r, 568),
+            RepairPrice = ReadInt32(r, 592)
         });
         IEnumerable<ItemInfo> potions = ReadRecords(Potions).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Potion, Stack(r, 364), ReadInt32(r, 356), ReadInt32(r, 360))
@@ -288,6 +291,7 @@ public sealed class ClientElements
             // and the client does not offer the list by itself.
             QuestsGiven = given.TryGetValue(ReadInt32(r, 760), out byte[]? giver) && ReadInt32(giver, 68) == 0
                 ? ReadNumbers(giver, 104, 8) : new HashSet<int>(),
+            Repairs = ReadInt32(r, 748) != 0,
             HasStorage = ReadInt32(r, 792) != 0,
             Pool = giver != null && ReadInt32(giver, 68) is > 0 and <= 32 ? ReadPool(giver) : null,
             QuestsTaken = taken.TryGetValue(ReadInt32(r, 764), out byte[]? taker) ? ReadNumbers(taker, 68) : new HashSet<int>()
