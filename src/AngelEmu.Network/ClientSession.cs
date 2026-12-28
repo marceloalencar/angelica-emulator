@@ -108,11 +108,9 @@ internal sealed partial class ClientSession(
 
     private Task HandleAsync(RawPacket packet, CancellationToken cancellation)
     {
-        // The login has the password hash, so only its size is logged.
         if (packet.Id != PacketId.KeepAlive)
             logger.LogDebug("Received packet 0x{Id:X2} in state {State}, {Size} bytes: {Body}",
-                (uint)packet.Id, _state, packet.Body.Length,
-                packet.Id == PacketId.Login ? "(hidden)" : Convert.ToHexString(packet.Body));
+                (uint)packet.Id, _state, packet.Body.Length, DescribeBody(packet));
 
         switch (_state, packet.Id)
         {
@@ -156,12 +154,11 @@ internal sealed partial class ClientSession(
             case (State.Online, _):
                 if (_inWorld)
                     return HandleInWorldAsync(packet, cancellation);
-                LogUnsupported(packet);
-                return Task.CompletedTask;
+                return HandleDeclaredAsync(packet, cancellation);
 
             default:
                 logger.LogWarning("Unexpected packet 0x{Id:X2} in state {State}, disconnecting: {Body}",
-                    (uint)packet.Id, _state, Convert.ToHexString(packet.Body));
+                    (uint)packet.Id, _state, DescribeBody(packet));
                 _state = State.Closed;
                 return Task.CompletedTask;
         }

@@ -217,8 +217,7 @@ internal sealed partial class ClientSession
                 return Task.CompletedTask;
 
             default:
-                LogUnsupported(packet);
-                return Task.CompletedTask;
+                return HandleDeclaredAsync(packet, cancellation);
         }
     }
 
@@ -337,10 +336,7 @@ internal sealed partial class ClientSession
                         await SendAsync(packet, cancellation);
                     break;
                 }
-                // The client repeats some of them every second.
-                if (_unsupported.Add(request.Id))
-                    logger.LogWarning("Game message 0x{Id:X2} is not supported yet, ignoring: {Data}",
-                        request.Id, Convert.ToHexString(request.Data));
+                await HandleDeclaredAsync(request, cancellation);
                 break;
         }
     }
