@@ -40,6 +40,12 @@ public ref struct PacketReader(ReadOnlySpan<byte> data)
 
     public uint ReadUInt32() => BinaryPrimitives.ReadUInt32BigEndian(ReadBytes(4));
 
+    public long ReadInt64() => BinaryPrimitives.ReadInt64BigEndian(ReadBytes(8));
+
+    public long ReadInt64LittleEndian() => BinaryPrimitives.ReadInt64LittleEndian(ReadBytes(8));
+
+    public float ReadSingle() => BinaryPrimitives.ReadSingleBigEndian(ReadBytes(4));
+
     /// <summary>Bytes preceded by their length.</summary>
     public Position ReadPosition() => new(ReadSingleLittleEndian(), ReadSingleLittleEndian(), ReadSingleLittleEndian());
 

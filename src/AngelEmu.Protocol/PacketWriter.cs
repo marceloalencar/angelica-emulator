@@ -45,6 +45,18 @@ public sealed class PacketWriter
         _buffer.Advance(4);
     }
 
+    public void WriteInt64(long value)
+    {
+        BinaryPrimitives.WriteInt64BigEndian(_buffer.GetSpan(8), value);
+        _buffer.Advance(8);
+    }
+
+    public void WriteSingle(float value)
+    {
+        BinaryPrimitives.WriteSingleBigEndian(_buffer.GetSpan(4), value);
+        _buffer.Advance(4);
+    }
+
     public void WriteUInt16LittleEndian(ushort value)
     {
         BinaryPrimitives.WriteUInt16LittleEndian(_buffer.GetSpan(2), value);
