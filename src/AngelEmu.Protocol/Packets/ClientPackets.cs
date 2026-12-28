@@ -318,6 +318,19 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Asks for <see cref="VipShopPricesData"/>.</summary>
     public const ushort VipShopPrices = 0xBB;
 
+    /// <summary>A <see cref="PortalRequest"/>.</summary>
+    public const ushort Portal = 0xB9;
+
+    // The client only sends these when the VIP level is enough.
+    public const ushort RepairFromAnywhere = 0xBA;
+
+    /// <summary>With an <see cref="EnemyOperation"/> and the character.</summary>
+    public const ushort ChangeEnemy = 0xBD;
+
+    /// <summary>Asks for <see cref="EnemyPlaceData"/>. It spends an item.</summary>
+    public const ushort FindEnemy = 0xBE;
+    public const ushort ReviveWithCash = 0xBF;
+
     /// <summary>Asks for <see cref="CashExchangeRateData"/>.</summary>
     public const ushort CashExchangeRate = 0x8C;
 

@@ -239,6 +239,8 @@ public readonly record struct RepairRequest(int Template, Bag Bag, byte Slot)
     private const int All = -1;
     private const int AllWithFaction = -2;
 
+    public static RepairRequest Everything => new(All, Bag.Inventory, 0);
+
     /// <summary>Everything that the character wears.</summary>
     public bool IsAll => Template == All;
 

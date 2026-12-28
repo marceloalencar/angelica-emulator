@@ -255,6 +255,13 @@ internal sealed partial class World
             return _characters.ContainsKey(characterId);
     }
 
+    /// <returns>Null when the character is not in the world.</returns>
+    public Position? FindPlace(int characterId)
+    {
+        lock (_lock)
+            return _characters.GetValueOrDefault(characterId)?.Position;
+    }
+
     /// <returns>False when the character is not in the world.</returns>
     public bool TrySend(int characterId, ServerPacket packet)
     {

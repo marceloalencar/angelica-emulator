@@ -78,6 +78,13 @@ public sealed class Character
     /// <summary>The friends and their groups, in JSON.</summary>
     public string? Friends { get; set; }
 
+    /// <summary>Those of the list of enemies, in JSON.</summary>
+    public string? Enemies { get; set; }
+
+    /// <summary>The places that it saved, in JSON, and how many times it may go to one.</summary>
+    public string? Portals { get; set; }
+    public int SkyPoints { get; set; }
+
     /// <summary>When it last left the world.</summary>
     public DateTime? LastSeenAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
 

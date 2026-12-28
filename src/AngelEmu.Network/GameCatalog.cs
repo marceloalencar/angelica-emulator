@@ -44,7 +44,10 @@ public enum ItemKind
     TownScroll,
 
     /// <summary>Feeds the wings.</summary>
-    EnergyStone
+    EnergyStone,
+
+    /// <summary>Gives the points that the portals spend.</summary>
+    SkyStone
 }
 
 /// <summary>What the client's data says about a pet that can be ridden.</summary>
@@ -127,7 +130,7 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     /// <summary>What the wings gain with each point of <see cref="Energy"/>.</summary>
     public int TimePerElement { get; init; }
 
-    /// <summary>Of the stones that feed the wings.</summary>
+    /// <summary>Of the stones that feed the wings, or the points of the ones for the portals.</summary>
     public int Energy { get; init; }
 
     /// <summary>How long it takes to use it.</summary>
@@ -363,6 +366,29 @@ public sealed record CashShopOffer(int Id, int Template, int Count, IReadOnlyLis
 /// <param name="Lasts">For the items that disappear some time after the purchase, or zero.</param>
 public sealed record CashShopOption(int Price, TimeSpan Lasts);
 
+/// <summary>The VIP levels of the accounts, which the client calls crown.</summary>
+public sealed record VipRules
+{
+    /// <summary>The points of each level, from the first one.</summary>
+    public IReadOnlyList<int> Needed { get; init; } = [];
+
+    /// <summary>At each level.</summary>
+    public IReadOnlyList<int> LostEachDay { get; init; } = [];
+
+    /// <summary>For coming back to life, in hundredths.</summary>
+    public int RevivalPrice { get; init; }
+
+    public int GetLevel(int points) => Needed.Count(n => points >= n);
+
+    /// <returns>The points that remain.</returns>
+    public int LoseDays(int points, int days)
+    {
+        for (int day = 0; day < days && GetLevel(points) is > 0 and int level; day++)
+            points -= Math.Clamp(LostEachDay[level - 1], 1, points);
+        return points;
+    }
+}
+
 /// <param name="Price">For going there.</param>
 public sealed record Destination(int Id, Position Position, int Price, int Level);
 
@@ -488,6 +514,8 @@ public sealed class GameCatalog(
 
     /// <summary>In the order of the client.</summary>
     public IReadOnlyList<CashShopOffer> CashShop { get; init; } = [];
+
+    public VipRules Vip { get; init; } = new();
 
     /// <summary>Null when it is not known.</summary>
     public ITerrain? Terrain { get; init; }

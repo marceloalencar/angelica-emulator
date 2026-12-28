@@ -130,18 +130,6 @@ public sealed record AstrolabeData() : BlankData(0x18D, 5);
 /// <summary>The tower that a character climbs alone.</summary>
 public sealed record SoloTowerData() : BlankData(0x18F, 32);
 
-/// <summary>The places that the player saved to teleport to, and the energy that it takes.</summary>
-public sealed record SavedPlacesEnergyData() : GameData(0x1A3)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteByte(1);
-        writer.WriteInt32LittleEndian(0);
-    }
-}
-
-public sealed record SavedPlacesData() : BlankData(0x1A4, 4);
-
 /// <summary>When the character can speak to the whole world again.</summary>
 /// <param name="Kind">1 and 0x12 were recorded, one after the other.</param>
 /// <param name="Value">Seconds to wait, or a time in the past in an old character.</param>

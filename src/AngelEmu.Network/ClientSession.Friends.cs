@@ -65,19 +65,27 @@ internal sealed partial class ClientSession
     private void ShowFriends()
     {
         List<Friend> friends = [];
-        List<FriendDetails> details = [];
         foreach (FriendList.Entry entry in _friends!.Friends)
         {
             // It may have been deleted.
             if (characters.Find(entry.CharacterId) is not Character friend)
                 continue;
             friends.Add(DescribeFriend(friend, entry.Group));
-            DateTimeOffset lastSeen = friend.LastSeenAt ?? friend.CreatedAt;
-            details.Add(new FriendDetails(friend.AccountId, friend.Id, friend.Level, lastSeen, DateTimeOffset.UtcNow, entry.Note));
         }
-        int id = _character!.Id;
-        Post(new FriendsReply(id, _friends.Groups, friends));
-        Post(new FriendDetailsReply(id, details, []));
+        Post(new FriendsReply(_character!.Id, _friends.Groups, friends));
+        ShowFriendDetails();
+    }
+
+    /// <summary>The client keeps the ones of the enemies apart, but forgets all of them each time. It must already know both lists.</summary>
+    private void ShowFriendDetails()
+    {
+        List<FriendDetails> details = [];
+        foreach ((int id, string note) in _friends!.Friends.Select(f => (f.CharacterId, f.Note)).Concat(_enemies.Select(e => (e.CharacterId, ""))))
+        {
+            if (characters.Find(id) is Character other)
+                details.Add(new FriendDetails(other.AccountId, id, other.Level, other.LastSeenAt ?? other.CreatedAt, DateTimeOffset.UtcNow, note));
+        }
+        Post(new FriendDetailsReply(_character!.Id, details, []));
     }
 
     private Friend DescribeFriend(Character friend, byte group)

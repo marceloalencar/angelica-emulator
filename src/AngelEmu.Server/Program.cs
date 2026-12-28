@@ -115,10 +115,12 @@ else
         Console.WriteLine(terrain == null ? "Terrain: not available" : "Terrain: from the client");
         MapFilesData? mapFiles = null;
         CashShopOffer[] cashShop = [];
+        VipRules vip = new();
         try
         {
             mapFiles = ClientMapFiles.Read(options.ClientPath);
             cashShop = ClientCashShop.Load(options.ClientPath);
+            vip = ClientVip.Load(options.ClientPath);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -126,7 +128,7 @@ else
         }
         Console.WriteLine(mapFiles == null ? "Cash shop: not available" : "Cash shop: from the client");
         catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet(), skills == null ? null : skills.Find,
-            quests == null ? null : quests.Find, terrain, mapFiles, cashShop);
+            quests == null ? null : quests.Find, terrain, mapFiles, cashShop, vip);
         npcs = NpcFile.Complete(npcs, catalog);
         Console.WriteLine("Classes, items and monsters: from the client");
     }

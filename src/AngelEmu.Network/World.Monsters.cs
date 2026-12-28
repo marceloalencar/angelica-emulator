@@ -310,6 +310,7 @@ internal sealed partial class World
         }
 
         target.Session.Post(new GameDataPacket(new OwnDeathData(attackerId, target.Position)));
+        target.Session.OfferRevival(target.Id);
         GameDataPacket death = new(new CharacterDiedData(attackerId, target.Id));
         foreach (Presence other in target.Visible)
             other.Session.Post(death);

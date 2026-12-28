@@ -230,7 +230,7 @@ internal sealed partial class ClientSession
                 break;
 
             default:
-                return TryHandleStorage(request);
+                return TryHandleStorage(request) || TryHandleVip(request);
         }
         characters.Update(character);
         return true;
@@ -368,6 +368,13 @@ internal sealed partial class ClientSession
             && catalog.FindItem(scroll.Template) is { Kind: ItemKind.TownScroll } scrollInfo)
         {
             UseTownScroll(scroll, scrollInfo);
+            return;
+        }
+
+        if (request.Bag == Bag.Inventory && _inventory!.Find(Bag.Inventory, request.Slot) is BagItem stone && stone.Template == request.Template
+            && catalog.FindItem(stone.Template) is { Kind: ItemKind.SkyStone } stoneInfo)
+        {
+            UseSkyStone(stone, stoneInfo);
             return;
         }
 

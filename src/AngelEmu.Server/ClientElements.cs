@@ -45,6 +45,7 @@ public sealed class ClientElements
     private static readonly TableType Stones = new(352, 5634);
     private static readonly TableType SocketStones = new(476, 1996);
     private static readonly TableType TownScrolls = new(348, 2100);
+    private static readonly TableType SkyStones = new(348, 48338);
 
     /// <summary>The scroll of resurrection, the money on the ground and others.</summary>
     private static readonly TableType SpecialItems = new(352, 3043);
@@ -108,7 +109,7 @@ public sealed class ClientElements
     /// <param name="clientPath">Also has the places where the NPCs teleport to.</param>
     /// <param name="templates">The NPCs and monsters to look for. The ones that don't exist are left out.</param>
     public GameCatalog ReadCatalog(string clientPath, IReadOnlySet<int> templates, Func<int, SkillInfo?>? skills = null, Func<int, QuestInfo?>? quests = null,
-        ITerrain? terrain = null, MapFilesData? mapFiles = null, IReadOnlyList<CashShopOffer>? cashShop = null)
+        ITerrain? terrain = null, MapFilesData? mapFiles = null, IReadOnlyList<CashShopOffer>? cashShop = null, VipRules? vip = null)
     {
         Dictionary<int, Place> places = ReadPlaces(clientPath);
         return new GameCatalog(
@@ -117,6 +118,7 @@ public sealed class ClientElements
             [.. ReadRecords(Teleports).SelectMany(r => ReadDestinations(r, places)).Where(d => d.Price != int.MaxValue).Select(d => d.Id).Distinct().Order()], quests)
         {
             CashShop = cashShop ?? [],
+            Vip = vip ?? new VipRules(),
             Recipes = ReadRecipes(),
             Terrain = terrain,
             MapFiles = mapFiles
@@ -240,6 +242,12 @@ public sealed class ClientElements
             Flags = (ItemFlags)ReadInt32(r, 344),
             Energy = ReadInt32(r, 324)
         });
+        IEnumerable<ItemInfo> skyStones = ReadRecords(SkyStones).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.SkyStone, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332))
+        {
+            Flags = (ItemFlags)ReadInt32(r, 344),
+            Energy = Math.Max(0, ReadInt32(r, 324))
+        });
         IEnumerable<ItemInfo> townScrolls = ReadRecords(TownScrolls).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.TownScroll, Stack(r, 336), ReadInt32(r, 328), ReadInt32(r, 332))
         {
@@ -308,7 +316,7 @@ public sealed class ClientElements
         });
 
         Dictionary<int, ItemInfo> items = [];
-        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(townScrolls).Concat(specialItems).Concat(socketStones).Concat(ammunition)
+        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(townScrolls).Concat(skyStones).Concat(specialItems).Concat(socketStones).Concat(ammunition)
             .Concat(clothes).Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
             items[item.Id] = item;
         return items;

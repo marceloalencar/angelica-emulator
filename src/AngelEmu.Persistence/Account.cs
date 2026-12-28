@@ -35,5 +35,11 @@ public sealed class Account
     /// <summary>For the cash shop, in hundredths. It only changes here, or by hand.</summary>
     public int Cash { get; set; }
 
+    /// <summary>They give the VIP level. Also added by hand, and some are lost each day.</summary>
+    public int VipPoints { get; set; }
+
+    /// <summary>Until when the points of each day were already lost.</summary>
+    public DateTime? VipCheckedOn { get; set; }
+
     public DateTime? LastLoginAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
 }

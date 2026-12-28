@@ -68,6 +68,7 @@ internal sealed partial class ClientSession
         _quests = new QuestLog(_character, catalog);
         _pets = new PetList(_character);
         _friends = new FriendList(_character);
+        LoadVip();
         _fighter = new Fighter(
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
@@ -203,8 +204,12 @@ internal sealed partial class ClientSession
             // It has the state of the player's computer, and AngelEmu has no use for it.
             case PacketId.AntiCheatReport:
 
-            // The official server did not answer these in the recorded sessions.
             case PacketId.GetEnemyList:
+                lock (_stateLock)
+                    ShowEnemies();
+                return Task.CompletedTask;
+
+            // The official server did not answer these in the recorded sessions.
             case PacketId.FactionSignalRequest:
             case PacketId.PeakClientRequest:
             case PacketId.SpouseQuery:

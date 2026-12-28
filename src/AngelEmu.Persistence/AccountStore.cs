@@ -67,5 +67,21 @@ public sealed class AccountStore : IDisposable
             price, accountId, price) > 0;
     }
 
+    /// <summary>Takes the points of the days since the last time.</summary>
+    /// <param name="lose">What remains of some points after some days.</param>
+    public int LoseVipPoints(uint accountId, DateTime today, Func<int, int, int> lose)
+    {
+        if (_connection.Find<Account>(accountId) is not Account account)
+            return 0;
+        int days = account.VipCheckedOn is DateTime last ? Math.Max(0, (int)(today - last).TotalDays) : 0;
+        int points = lose(account.VipPoints, days);
+        if (days > 0 || account.VipCheckedOn == null)
+        {
+            _connection.Execute($"UPDATE {Account.TableName} SET {nameof(Account.VipPoints)} = ?, {nameof(Account.VipCheckedOn)} = ? WHERE ID = ?",
+                points, today, accountId);
+        }
+        return points;
+    }
+
     public void Dispose() => _connection.Dispose();
 }

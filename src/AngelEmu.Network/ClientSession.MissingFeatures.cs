@@ -78,8 +78,7 @@ internal sealed partial class ClientSession
             new CardCollectionData(),
             new AstrolabeData(),
             new SoloTowerData(),
-            new SavedPlacesEnergyData(),
-            new SavedPlacesData(),
+            .. DescribePortals(),
             new PurchaseLimitsData(),
             new SavedFightsData(),
             new QuestStorageData(),
@@ -126,7 +125,7 @@ internal sealed partial class ClientSession
             new StorageSizeData(4, 0),
             new StorageSizeData(3, 16),
             new SurvivalScoreData(),
-            new VipData(),
+            DescribeVip(),
             new GenieEnhancementData()];
     }
 

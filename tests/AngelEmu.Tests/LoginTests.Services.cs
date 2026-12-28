@@ -35,6 +35,8 @@ public sealed partial class LoginTests
         [9] = new(9, ItemKind.TownScroll, 10, 5, 10) { UseTime = TimeSpan.FromMilliseconds(200) },
         [10] = new(10, ItemKind.EnergyStone, 100, 5, 10) { Energy = 1 },
         [11] = new(11, ItemKind.Wings, 1, 5, 10, 1 << 12) { FlySpeed = 1, FastFlySpeed = 2, FlyTime = 100, TimePerElement = 30 },
+        [13] = new(13, ItemKind.SkyStone, 10, 5, 10) { Energy = 5 },
+        [48311] = new(48311, ItemKind.Other, 10, 5, 10),
         [3043] = new(3043, ItemKind.Other, 100, 5, 10) { Cooldown = TimeSpan.FromMinutes(30) },
         [12] = new(12, ItemKind.Genie, 1, 5, 10, 1 << 23) { GrowthFactor = 1, GenieVitality = 5, GenieEnergy = 5 },
         [7] = new(7, ItemKind.Armor, 1, 5, 10, 1 << 4) { Durability = 1, Defense = 5, Sockets = [0, 0, 1], Remains = new(1, 3, 20, default) },
@@ -53,6 +55,7 @@ public sealed partial class LoginTests
             [90] = new(90, [new(7, 1)], 1, [new(1, 2), new(6, 1)], 10, TimeSpan.FromMilliseconds(100), 0, 0, 0, 7, 3),
             [91] = new(91, [new(7, 1)], 1, [new(1, 1)], 0, default, 0, 158, 1, 0, 0)
         },
+        Vip = new VipRules { Needed = [10, 20, 30, 40, 50, 60], LostEachDay = [1, 2, 3, 4, 5, 6], RevivalPrice = 200 },
         CashShop = [new(77, 1, 5, [new(0, default), new(300, default)]), new(78, 6, 1, [new(100, TimeSpan.FromDays(1))])]
     };
 
@@ -295,6 +298,93 @@ public sealed partial class LoginTests
         Assert.Equal("0F01" + "4D00" + "01", await FindAsync(client, "0F01"));
         Assert.Equal(15, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 1));
         Assert.Equal(100, _accounts.GetCash(1));
+    }
+
+    [Fact]
+    public async Task PlayersSavePortals()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+            character.Items = """[{"Slot":0,"Template":13,"Count":2}]""");
+
+        string Name(string text) => Convert.ToHexString(System.Text.Encoding.Unicode.GetBytes(text.PadRight(16, '\0')));
+        await AskAsync(client, GameDataRequest.Portal, "00000000" + new string('0', 24) + Name("Home"));
+        string added = await FindAsync(client, "A001");
+        Assert.StartsWith("A001" + "01000000" + "01000000", added);
+        Assert.EndsWith(Name("Home"), added);
+        await AskAsync(client, GameDataRequest.Portal, "03000000" + "01000000" + Name("Town"));
+        Assert.Equal("A201" + "01000000" + Name("Town"), await FindAsync(client, "A201"));
+
+        // Without points it does not work.
+        await AskAsync(client, GameDataRequest.Portal, "02000000" + "01000000");
+        await AskAsync(client, GameDataRequest.UseItem, "00" + "0000" + "01000000" + "0D000000");
+        Assert.Equal("A301" + "00" + "05000000", await FindAsync(client, "A301" + "00"));
+        await AskAsync(client, GameDataRequest.Portal, "02000000" + "01000000");
+        Assert.Equal("A301" + "01" + "04000000", await FindAsync(client, "A301" + "0104"));
+
+        // This account may only have 3.
+        for (int i = 0; i < 3; i++)
+            await AskAsync(client, GameDataRequest.Portal, "00000000" + new string('0', 24) + Name("More"));
+        await AskAsync(client, GameDataRequest.Portal, "01000000" + "02000000");
+        Assert.Equal("A101" + "02000000", await FindAsync(client, "A101"));
+        await WaitUntilStoredAsync(client);
+        AngelEmu.Persistence.Character stored = _characters.Find(1)!;
+        Assert.Equal(4, stored.SkyPoints);
+        Assert.Equal([1, 3], System.Text.Json.JsonSerializer.Deserialize<Portal[]>(stored.Portals!)!.Select(p => p.Id));
+    }
+
+    [Fact]
+    public async Task VipPlayersFindEnemiesAndComeBackWithCash()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        string armor = Convert.ToBase64String([.. ServiceCatalog.FindItem(5)!.CreateData().Select((b, i) => i == 12 ? (byte)20 : b)]);
+        void PrepareAccounts(AngelEmu.Persistence.Character character)
+        {
+            using SQLite.SQLiteConnection database = new(_folder.File("test.db"));
+            database.Execute("UPDATE User SET Cash = 300, VipPoints = 72, VipCheckedOn = ?", DateTime.UtcNow.Date.AddDays(-2));
+            character.Money = 1000;
+            character.Items = $$"""[{"Slot":0,"Template":48311,"Count":2},{"Bag":1,"Slot":4,"Template":5,"Count":1,"Data":"{{armor}}"}]""";
+        }
+        using TestClient first = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: PrepareAccounts);
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
+        using TestClient second = await EnterWorldAsync("other", "Second", 2, port: server.Port, prepare: character =>
+        {
+            character.Money = 1000;
+            character.Items = $$"""[{"Bag":1,"Slot":4,"Template":5,"Count":1,"Data":"{{armor}}"}]""";
+        });
+
+        // The other account has no level, so it can't repair from anywhere.
+        await AskAsync(second, GameDataRequest.RepairFromAnywhere, "");
+        await WaitUntilStoredAsync(second);
+        Assert.Equal(1000, _characters.Find(2)!.Money);
+
+        // The points of two days were lost, and it still has the last level.
+        Assert.Equal(60, _accounts.LoseVipPoints(1, DateTime.UtcNow.Date, (points, _) => points));
+        await AskAsync(first, GameDataRequest.RepairFromAnywhere, "");
+        await FindAsync(first, "4A00");
+
+        await SendPacketAsync(first, "80F0", FirstId + NoNumber);
+        Assert.Equal("=80F10E" + NoNumber + FirstId + "00" + "00" + NoNumber, await FindAsync(first, "=80F1"));
+        await AskAsync(first, GameDataRequest.ChangeEnemy, "00" + "63000000");
+        Assert.Contains("00000004" + "00" + FirstId + "00000063", await FindAsync(first, "=80EF"));
+        await AskAsync(first, GameDataRequest.ChangeEnemy, "00" + "02000000");
+        string added = await FindAsync(first, "=80EF");
+        Assert.Contains(NoNumber + "00" + FirstId + SecondId, added);
+        Assert.Contains(Octets("Second"), added);
+        // The client only learns the level and when it was last seen from this, after the empty one of the list.
+        Assert.Equal("=80E60A" + FirstId + "0000" + NoNumber, await FindAsync(first, "=80E6"));
+        Assert.Contains(SecondId + "00000001", (await FindAsync(first, "=80E6"))[6..]);
+        await AskAsync(first, GameDataRequest.FindEnemy, "02000000");
+        Assert.StartsWith("A901" + "02000000" + "01000000", await FindAsync(first, "A901"));
+        Assert.Contains(NoNumber + "02" + FirstId + SecondId, await FindAsync(first, "=80EF"));
+        await AskAsync(first, GameDataRequest.ChangeEnemy, "01" + "02000000");
+        Assert.Contains(NoNumber + "01" + FirstId + SecondId, await FindAsync(first, "=80EF"));
+        Assert.Equal(1, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 48311));
+
+        // It only pays when it is dead.
+        await AskAsync(first, GameDataRequest.ReviveWithCash, NoNumber);
+        await AskAsync(first, GameDataRequest.Cash, "");
+        Assert.Equal("FD00" + "2C010000", await FindAsync(first, "FD00"));
     }
 
     [Fact]

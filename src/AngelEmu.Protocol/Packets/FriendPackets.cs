@@ -54,13 +54,13 @@ public sealed record FriendsReply(int CharacterId, IReadOnlyList<FriendGroup> Gr
     }
 }
 
-/// <summary>More about a friend than its name.</summary>
+/// <summary>More about a friend or an enemy than its name.</summary>
 /// <param name="LastLogin">Or when it left. The recorded ones are years apart.</param>
 /// <param name="Updated">When the server last looked.</param>
 /// <param name="Note">What the player wrote about it.</param>
 public sealed record FriendDetails(uint AccountId, int CharacterId, int Level, DateTimeOffset LastLogin, DateTimeOffset Updated, string Note = "");
 
-/// <summary>Goes right after the list of friends.</summary>
+/// <summary>Goes right after the list of friends or of enemies.</summary>
 /// <param name="Contacts">Characters and a time, probably of the last message to them.</param>
 public sealed record FriendDetailsReply(int CharacterId, IReadOnlyList<FriendDetails> Friends, IReadOnlyList<(int CharacterId, DateTimeOffset Time)> Contacts)
     : ServerPacket(PacketId.FriendDetails)
@@ -76,7 +76,7 @@ public sealed record FriendDetailsReply(int CharacterId, IReadOnlyList<FriendDet
             writer.WriteInt32(friend.Level);
             writer.WriteInt32((int)friend.LastLogin.ToUnixTimeSeconds());
             writer.WriteInt32((int)friend.Updated.ToUnixTimeSeconds());
-            writer.WriteByte(0);                // Unknown. One of the recorded ones has a 1
+            writer.WriteByte(0);                // How many times it started again from the first level
             writer.WriteOctets(Encoding.Unicode.GetBytes(friend.Note));
             writer.WriteBytes(new byte[10]);    // Unknown
         }
