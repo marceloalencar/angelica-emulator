@@ -1529,8 +1529,8 @@ public sealed class LoginTests : IAsyncLifetime
         while (reader.Remaining > 0)
         {
             Assert.Equal(0x22, reader.ReadByte());
-            GameDataRequest item = GameDataRequest.Parse(reader.ReadOctets());
-            items.Add((item.Id, item.Data.Length));
+            PacketReader item = new(new PacketReader(reader.ReadOctets()).ReadOctets());
+            items.Add((item.ReadUInt16LittleEndian(), item.Remaining));
         }
         return items;
     }
@@ -1597,6 +1597,7 @@ public sealed class LoginTests : IAsyncLifetime
         private readonly PacketFramer _framer = new();
         private Rc4? _output;
         private Rc4? _input;
+        private uint _accountId = 1;
 
         public bool ShowLastLogin { get; init; }
 
@@ -1623,6 +1624,14 @@ public sealed class LoginTests : IAsyncLifetime
 
         public byte[] Encrypt(byte[] packet)
         {
+            // The client hides the numbers of these with the one of the account. The tests write them as the first account does.
+            if (packet[0] == (byte)PacketId.GameDataRequest)
+            {
+                PacketReader reader = new(packet);
+                for (int i = 0; i < 3; i++)
+                    reader.ReadCompactUInt();
+                packet[^reader.Remaining] ^= (byte)(_accountId ^ 1);
+            }
             _output!.Transform(packet);
             return packet;
         }
@@ -1636,6 +1645,8 @@ public sealed class LoginTests : IAsyncLifetime
             {
                 while (_framer.TryRead(out RawPacket packet))
                 {
+                    if (packet.Id == PacketId.OnlineAnnounce)
+                        _accountId = new PacketReader(packet.Body).ReadUInt32();
                     // It comes with the first character list, so many tests would have to expect it.
                     if (packet.Id == PacketId.LastLoginInfo && !ShowLastLogin)
                         continue;

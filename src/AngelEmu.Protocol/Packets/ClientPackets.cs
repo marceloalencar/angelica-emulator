@@ -91,172 +91,173 @@ public sealed record CreateRoleRequest(uint UserId, CharacterInfo Character)
 /// <param name="Data">Its numbers are little endian.</param>
 public sealed record GameDataRequest(ushort Id, byte[] Data)
 {
+    private const ushort HidingKey = 0x25A;
+
     /// <summary>Asks for everything about the player's own character.</summary>
-    public const ushort AllData = 0x27C;
+    public const ushort AllData = 0x27;
 
     /// <summary>The client handled everything up to <see cref="AllDataSent"/>.</summary>
-    public const ushort AllDataReceived = 0x319;
+    public const ushort AllDataReceived = 0x142;
 
-    public const ushort Logout = 0x25A;
-    public const ushort Move = 0x25B;
-    public const ushort StopMoving = 0x25C;
-    public const ushort SitDown = 0x275;
-    public const ushort StandUp = 0x274;
-    public const ushort Emote = 0x26B;
+    public const ushort Logout = 0x01;
+    public const ushort Move = 0x00;
+    public const ushort StopMoving = 0x07;
+    public const ushort SitDown = 0x2E;
+    public const ushort StandUp = 0x2F;
+    public const ushort Emote = 0x30;
 
     /// <summary>What the characters nearby wear.</summary>
-    public const ushort Equipment = 0x27A;
-    public const ushort ServerTime = 0x2D1;
+    public const ushort Equipment = 0x21;
+    public const ushort ServerTime = 0x8A;
 
     /// <summary>Asks for <see cref="InspectedCharacterData"/>.</summary>
-    public const ushort Inspect = 0x238;
+    public const ushort Inspect = 0x63;
 
     /// <summary>See <see cref="QuestRequest"/>.</summary>
-    public const ushort Quest = 0x26A;
+    public const ushort Quest = 0x31;
 
     /// <summary>The player chose a character or an NPC. <see cref="ClearTarget"/> undoes it.</summary>
-    public const ushort SelectTarget = 0x259;
-    public const ushort ClearTarget = 0x253;
+    public const ushort SelectTarget = 0x02;
+    public const ushort ClearTarget = 0x08;
 
     /// <summary>Attacks the target until it dies or the player does something else.</summary>
-    public const ushort Attack = 0x258;
-    public const ushort CancelAction = 0x271;
+    public const ushort Attack = 0x03;
+    public const ushort CancelAction = 0x2A;
 
     /// <summary>Starts to talk with an NPC.</summary>
-    public const ushort Greet = 0x278;
+    public const ushort Greet = 0x23;
 
     /// <summary>Asks for <see cref="OwnPropertiesData"/> again. The client does it after an attack starts.</summary>
-    public const ushort OwnProperties = 0x24E;
+    public const ushort OwnProperties = 0x15;
 
     /// <summary>Spends the points that come with the levels.</summary>
-    public const ushort AddAttributes = 0x24D;
-
-    // The numbers are the ones of older versions, hidden with 0x25B.
+    public const ushort AddAttributes = 0x16;
 
     /// <summary>After dying.</summary>
-    public const ushort ReviveInTown = 0x25F;
-    public const ushort PickUp = 0x25D;
+    public const ushort ReviveInTown = 0x04;
+    public const ushort PickUp = 0x06;
 
     /// <summary>Of one slot, after receiving an equipment.</summary>
-    public const ushort ItemDetails = 0x252;
+    public const ushort ItemDetails = 0x09;
 
     /// <summary>Of several slots, after a purchase.</summary>
-    public const ushort ItemsDetails = 0x26E;
+    public const ushort ItemsDetails = 0x35;
 
     /// <summary>Asks for <see cref="BagData"/> again.</summary>
-    public const ushort BagDetails = 0x250;
+    public const ushort BagDetails = 0x0B;
 
     /// <summary>Of the inventory. The slots change places.</summary>
-    public const ushort ExchangeItems = 0x257;
+    public const ushort ExchangeItems = 0x0C;
 
     /// <summary>Moves part of the items to another slot.</summary>
-    public const ushort MoveItem = 0x256;
-    public const ushort DropItem = 0x255;
-    public const ushort DropEquipment = 0x254;
+    public const ushort MoveItem = 0x0D;
+    public const ushort DropItem = 0x0E;
+    public const ushort DropEquipment = 0x0F;
 
     /// <summary>Two rings, for example.</summary>
-    public const ushort ExchangeEquipment = 0x24B;
+    public const ushort ExchangeEquipment = 0x10;
 
     /// <summary>Exchanges a slot of the inventory with one of the equipment.</summary>
-    public const ushort Equip = 0x24A;
+    public const ushort Equip = 0x11;
 
     /// <summary>See <see cref="NpcServiceRequest"/>.</summary>
-    public const ushort NpcService = 0x27E;
-    public const ushort UseItem = 0x273;
+    public const ushort NpcService = 0x25;
+    public const ushort UseItem = 0x28;
 
     /// <summary>With the place of the pet. Only this one was recorded, and the next two come from the older versions.</summary>
-    public const ushort SummonPet = 0x23F;
-    public const ushort RecallPet = 0x23E;
-    public const ushort BanishPet = 0x23D;
+    public const ushort SummonPet = 0x64;
+    public const ushort RecallPet = 0x65;
+    public const ushort BanishPet = 0x66;
 
     /// <summary>From the skills window, without an NPC.</summary>
-    public const ushort LearnSkill = 0x31A;
+    public const ushort LearnSkill = 0x141;
 
     /// <summary>See <see cref="CastSkillRequest"/>.</summary>
-    public const ushort CastSkill = 0x272;
+    public const ushort CastSkill = 0x29;
 
     /// <summary>The same as <see cref="CastSkill"/>, for the skills without cast time.</summary>
-    public const ushort CastInstantSkill = 0x20B;
+    public const ushort CastInstantSkill = 0x50;
 
     /// <summary>The client measures the time until the same number comes back.</summary>
-    public const ushort Ping = 0x2DB;
+    public const ushort Ping = 0x80;
 
     // Most of the next ones belong to features that don't exist yet. The answers are the ones for a new character.
 
     /// <summary>See <see cref="CastGenieSkillRequest"/>.</summary>
-    public const ushort CastGenieSkill = 0x22F;
+    public const ushort CastGenieSkill = 0x74;
 
     /// <summary>With the character. The client thinks that it is in a safe zone, such as a city.</summary>
-    public const ushort EnterSafeZone = 0x210;
+    public const ushort EnterSafeZone = 0x4B;
 
     /// <summary>Asks for <see cref="StallNameData"/>, after seeing characters that sell.</summary>
-    public const ushort StallNames = 0x215;
+    public const ushort StallNames = 0x4E;
 
     /// <summary>Asks for <see cref="StoragePasswordAcceptedData"/>. The client tries an empty one by itself.</summary>
-    public const ushort CheckStoragePassword = 0x223;
+    public const ushort CheckStoragePassword = 0x78;
 
     /// <summary>With the packet that would ask for the same, 0x10FF for the items or 0x1103 for the account.</summary>
-    public const ushort SystemAuction = 0x224;
+    public const ushort SystemAuction = 0x7F;
     public const int SystemAuctionItems = 0x10FF;
     public const int SystemAuctionAccount = 0x1103;
 
     /// <summary>Asks for <see cref="CashData"/>.</summary>
-    public const ushort Cash = 0x235;
+    public const ushort Cash = 0x6E;
 
     /// <summary>Asks for <see cref="CashShopPricesData"/>.</summary>
-    public const ushort CashShopPrices = 0x22D;
+    public const ushort CashShopPrices = 0x76;
 
     /// <summary>Asks for <see cref="VipShopPricesData"/>.</summary>
-    public const ushort VipShopPrices = 0x2E0;
+    public const ushort VipShopPrices = 0xBB;
 
     /// <summary>Asks for <see cref="CashExchangeRateData"/>.</summary>
-    public const ushort CashExchangeRate = 0x2D7;
+    public const ushort CashExchangeRate = 0x8C;
 
     /// <summary>Opening the cash shop also sends it, with a number and zeros.</summary>
-    public const ushort RandomShop = 0x2F4;
+    public const ushort RandomShop = 0xAF;
 
     /// <summary>Asks for <see cref="TitlesData"/> of a character.</summary>
-    public const ushort Titles = 0x2C1;
+    public const ushort Titles = 0x9A;
 
     /// <summary>Asks for <see cref="ParallelWorldsData"/>.</summary>
-    public const ushort ParallelWorlds = 0x2FA;
+    public const ushort ParallelWorlds = 0xA1;
 
     /// <summary>Asks for <see cref="ReincarnationBookData"/>.</summary>
-    public const ushort ReincarnationBook = 0x2F9;
+    public const ushort ReincarnationBook = 0xA2;
 
     /// <summary>Asks for <see cref="ClassChangesData"/>.</summary>
-    public const ushort ClassChanges = 0x373;
+    public const ushort ClassChanges = 0x128;
 
     /// <summary>Asks for <see cref="WorldValuesData"/>, with the ids after their count.</summary>
-    public const ushort WorldValues = 0x2FE;
+    public const ushort WorldValues = 0xA5;
 
     /// <summary>Asks for <see cref="RunesStateData"/> and <see cref="OwnRunesData"/> when the first number is 3.</summary>
-    public const ushort Runes = 0x291;
+    public const ushort Runes = 0xCA;
 
     /// <summary>Asks for <see cref="CampData"/> when the first number is 3.</summary>
-    public const ushort Camp = 0x2AB;
+    public const ushort Camp = 0xF0;
 
     /// <summary>See <see cref="QuestRankingsData.ParseRequest"/>.</summary>
-    public const ushort QuestRankings = 0x2A9;
+    public const ushort QuestRankings = 0xF2;
 
     /// <summary>See <see cref="AutoTeamGoalRequest"/>.</summary>
-    public const ushort AutoTeamGoal = 0x2FD;
+    public const ushort AutoTeamGoal = 0xA6;
 
     // The official server did not answer these in the recorded sessions.
 
     /// <summary>If the player wants to attack characters that are not enemies.</summary>
-    public const ushort ForceAttack = 0x222;
-    public const ushort EnterPvpProtection = 0x2D3;
+    public const ushort ForceAttack = 0x79;
+    public const ushort EnterPvpProtection = 0x88;
 
     /// <summary>The places of the region where the character is, after their count in one byte.</summary>
-    public const ushort RegionPlaces = 0x2E9;
-    public const ushort Quiz = 0x2BD;
-    public const ushort Wardrobe = 0x2A1;
+    public const ushort RegionPlaces = 0xB2;
+    public const ushort Quiz = 0xE6;
+    public const ushort Wardrobe = 0xFA;
 
-    public static GameDataRequest Parse(ReadOnlySpan<byte> body)
+    /// <param name="accountId">The client hides the number of each message with it.</param>
+    public static GameDataRequest Parse(ReadOnlySpan<byte> body, uint accountId)
     {
         PacketReader content = new(new PacketReader(body).ReadOctets());
-        ushort id = content.ReadUInt16LittleEndian();
+        ushort id = (ushort)(content.ReadUInt16LittleEndian() ^ HidingKey ^ accountId);
         return new GameDataRequest(id, content.ReadBytes((uint)content.Remaining).ToArray());
     }
 

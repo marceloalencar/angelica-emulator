@@ -121,7 +121,7 @@ internal sealed partial class ClientSession
         switch (packet.Id)
         {
             case PacketId.GameDataRequest:
-                return HandleGameDataAsync(GameDataRequest.Parse(packet.Body), cancellation);
+                return HandleGameDataAsync(GameDataRequest.Parse(packet.Body, _account!.Id), cancellation);
 
             case PacketId.PublicChat:
                 Say(PublicChatRequest.Parse(packet.Body));

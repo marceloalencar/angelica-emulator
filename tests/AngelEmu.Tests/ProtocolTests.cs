@@ -268,6 +268,20 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void GameMessagesAreHiddenWithTheAccount()
+    {
+        AssertRequest("057C02010100", 1);
+        AssertRequest("057E02010100", 3);
+        AssertRequest("057E02010100", 0x10003);
+
+        static void AssertRequest(string body, uint accountId)
+        {
+            GameDataRequest request = GameDataRequest.Parse(Convert.FromHexString(body), accountId);
+            Assert.Equal((GameDataRequest.AllData, "010100"), (request.Id, Convert.ToHexString(request.Data)));
+        }
+    }
+
+    [Fact]
     public void RequestsWithListsDoNotTrustTheirCount()
     {
         Assert.Equal([9009, 9010], GameDataRequest.ParseList(Convert.FromHexString("02000000" + "31230000" + "32230000")));

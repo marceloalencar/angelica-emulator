@@ -132,7 +132,7 @@ internal sealed partial class ClientSession(
                 return Task.CompletedTask;
 
             case (State.Online, PacketId.GameDataRequest):
-                return HandleGameDataAsync(GameDataRequest.Parse(packet.Body), cancellation);
+                return HandleGameDataAsync(GameDataRequest.Parse(packet.Body, _account!.Id), cancellation);
 
             case (State.KeyExchange, PacketId.KeepAlive):
                 return Task.CompletedTask;
