@@ -512,6 +512,10 @@ public sealed class GameCatalog(
 
     public Recipe? FindRecipe(int id) => Recipes.GetValueOrDefault(id);
 
+    public IReadOnlyDictionary<int, PlantInfo> Plants { get; init; } = new Dictionary<int, PlantInfo>();
+
+    public PlantInfo? FindPlant(int template) => Plants.GetValueOrDefault(template);
+
     /// <summary>In the order of the client.</summary>
     public IReadOnlyList<CashShopOffer> CashShop { get; init; } = [];
 

@@ -63,16 +63,17 @@ public sealed record InspectedCharacterData(int CharacterId, IReadOnlyList<BagIt
     }
 }
 
-/// <summary>An item on the ground.</summary>
+/// <summary>An item on the ground, or a plant.</summary>
 /// <param name="Id">The two highest bits are set, which tells it from characters and NPCs.</param>
-public readonly record struct GroundItem(int Id, int Template, Position Position, byte Direction)
+public readonly record struct GroundItem(int Id, int Template, Position Position, byte Direction, bool IsPlant = false)
 {
     internal void WriteTo(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Id);
         writer.WriteInt32LittleEndian(Template);
         writer.WritePosition(Position);
-        writer.WriteBytes([0, 0, Direction, 0, 0]);     // The fourth has flags. One adds more fields
+        // The first three are the direction, and stand it up. The fourth has flags. One adds more fields.
+        writer.WriteBytes(IsPlant ? [0xC0, 0x40, Direction, 0, 0] : [0, 0, Direction, 0, 0]);
     }
 }
 

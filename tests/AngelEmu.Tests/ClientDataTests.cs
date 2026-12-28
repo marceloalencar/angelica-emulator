@@ -305,6 +305,12 @@ public sealed class ClientDataTests : IDisposable
             Assert.Null(tiger.Levels[0].Support);
             Assert.Equal(new Healing(665, 40), skills.Find(113)!.Levels[9].Support!.Healing);
             Assert.Equal(new Healing(1230), Assert.Single(skills.Find(116)!.Levels[9].Support!.Buffs).Healing);
+            // One or two, always of the same material.
+            PlantInfo root = elements.ReadPlants(new HashSet<int> { 3074 })[3074];
+            Assert.Equal((1, 5, 10, 10, 5, 0), (root.Level, root.MinSeconds, root.MaxSeconds, root.Experience, root.Spirit, root.Tool));
+            Assert.Equal([new Drop(795, 1)], root.Drops);
+            Assert.Equal([(1, 0.9f), (2, 0.1f)], root.Counts);
+
             Assert.All(skills.Find(18)!.Levels, l => Assert.Equal((10, 0), (l.Support!.RevivalPercent, l.Support.ManaPercent)));
             Assert.Equal((40, 40), (skills.Find(548)!.Levels[0].Support!.RevivalPercent, skills.Find(549)!.Levels[0].Support!.ManaPercent));
             BuffInfo speed = Assert.Single(skills.Find(76)!.Levels[9].Support!.Buffs);
@@ -445,7 +451,7 @@ public sealed class ClientDataTests : IDisposable
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
             (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
             (1188, 2092), (908, 8794), (1088, 8784), (1356, 22181), (856, 2140),
-            (476, 1996), (348, 2100), (348, 48338), (352, 3043), (84, 216), (472, 4), (1232, 2098), (72, 2099), (744, 3951), (72, 3937)];
+            (476, 1996), (348, 2100), (348, 48338), (352, 3043), (84, 216), (472, 4), (1232, 2098), (72, 2099), (744, 3951), (72, 3937), (980, 3074)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];
         File.WriteAllBytes(_folder.File("elements.data"), [0x5A, 0x02, 0x00, 0x30, 9, 9, 9, .. Table(other), .. Table(first, monster),
             .. Table(Class(0), Class(1)), .. Table(Record(668, (0, 202), (68, 220), (72, 495))),

@@ -64,6 +64,7 @@ public sealed class ClientElements
     private static readonly TableType Genies = new(1356, 22181);
     private static readonly TableType QuestStarters = new(856, 2140);
     private static readonly TableType Monsters = new(1852, 13641);
+    private static readonly TableType Plants = new(980, 3074);
     private static readonly TableType Npcs = new(1092, 2109);
     private static readonly TableType Shops = new(5448, 2241);
     private static readonly TableType Teachers = new(1096, 2252);
@@ -120,6 +121,7 @@ public sealed class ClientElements
             CashShop = cashShop ?? [],
             Vip = vip ?? new VipRules(),
             Recipes = ReadRecipes(),
+            Plants = ReadPlants(templates),
             Terrain = terrain,
             // Without keeping the whole file in memory.
             FindOtherMonster = id => Load(clientPath).ReadMonsters(new HashSet<int> { id }).GetValueOrDefault(id),
@@ -150,6 +152,23 @@ public sealed class ClientElements
             DropRolls = Math.Clamp(ReadInt32(r, 1300), 0, 100),
             Drops = [.. Enumerable.Range(0, 32).Select(i => new Drop(ReadInt32(r, 1308 + 8 * i), ReadSingle(r, 1312 + 8 * i)))
                 .Where(d => d.Template > 0 && d.Chance > 0)]
+        });
+    }
+
+    /// <summary>Plants, ores and chests.</summary>
+    public Dictionary<int, PlantInfo> ReadPlants(IReadOnlySet<int> ids)
+    {
+        return ReadRecords(Plants, ids.Contains).ToDictionary(r => ReadInt32(r, 0), r => new PlantInfo(ReadInt32(r, 76),
+            [.. Enumerable.Range(0, 16).Select(i => new Drop(ReadInt32(r, 232 + 12 * i), ReadSingle(r, 236 + 12 * i))).Where(d => d.Chance > 0)],
+            [.. Enumerable.Range(0, 2).Select(i => (ReadInt32(r, 424 + 8 * i), ReadSingle(r, 428 + 8 * i))).Where(c => c.Item2 > 0)])
+        {
+            Tool = ReadInt32(r, 80),
+            SpendsTool = ReadInt32(r, 84) == 1,
+            MinSeconds = Math.Max(0, ReadInt32(r, 88)),
+            MaxSeconds = Math.Max(0, ReadInt32(r, 92)),
+            Experience = Math.Max(0, ReadInt32(r, 96)),
+            Spirit = Math.Max(0, ReadInt32(r, 100)),
+            Quest = ReadInt32(r, 444)
         });
     }
 

@@ -55,6 +55,11 @@ public sealed partial class LoginTests
             [90] = new(90, [new(7, 1)], 1, [new(1, 2), new(6, 1)], 10, TimeSpan.FromMilliseconds(100), 0, 0, 0, 7, 3),
             [91] = new(91, [new(7, 1)], 1, [new(1, 1)], 0, default, 0, 158, 1, 0, 0)
         },
+        Plants = new Dictionary<int, PlantInfo>
+        {
+            [500] = new(1, [new Drop(1, 1)], [(2, 1)]) { Tool = 6, SpendsTool = true, Experience = 3, Spirit = 4 },
+            [501] = new(2, [new Drop(1, 1)], [(1, 1)])
+        },
         Vip = new VipRules { Needed = [10, 20, 30, 40, 50, 60], LostEachDay = [1, 2, 3, 4, 5, 6], RevivalPrice = 200 },
         CashShop = [new(77, 1, 5, [new(0, default), new(300, default)]), new(78, 6, 1, [new(100, TimeSpan.FromDays(1))])]
     };

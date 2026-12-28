@@ -35,7 +35,8 @@ internal sealed partial class World
 
     public World(IReadOnlyList<NpcSpawn> npcs, GameCatalog catalog, ILogger logger)
     {
-        _npcs = [.. npcs.Select((spawn, i) => new Npc(FirstNpcId + i, spawn, catalog.FindMonster(spawn.Template)))];
+        _plants = [.. npcs.Where(s => catalog.FindPlant(s.Template) != null).Select((s, i) => new Plant(FirstPlantId + i, s, catalog.FindPlant(s.Template)!))];
+        _npcs = [.. npcs.Where(s => catalog.FindPlant(s.Template) == null).Select((spawn, i) => new Npc(FirstNpcId + i, spawn, catalog.FindMonster(spawn.Template)))];
         _nextNpcId = FirstNpcId + _npcs.Count;
         _catalog = catalog;
         _pathFinder = catalog.Terrain is ITerrain terrain ? new PathFinder(terrain) : null;
@@ -142,6 +143,7 @@ internal sealed partial class World
         }
         UpdateVisibleNpcs(entering);
         UpdateVisibleItems(entering);
+        UpdateVisiblePlants(entering);
     }
 
     /// <summary>Does nothing when another session has the character by now.</summary>
@@ -213,6 +215,7 @@ internal sealed partial class World
         }
         UpdateVisibleNpcs(moving);
         UpdateVisibleItems(moving);
+        UpdateVisiblePlants(moving);
     }
 
     public void Sit(int characterId, ClientSession session, bool sits)
@@ -363,6 +366,7 @@ internal sealed partial class World
 
         public HashSet<Npc> VisibleNpcs { get; } = [];
         public HashSet<Ground> VisibleItems { get; } = [];
+        public HashSet<Plant> VisiblePlants { get; } = [];
 
         /// <summary>What those who see it know about <see cref="Fighter.IsFighting"/>.</summary>
         public bool IsShownFighting { get; set; }
