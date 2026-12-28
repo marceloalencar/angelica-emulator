@@ -377,6 +377,12 @@ public sealed record CharacterAppearedData(NearbyCharacter Character) : GameData
     protected override void WriteBody(PacketWriter writer) => Character.WriteTo(writer);
 }
 
+/// <summary>The same as <see cref="CharacterAppearedData"/>, alone. The client's code reads it the same way. Not confirmed with a recorded session.</summary>
+public sealed record CharacterInformationData(NearbyCharacter Character) : GameData(0x00)
+{
+    protected override void WriteBody(PacketWriter writer) => Character.WriteTo(writer);
+}
+
 /// <summary>The same as <see cref="CharacterAppearedData"/>, for one that entered the world instead of coming near.</summary>
 public sealed record CharacterEnteredData(NearbyCharacter Character) : GameData(0x11)
 {
