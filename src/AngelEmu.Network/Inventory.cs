@@ -28,6 +28,8 @@ public sealed class Inventory
     public const byte QuestSlots = 64;
     public const int WeaponSlot = 0;
     public const int AmmunitionSlot = 11;
+    public const int HealthCharmSlot = 20;
+    public const int ManaCharmSlot = 21;
 
     // In the data of the equipment, after the requirements. The maximum comes next.
     private const int DurabilityPosition = 12;
@@ -69,6 +71,28 @@ public sealed class Inventory
     public bool NeedsAmmunition => FindInfo(WeaponSlot) is { Ammunition: not 0 } && !HasAmmunition;
 
     private ItemInfo? FindInfo(int equipmentSlot) => Find(Bag.Equipment, equipmentSlot) is BagItem item ? _catalog.FindItem(item.Template) : null;
+
+    /// <summary>What is left in a charm that the character wears, or null when there is none.</summary>
+    public Charm? FindCharm(int equipmentSlot)
+    {
+        return Find(Bag.Equipment, equipmentSlot) is { Data.Length: >= 4 } item && _catalog.FindItem(item.Template)?.Charm is Charm charm
+            ? charm with { Amount = BinaryPrimitives.ReadInt32LittleEndian(item.Data) } : null;
+    }
+
+    /// <returns>The charm with what is left, which is nothing when it was removed. Null when there was none.</returns>
+    public (BagItem Item, int Left)? SpendCharm(int equipmentSlot, int amount)
+    {
+        if (FindCharm(equipmentSlot) is not Charm charm)
+            return null;
+        BagItem item = Find(Bag.Equipment, equipmentSlot)!;
+        int left = Math.Max(0, charm.Amount - amount);
+        byte[] data = [.. item.Data];
+        BinaryPrimitives.WriteInt32LittleEndian(data, left);
+        item = item with { Data = data };
+        Set(Bag.Equipment, equipmentSlot, left > 0 ? item : null);
+        Store();
+        return (item, left);
+    }
 
     /// <summary>With what the stones in its sockets give.</summary>
     private ItemInfo? Describe(BagItem item)

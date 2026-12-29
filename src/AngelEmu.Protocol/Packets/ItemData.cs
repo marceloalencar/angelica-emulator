@@ -169,6 +169,10 @@ public sealed record CooldownData(int Number, TimeSpan Duration) : GameData(0xC6
     /// <summary>Of the scroll of resurrection. Meanwhile the client disables its button in the window of the dead.</summary>
     public const int Resurrection = 10;
 
+    // Of the charms, from the client's code.
+    public const int HealthCharm = 24;
+    public const int ManaCharm = 25;
+
     /// <summary>Of seeing what other characters wear.</summary>
     public const int Inspect = 17;
 

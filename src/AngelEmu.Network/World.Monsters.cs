@@ -339,7 +339,10 @@ internal sealed partial class World
     {
         foreach (Presence player in _characters.Values)
         {
-            if (player.Fighter.Recover())
+            (int health, int mana) = player.Fighter.UseCharms(now);
+            if (health > 0 || mana > 0)
+                player.Session.SpendCharms(player.Id, health, mana);
+            if (player.Fighter.Recover() || health > 0 || mana > 0)
                 ShowStatus(player);
             if (player.Fighter.RecoverGenie() is GenieEnergyData energy)
                 player.Session.Post(new GameDataPacket(energy));

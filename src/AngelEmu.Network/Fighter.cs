@@ -137,6 +137,37 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
         return true;
     }
 
+    // What it wears, which the session knows, and when each one can work again.
+    private Charm? _healthCharm;
+    private Charm? _manaCharm;
+    private long _nextHealthCharm = long.MinValue;
+    private long _nextManaCharm = long.MinValue;
+
+    public void SetCharms(Charm? health, Charm? mana) => (_healthCharm, _manaCharm) = (health, mana);
+
+    /// <summary>For every second, also while fighting. A charm gives all that is missing, or what it still has.</summary>
+    /// <param name="now">As in <see cref="Environment.TickCount64"/>.</param>
+    /// <returns>What each one gave.</returns>
+    public (int Health, int Mana) UseCharms(long now)
+    {
+        if (IsDead)
+            return default;
+        int health = Use(ref _healthCharm, ref _nextHealthCharm, Health, Stats.Health);
+        int mana = Use(ref _manaCharm, ref _nextManaCharm, Mana, Stats.Mana);
+        Restore(health, mana);
+        return (health, mana);
+
+        int Use(ref Charm? charm, ref long next, int current, int maximum)
+        {
+            if (charm is not { Amount: > 0 } || now < next || current >= maximum * charm.Trigger)
+                return 0;
+            int given = Math.Min(maximum - current, charm.Amount);
+            next = now + (long)charm.Cooldown.TotalMilliseconds;
+            charm = charm with { Amount = charm.Amount - given };
+            return given;
+        }
+    }
+
     /// <summary>The genie that it uses, or null. Another one starts without energy.</summary>
     public GenieEnergy? Genie
     {

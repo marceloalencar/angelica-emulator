@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AngelEmu.Tests;
 
-/// <summary>Items that only last for some time.</summary>
+/// <summary>What ends by itself: items that only last for some time, and charms.</summary>
 public sealed partial class LoginTests
 {
     private const int End = 2_000_000_000;
@@ -61,5 +61,35 @@ public sealed partial class LoginTests
         await AskAsync(client, GameDataRequest.PickUpAll, "01000000" + item + "01000000");
         // Not with the ones that never end.
         Assert.Equal("1F00" + "01000000" + EndNumber + "00000000" + "02000000" + "02000000" + "00" + "00", await FindAsync(client, "1F00"));
+    }
+
+    [Fact]
+    public async Task CharmsRecoverUntilTheyAreEmpty()
+    {
+        GameCatalog catalog = new(CharacterRules.Default, new Dictionary<int, ItemInfo>
+        {
+            [30] = new(30, ItemKind.HealthCharm, 1, 5, 10, 1L << 20) { Charm = new Charm(1000, 0.5f, TimeSpan.FromSeconds(10)) },
+            [31] = new(31, ItemKind.ManaCharm, 1, 5, 10, 1L << 21) { Charm = new Charm(1, 0.5f, TimeSpan.FromSeconds(10)) }
+        }, new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>(), []);
+        Assert.Equal("E8030000" + "0000003F", Convert.ToHexString(catalog.FindItem(30)!.CreateData()));
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, [], catalog, NullLoggerFactory.Instance));
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+        {
+            (character.Health, character.Mana) = (40, 40);
+            character.Items = $$"""
+                [{"Bag":1,"Slot":20,"Template":30,"Count":1,"Data":"{{Convert.ToBase64String(catalog.FindItem(30)!.CreateData())}}"},
+                {"Bag":1,"Slot":21,"Template":31,"Count":1,"Data":"{{Convert.ToBase64String(catalog.FindItem(31)!.CreateData())}}"}]
+                """;
+        });
+
+        // All that was missing from the 100, and only what the other one had.
+        Assert.Equal("C600" + "18000000" + "10270000", await FindAsync(client, "C600"));
+        Assert.EndsWith("0800" + "AC030000" + "0000003F", await FindAsync(client, "2800" + "01" + "14"));
+        Assert.Equal("C600" + "19000000" + "10270000", await FindAsync(client, "C600"));
+        Assert.Equal("2E00" + "01" + "15" + "01000000" + "1F000000" + "0C", await FindAsync(client, "2E00"));
+        await WaitUntilStoredAsync(client);
+        Assert.Equal([(20, "AC0300000000003F")], new Inventory(_characters.Find(1)!, catalog)[Bag.Equipment].Select(i => (i.Slot, Convert.ToHexString(i.Data))));
+        await LeaveWorldAsync(client);
+        Assert.Equal(100, _characters.Find(1)!.Health);
     }
 }

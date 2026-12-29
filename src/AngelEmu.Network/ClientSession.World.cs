@@ -90,6 +90,7 @@ internal sealed partial class ClientSession
 
         // After the client knows its own character.
         _fighter.WornArmor = _inventory!.WornArmor;
+        SetCharms(_fighter);
         world.Enter(_character.Id, this, position, _character.Direction ?? 0, _fighter, _character.WearsFashion);
         if (_character.WearsFashion)
             Post(new GameDataPacket(new FashionModeData(_character.Id, true)));

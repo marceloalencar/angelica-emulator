@@ -281,6 +281,8 @@ public sealed class ClientDataTests : IDisposable
 
         // Also recorded, except for the time that the wings already had.
         Assert.Equal("84030000" + "84030000" + "0100" + "0100" + "18400000" + "0F000000" + "0000803F" + "00000040" + "01000302", Convert.ToHexString(items[45781].CreateData()));
+        Assert.Equal("50C300000000003F" + "50C300000000403F", Convert.ToHexString([.. items[35370].CreateData(), .. items[35376].CreateData()]));
+        Assert.Equal((1L << 20, 1L << 21), (items[35370].Slots, items[35376].Slots));
         ItemInfo egg = items[56628];
         Assert.Equal(new MountInfo(56627, 56628, 1, 0x1FFFF, 10), egg.Mount);
         Assert.Equal((10_000, 1), (egg.HatchPrice, egg.RestorePrice));
@@ -497,7 +499,7 @@ public sealed class ClientDataTests : IDisposable
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
         byte[] first = Record(1852, (0, 13641));
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
-            (352, 5634), (344, 2590), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
+            (352, 5634), (344, 2590), (356, 12812), (356, 12815), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
             (1188, 2092), (908, 8794), (1088, 8784), (1356, 22181), (856, 2140),
             (476, 1996), (348, 2100), (348, 48338), (352, 3043), (84, 216), (472, 4), (1232, 2098), (72, 2099), (744, 3951), (72, 3937), (980, 3074)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];

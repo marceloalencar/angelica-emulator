@@ -50,8 +50,16 @@ public enum ItemKind
     SkyStone,
 
     /// <summary>Arrows and bullets.</summary>
-    Ammunition
+    Ammunition,
+
+    // While worn, they recover the character by themselves. See ItemInfo.Charm.
+    HealthCharm,
+    ManaCharm
 }
+
+/// <summary>An item that recovers the character by itself, until its amount ends.</summary>
+/// <param name="Trigger">It only works below this part of the maximum, from 0 to 1.</param>
+public sealed record Charm(int Amount, float Trigger, TimeSpan Cooldown);
 
 /// <summary>What the client's data says about a pet that can be ridden.</summary>
 /// <param name="Level">That the character needs.</param>
@@ -120,6 +128,9 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     public int MaxWeaponLevel { get; init; }
     public float AttackInterval { get; init; }
     public float AttackRange { get; init; }
+
+    /// <summary>Of a new charm, or null for the other items.</summary>
+    public Charm? Charm { get; init; }
 
     /// <summary>What it gives in a socket, or null when it is not a stone.</summary>
     public Stone? Stone { get; init; }
@@ -200,6 +211,11 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
                 return CreateGenie();
             case ItemKind.Fashion:
                 return CreateFashion();
+            case ItemKind.HealthCharm or ItemKind.ManaCharm when Charm != null:
+                PacketWriter charm = new();
+                charm.WriteInt32LittleEndian(Charm.Amount);
+                charm.WriteSingleLittleEndian(Charm.Trigger);
+                return charm.Written.ToArray();
         }
         if (Kind is not (ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament or ItemKind.Ammunition))
             return [];

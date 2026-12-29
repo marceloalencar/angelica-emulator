@@ -61,6 +61,36 @@ internal sealed partial class ClientSession
         characters.Update(_character);
     }
 
+    /// <summary>After the charms recovered the character. Does not wait for anything.</summary>
+    public void SpendCharms(int characterId, int health, int mana)
+    {
+        _ = Task.Run(() =>
+        {
+            lock (_stateLock)
+            {
+                if (!_inWorld || _character?.Id != characterId)
+                    return;
+                bool isOver = SpendCharm(Inventory.HealthCharmSlot, health, CooldownData.HealthCharm);
+                isOver |= SpendCharm(Inventory.ManaCharmSlot, mana, CooldownData.ManaCharm);
+                if (isOver)
+                    ShowEquipment();
+                characters.Update(_character);
+            }
+        });
+    }
+
+    /// <returns>True when nothing is left.</returns>
+    private bool SpendCharm(int slot, int amount, int cooldown)
+    {
+        if (amount == 0 || _inventory!.FindCharm(slot) is not Charm charm || _inventory.SpendCharm(slot, amount) is not (BagItem item, int left))
+            return false;
+        Post(new GameDataPacket(new CooldownData(cooldown, charm.Cooldown), left > 0 ? new ItemDetailsData(Bag.Equipment, item)
+            : new ItemLostData(Bag.Equipment, (byte)slot, 1, item.Template, ItemLostReason.Used)));
+        return left == 0;
+    }
+
+    private void SetCharms(Fighter fighter) => fighter.SetCharms(_inventory!.FindCharm(Inventory.HealthCharmSlot), _inventory.FindCharm(Inventory.ManaCharmSlot));
+
     /// <summary>Takes the items whose time ended. Does not wait for anything.</summary>
     public void RemoveExpired(int characterId)
     {

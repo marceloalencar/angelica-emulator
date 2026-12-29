@@ -58,6 +58,8 @@ public sealed class ClientElements
     private static readonly TableType FashionClothes = new(744, 3951);
     private static readonly TableType FashionTypes = new(72, 3937);
     private static readonly TableType Ammunition = new(892, 410);
+    private static readonly TableType HealthCharms = new(356, 12812);
+    private static readonly TableType ManaCharms = new(356, 12815);
     private static readonly TableType Wings = new(1188, 2092);
     private static readonly TableType Eggs = new(908, 8794);
     private static readonly TableType Pets = new(1088, 8784);
@@ -309,6 +311,9 @@ public sealed class ClientElements
             Durability = 1      // They don't wear out, but without this the client shows them as broken
         });
 
+        IEnumerable<ItemInfo> charms = ReadCharms(HealthCharms, ItemKind.HealthCharm, Inventory.HealthCharmSlot)
+            .Concat(ReadCharms(ManaCharms, ItemKind.ManaCharm, Inventory.ManaCharmSlot));
+
         IEnumerable<ItemInfo> others = ReadRecords(OtherItems).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)) { Flags = (ItemFlags)ReadInt32(r, 340) });
         IEnumerable<ItemInfo> questItems = ReadRecords(QuestItems).Select(r => new ItemInfo(
@@ -350,9 +355,16 @@ public sealed class ClientElements
 
         Dictionary<int, ItemInfo> items = [];
         foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(townScrolls).Concat(skyStones).Concat(specialItems).Concat(socketStones).Concat(ammunition)
-            .Concat(clothes).Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
+            .Concat(charms).Concat(clothes).Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
             items[item.Id] = item;
         return items;
+
+        IEnumerable<ItemInfo> ReadCharms(TableType type, ItemKind kind, int slot) => ReadRecords(type).Where(r => ReadInt32(r, 324) > 0).Select(r => new ItemInfo(
+            ReadInt32(r, 0), kind, Stack(r, 344), ReadInt32(r, 336), ReadInt32(r, 340), 1L << slot)
+        {
+            Flags = (ItemFlags)ReadInt32(r, 352),
+            Charm = new Charm(ReadInt32(r, 324), ReadSingle(r, 328), TimeSpan.FromMilliseconds(Math.Max(0, ReadInt32(r, 332))))
+        });
 
         static int Stack(byte[] record, int position) => Math.Clamp(ReadInt32(record, position), 1, 99_999);
 

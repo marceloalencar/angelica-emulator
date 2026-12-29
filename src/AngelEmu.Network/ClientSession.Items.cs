@@ -374,6 +374,7 @@ internal sealed partial class ClientSession
         world.Change(character.Id, this, fighter =>
         {
             fighter.WornArmor = _inventory.WornArmor;
+            SetCharms(fighter);
             fighter.Update(stats, character.Level);
             fighter.EquipmentChecksum = _inventory.EquipmentChecksum;
             fighter.Genie = DescribeGenie();
