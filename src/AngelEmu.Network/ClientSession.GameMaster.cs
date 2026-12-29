@@ -33,7 +33,8 @@ internal sealed partial class ClientSession
     /// <returns>False when it is not one of these packets.</returns>
     private bool TryHandleGameMaster(RawPacket packet)
     {
-        if (packet.Id is not (PacketId.GetOnlineCount or PacketId.KickAccount or PacketId.KickCharacter or PacketId.SilenceAccount or PacketId.SilenceCharacter))
+        if (packet.Id is not (PacketId.GetOnlineCount or PacketId.KickAccount or PacketId.KickCharacter or PacketId.SilenceAccount or PacketId.SilenceCharacter
+            or PacketId.BanCharacter or PacketId.GetSpendings))
             return false;
         if (!CheckGameMaster(packet.Id.ToString()))
             return true;
@@ -43,6 +44,19 @@ internal sealed partial class ClientSession
             int count = world.CountCharacters();
             Post(new OnlineCountReply(id, count, count));
             return true;
+        }
+
+        switch (DeclaredPacket.Parse(packet.Id, packet.Body))
+        {
+            case GetSpendings asked:
+                // Only the levels are known.
+                Post(new GetSpendingsReply(0, id, asked.RequestId,
+                    [.. asked.CharacterIds.Select(characters.Find).OfType<Character>().Select(c => new Spending(c.Id, c.Level, 0, 0, 0, 0))], asked.Unknown1));
+                return true;
+
+            case BanCharacter ban:
+                Ban(ban);
+                return true;
         }
 
         PunishmentRequest request = PunishmentRequest.Parse(packet.Body);
@@ -79,6 +93,31 @@ internal sealed partial class ClientSession
                 break;
         }
         return true;
+    }
+
+    /// <summary>The client's console does everything with this packet, instead of having one for each punishment.</summary>
+    private void Ban(BanCharacter ban)
+    {
+        DateTime until = DateTime.UtcNow.AddSeconds(Math.Max(0, ban.Seconds));
+        logger.LogInformation("Game master {Name}: {Kind} is forbidden to {Id} for {Seconds} s: {Reason}",
+            _character!.Name, (BanKind)ban.Kind, ban.TargetId, ban.Seconds, ban.Reason);
+        switch ((BanKind)ban.Kind)
+        {
+            case BanKind.Play:
+                characters.BanCharacter(ban.TargetId, until);
+                if (ban.Seconds > 0)
+                    world.Kick(ban.TargetId);
+                break;
+
+            case BanKind.Talk:
+                characters.SilenceCharacter(ban.TargetId, until);
+                break;
+
+            default:
+                logger.LogWarning("Forbidding to {Kind} is not supported yet", (BanKind)ban.Kind);
+                return;
+        }
+        Post(new BanCharacterReply(0, ban.Kind, _character.Id, ban.TargetId));
     }
 
     /// <returns>False when it is not one of these requests.</returns>

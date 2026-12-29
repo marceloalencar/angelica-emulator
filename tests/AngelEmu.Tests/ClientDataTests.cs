@@ -285,6 +285,7 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal((1088, 1L << 4), (items[32526].Defense, items[32526].Slots));
         Assert.Equal((1L << 9 | 1L << 10, 77), (items[6190].Slots, items[6190].Damage));
         Assert.Equal((1000, 10, 480), (items[5634].StackLimit, items[5634].Price, items[5634].ShopPrice));
+        Assert.Equal((100, 999, 999), (items[6799].StackLimit, items[6921].StackLimit, items[6925].StackLimit));
         Assert.Equal((30, 11, 15), (items[8617].Health, items[8617].CooldownId, items[8617].Cooldown.TotalSeconds));
         Assert.Equal((12, 3, 13), (items[1804].CooldownId, items[1812].CooldownId, items[1817].CooldownId));
 
@@ -518,7 +519,7 @@ public sealed class ClientDataTests : IDisposable
         byte[] monster = Record(1852, (0, 20), (544, 30), (556, 2000), (592, 300), (596, 40));
         byte[] first = Record(1852, (0, 13641));
         (int Size, int Id)[] others = [(1560, 6), (356, 2), (1164, 128), (72, 127), (1172, 174), (72, 172), (376, 1796), (368, 399),
-            (352, 5634), (344, 2590), (356, 12812), (356, 12815), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
+            (352, 5634), (344, 2590), (344, 6799), (356, 12812), (356, 12815), (208, 2106), (2116, 2312), (2152, 2309), (892, 410), (1092, 2109), (5448, 2241), (1096, 2252), (460, 2918),
             (1188, 2092), (908, 8794), (1088, 8784), (1356, 22181), (856, 2140),
             (476, 1996), (348, 2100), (348, 48338), (352, 3043), (84, 216), (472, 4), (1232, 2098), (72, 2099), (744, 3951), (72, 3937), (980, 3074)];
         byte[] other = [5, 0, 0, 0, .. Encoding.Unicode.GetBytes("Other")];

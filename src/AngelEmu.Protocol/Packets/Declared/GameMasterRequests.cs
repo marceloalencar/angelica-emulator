@@ -34,6 +34,7 @@ public sealed record TurnOffChat(int GameMasterId, int RequestId, bool IsOff) : 
 
 public sealed record TurnOffChatReply(int Result, int GameMasterId, int RequestId, bool IsOff) : DeclaredPacket(PacketId.TurnOffChatReply);
 
+/// <param name="Kind">One of <see cref="BanKind"/>.</param>
 public sealed record BanCharacter(
     byte Kind, int GameMasterId, int RequestId, int TargetId, int Seconds, string Reason) : DeclaredPacket(PacketId.BanCharacter);
 
@@ -52,6 +53,7 @@ public sealed record ComplainToGameMaster(
 public sealed record ComplainToGameMasterReply(
     int Result, int CharacterId, int RequestId) : DeclaredPacket(PacketId.ComplainToGameMasterReply);
 
+/// <summary>About the players in the client's window to ban who spends little.</summary>
 public sealed record GetSpendings(
     int GameMasterId, int RequestId, IReadOnlyList<int> CharacterIds, byte Unknown1) : DeclaredPacket(PacketId.GetSpendings);
 
@@ -59,7 +61,8 @@ public sealed record GetSpendingsReply(
     int Result, int GameMasterId, int RequestId, IReadOnlyList<Spending> Spendings,
     byte Unknown1) : DeclaredPacket(PacketId.GetSpendingsReply);
 
-public sealed record Spending(int CharacterId, int Level, int Unknown1, int Unknown2, int Unknown3, int Unknown4);
+/// <param name="CashAdded">In hundredths, like the other one.</param>
+public sealed record Spending(int CharacterId, int Level, int Address, int CashAdded, int CashSpent, int AverageTimeOnline);
 
 public sealed record SetFreeAutoLock(int GameMasterId, int RequestId, int TargetId, bool IsOn) : DeclaredPacket(PacketId.SetFreeAutoLock);
 

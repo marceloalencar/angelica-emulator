@@ -14,6 +14,27 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace AngelEmu.Protocol.Packets;
 
+/// <summary>What a game master can do, by the numbers that the client gives to it. There are others, for what is not supported yet.</summary>
+public enum GameMasterRight : byte
+{
+    ShowIds = 0,
+    GoToPlayer = 4,
+    CallPlayer = 5,
+    CountPlayers = 11,
+    Kick = 100,
+    Silence = 101,
+    Broadcast = 104
+}
+
+/// <summary>What <see cref="BanCharacter"/> forbids.</summary>
+public enum BanKind : byte
+{
+    Play = 100,
+    Talk = 101,
+    Trade = 102,
+    Sell = 103
+}
+
 /// <summary>Asks for <see cref="OnlineCountReply"/>.</summary>
 public sealed record OnlineCountReply(int GameMasterId, int Total, int Here) : ServerPacket(PacketId.OnlineCountReply)
 {

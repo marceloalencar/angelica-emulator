@@ -92,4 +92,73 @@ public sealed partial class LoginTests
         Assert.True(_characters.IsBanned(2, 2));
         Assert.False(_characters.IsBanned(1, 1));
     }
+
+    /// <summary>With the packets that the client's windows send.</summary>
+    [Fact]
+    public async Task GameMastersForbidThings()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        (await EnterWorldAsync("test", "First", 1, port: server.Port)).Dispose();
+        MakeGameMaster("test");
+        Assert.True(_accounts.TryCreate("other", Hash("secret")));
+        using TestClient second = await EnterWorldAsync("other", "Second", 2, port: server.Port);
+        using TestClient first = await ConnectAsync(port: server.Port);
+        await first.SendAsync(await first.LoginAsync("test", "secret"));
+        await first.ReceiveAsync();
+
+        // The client only offers the commands that it has the right to use.
+        await first.SendAsync(first.Encrypt(Convert.FromHexString("46050000000100")));
+        Assert.Equal("470C" + "00000000" + "07" + "0004050B646568", Convert.ToHexString(await first.ReceiveAsync()));
+        await first.SendAsync(first.Encrypt(EnterWorld(1)));
+        await FindAsync(first, "0400");
+
+        // What was recorded, besides the characters.
+        await SendPacketAsync(first, "817E", FirstId + NoNumber + "02" + SecondId + "00000009" + "29");
+        Assert.Equal("=817F26" + NoNumber + FirstId + NoNumber + "01" + SecondId + "00000001" + new string('0', 32) + "29", await FindAsync(first, "=817F"));
+
+        await SendPacketAsync(first, "816E", "65" + FirstId + NoNumber + SecondId + "0000003C" + Octets("Spam"));
+        Assert.Equal("=816F0D" + NoNumber + "65" + FirstId + SecondId, await FindAsync(first, "=816F"));
+        Assert.True(_characters.IsSilenced(2, 2));
+        Assert.False(_characters.IsBanned(2, 2));
+
+        // Without any time, it is forgiven.
+        await SendPacketAsync(first, "816E", "65" + FirstId + NoNumber + SecondId + "00000000" + Octets("Sorry"));
+        await FindAsync(first, "=816F");
+        Assert.False(_characters.IsSilenced(2, 2));
+
+        // It is not for the others.
+        await SendPacketAsync(second, "816E", "64" + SecondId + NoNumber + FirstId + "0000003C" + Octets("Bye"));
+        await AskAsync(second, GameDataRequest.DoubleExperience, "");
+        await FindAsync(second, "D500");
+        Assert.False(_characters.IsBanned(1, 1));
+
+        await SendPacketAsync(first, "816E", "64" + FirstId + NoNumber + SecondId + "0000003C" + Octets("Bye"));
+        Assert.Equal("=816F0D" + NoNumber + "64" + FirstId + SecondId, await FindAsync(first, "=816F"));
+        Assert.Equal("0D00" + "02000000", await FindAsync(first, "0D00"));
+        Assert.True(_characters.IsBanned(2, 2));
+        Assert.Equal("4705" + "00000026" + "00", await SelectAgainAsync());
+
+        // The client sends the character's number to punish the account too.
+        const string ThirdId = "00000003";
+        (await EnterWorldAsync("other", "Third", 3, port: server.Port)).Dispose();
+        await SendPacketAsync(first, "8164", FirstId + NoNumber + ThirdId + "0000003C" + Octets("Spam"));
+        await FindAsync(first, "=8165");
+        Assert.True(_characters.IsSilenced(3, 2));
+        Assert.False(_characters.IsSilenced(1, 1));
+        Assert.False(_characters.IsAccountBanned(2));
+        await SendPacketAsync(first, "8162", FirstId + NoNumber + ThirdId + "0000003C" + Octets("Bye"));
+        await FindAsync(first, "=8163");
+        Assert.True(_characters.IsAccountBanned(2));
+        Assert.False(_characters.IsAccountBanned(3));
+        Assert.Equal("4705" + "00000018" + "00", await SelectAgainAsync());
+
+        async Task<string> SelectAgainAsync()
+        {
+            using TestClient again = await ConnectAsync(port: server.Port);
+            await again.SendAsync(await again.LoginAsync("other", "secret"));
+            await again.ReceiveAsync();
+            await again.SendAsync(again.Encrypt(Convert.FromHexString("4605" + SecondId + "00")));
+            return Convert.ToHexString(await again.ReceiveAsync());
+        }
+    }
 }

@@ -54,6 +54,9 @@ public sealed class ClientElements
     private static readonly TableType Craftsmen = new(1232, 2098);
     private static readonly TableType Decomposers = new(72, 2099);
     private static readonly TableType OtherItems = new(344, 2590);
+
+    /// <summary>They call monsters. The game master's window of the client only creates these.</summary>
+    private static readonly TableType MonsterCallers = new(344, 6799);
     private static readonly TableType QuestItems = new(208, 2106);
     private static readonly TableType FashionClothes = new(744, 3951);
     private static readonly TableType FashionTypes = new(72, 3937);
@@ -316,6 +319,9 @@ public sealed class ClientElements
 
         IEnumerable<ItemInfo> others = ReadRecords(OtherItems).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)) { Flags = (ItemFlags)ReadInt32(r, 340) });
+        // TODO: call the monster at 328 when the item is used.
+        IEnumerable<ItemInfo> monsterCallers = ReadRecords(MonsterCallers).Select(r => new ItemInfo(
+            ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), 0, 0) { Flags = (ItemFlags)ReadInt32(r, 340) });
         IEnumerable<ItemInfo> questItems = ReadRecords(QuestItems).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 196), 0, 0) { Flags = (ItemFlags)ReadInt32(r, 204) });
         IEnumerable<ItemInfo> wings = ReadRecords(Wings).Select(r => new ItemInfo(
@@ -354,7 +360,7 @@ public sealed class ClientElements
         });
 
         Dictionary<int, ItemInfo> items = [];
-        foreach (ItemInfo item in others.Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(townScrolls).Concat(skyStones).Concat(specialItems).Concat(socketStones).Concat(ammunition)
+        foreach (ItemInfo item in others.Concat(monsterCallers).Concat(questItems).Concat(weapons).Concat(armors).Concat(ornaments).Concat(potions).Concat(materials).Concat(stones).Concat(townScrolls).Concat(skyStones).Concat(specialItems).Concat(socketStones).Concat(ammunition)
             .Concat(charms).Concat(clothes).Concat(wings).Concat(eggs).Concat(genies).Concat(questStarters))
             items[item.Id] = item;
         return items;

@@ -23,6 +23,7 @@ public sealed partial class CharacterStore
     public void SilenceAccount(uint id, DateTime until) => Change(Punishment.OfAccount(id), p => p.SilencedUntil = until);
 
     public bool IsBanned(int characterId, uint accountId) => Has(characterId, accountId, p => p.BannedUntil > DateTime.UtcNow);
+    public bool IsAccountBanned(uint id) => _connection.Find<Punishment>(Punishment.OfAccount(id))?.BannedUntil > DateTime.UtcNow;
     public bool IsSilenced(int characterId, uint accountId) => Has(characterId, accountId, p => p.SilencedUntil > DateTime.UtcNow);
 
     private bool Has(int characterId, uint accountId, Predicate<Punishment> which)

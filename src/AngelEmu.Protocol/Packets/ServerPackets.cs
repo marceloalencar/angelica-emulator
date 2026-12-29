@@ -173,11 +173,16 @@ public sealed record CreateRoleReply(int Result, int CharacterId, CharacterInfo?
 /// <summary>
 /// Answers a character selection. The layout was guessed. The 1.8.7 client accepts it.
 /// </summary>
-public sealed record SelectRoleReply(int Result) : ServerPacket(PacketId.SelectRoleReply)
+/// <param name="Rights">Of a game master. The client only offers the commands that they allow, besides the ones that every game master has.</param>
+public sealed record SelectRoleReply(int Result, IReadOnlyList<GameMasterRight>? Rights = null) : ServerPacket(PacketId.SelectRoleReply)
 {
+    // The client has a message for each of these.
+    public const int AccountBanned = 24;
+    public const int CharacterBanned = 38;
+
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32(Result);
-        writer.WriteOctets([]);         // Game master rights: none
+        writer.WriteOctets([.. (Rights ?? []).Select(r => (byte)r)]);
     }
 }

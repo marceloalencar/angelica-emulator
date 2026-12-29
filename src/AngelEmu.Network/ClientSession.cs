@@ -269,11 +269,12 @@ internal sealed partial class ClientSession(
         {
             logger.LogInformation("User {User} selected character {Name}, which is banned", _account.Name, _character.Name);
             _character = null;
-            return SendAsync(new SelectRoleReply(-1), cancellation);
+            // TODO: PunishmentAnnounce, which also shows the reason and the time left.
+            return SendAsync(new SelectRoleReply(characters.IsAccountBanned(_account.Id) ? SelectRoleReply.AccountBanned : SelectRoleReply.CharacterBanned), cancellation);
         }
 
         logger.LogInformation("User {User} selected character {Name}", _account.Name, _character.Name);
-        return SendAsync(new SelectRoleReply(0), cancellation);
+        return SendAsync(new SelectRoleReply(0, IsGameMaster ? Enum.GetValues<GameMasterRight>() : null), cancellation);
     }
 
     private static CharacterInfo Describe(Character character)
