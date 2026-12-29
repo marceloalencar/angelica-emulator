@@ -155,6 +155,9 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
     /// <summary>Of the inventory. The slots change places.</summary>
     public const ushort ExchangeItems = 0x0C;
 
+    /// <summary>Several exchanges, one after the other: the client sorts a bag. It is an <see cref="ExchangeItemsRequest"/>.</summary>
+    public const ushort SortItems = 0x7E;
+
     /// <summary>Moves part of the items to another slot.</summary>
     public const ushort MoveItem = 0x0D;
     public const ushort DropItem = 0x0E;

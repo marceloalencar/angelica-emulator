@@ -75,6 +75,10 @@ internal sealed partial class ClientSession
                 Unlock(Bag.Inventory, slot, other);
                 break;
 
+            case GameDataRequest.SortItems when DeclaredRequest.Parse(request) is ExchangeItemsRequest sorted:
+                SortItems((Bag)sorted.Bag, sorted.Pairs);
+                break;
+
             case GameDataRequest.MoveItem:
                 byte from = reader.ReadByte();
                 byte to = reader.ReadByte();
@@ -257,6 +261,26 @@ internal sealed partial class ClientSession
             DescribeSet(id, equipment),
             new InspectedRelicsData(id),
             new InspectedRunesData(id)));
+    }
+
+    /// <summary>The client already knows the order that it wants, and asks for the exchanges that lead to it.</summary>
+    private void SortItems(Bag bag, IReadOnlyList<SlotPair> pairs)
+    {
+        bool isStorage = Inventory.Storages.Contains(bag);
+        if (bag != Bag.Inventory && !(isStorage && world.FindServices(_character!.Id, this) is { HasStorage: true }))
+        {
+            logger.LogInformation("Character {Name} cannot sort {Bag}", _character!.Name, bag);
+            return;
+        }
+        List<GameData> exchanged = [];
+        foreach ((byte slot, byte other) in pairs)
+        {
+            if (_inventory!.TryExchange(bag, slot, bag, other))
+                exchanged.Add(isStorage ? new StorageItemsExchangedData(bag, slot, other) : new ItemsExchangedData(slot, other));
+        }
+        if (exchanged.Count > 0)
+            Post(new GameDataPacket([.. exchanged]));
+        Unlock(bag, [.. pairs.SelectMany(p => new ushort[] { p.First, p.Second }).Distinct()]);
     }
 
     private void ShowDetails(Bag bag, byte[] slots)

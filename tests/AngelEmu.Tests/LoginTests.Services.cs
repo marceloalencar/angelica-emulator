@@ -306,6 +306,27 @@ public sealed partial class LoginTests
     }
 
     [Fact]
+    public async Task PlayersSortTheirBags()
+    {
+        await using RunningListener server = new(ListenWithServices());
+        using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character =>
+            character.Items = """[{"Slot":0,"Template":6,"Count":2},{"Slot":3,"Template":1,"Count":4},{"Slot":5,"Template":8,"Count":1}]""");
+
+        // One after the other: what was in slot 5 ends in slot 0. The last one does not exist.
+        await AskAsync(client, GameDataRequest.SortItems, "00" + "03" + "0503" + "0300" + "4000");
+        Assert.Equal("2C00" + "0503", await FindAsync(client, "2C00"));
+        Assert.Equal("2C00" + "0300", await FindAsync(client, "2C00"));
+        await FindAsync(client, "B500" + "00" + "0500");
+
+        // A storage, without the NPC that keeps it.
+        await AskAsync(client, GameDataRequest.SortItems, "03" + "01" + "0001");
+        await AskAsync(client, GameDataRequest.Cash, "");
+        await FindAsync(client, "FD00");
+        Inventory inventory = new(_characters.Find(1)!, ServiceCatalog);
+        Assert.Equal([(0, 8), (3, 6), (5, 1)], inventory[Bag.Inventory].OrderBy(i => i.Slot).Select(i => (i.Slot, i.Template)));
+    }
+
+    [Fact]
     public async Task PlayersSavePortals()
     {
         await using RunningListener server = new(ListenWithServices());
