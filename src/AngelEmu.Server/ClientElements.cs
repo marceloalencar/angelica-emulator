@@ -195,7 +195,7 @@ public sealed class ClientElements
             Level = ReadInt32(r, 612),
             WeaponType = ReadInt32(r, 4),
             WeaponLevel = ReadInt32(r, 620),
-            Ammunition = ReadInt32(r, 628),
+            Ammunition = ReadInt32(r, 76),
             Damage = ReadInt32(r, 632),
             MaxDamage = ReadInt32(r, 640),
             MagicDamage = ReadInt32(r, 644),
@@ -297,7 +297,16 @@ public sealed class ClientElements
             Gender = (byte)ReadInt32(r, 388)
         });
         IEnumerable<ItemInfo> ammunition = ReadRecords(Ammunition).Select(r => new ItemInfo(
-            ReadInt32(r, 0), ItemKind.Other, Stack(r, 880), 0, 0, 1 << 11) { Flags = (ItemFlags)ReadInt32(r, 888) });
+            ReadInt32(r, 0), ItemKind.Ammunition, Stack(r, 880), ReadInt32(r, 856), ReadInt32(r, 860), 1 << 11)
+        {
+            Flags = (ItemFlags)ReadInt32(r, 888),
+            Ammunition = ReadInt32(r, 4),
+            WeaponLevel = ReadInt32(r, 840),
+            MaxWeaponLevel = ReadInt32(r, 844),
+            Damage = ReadInt32(r, 848),
+            MaxDamage = ReadInt32(r, 848),
+            Durability = 1      // They don't wear out, but without this the client shows them as broken
+        });
 
         IEnumerable<ItemInfo> others = ReadRecords(OtherItems).Select(r => new ItemInfo(
             ReadInt32(r, 0), ItemKind.Other, Stack(r, 332), ReadInt32(r, 324), ReadInt32(r, 328)) { Flags = (ItemFlags)ReadInt32(r, 340) });

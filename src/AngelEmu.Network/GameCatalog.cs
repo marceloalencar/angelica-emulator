@@ -47,7 +47,10 @@ public enum ItemKind
     EnergyStone,
 
     /// <summary>Gives the points that the portals spend.</summary>
-    SkyStone
+    SkyStone,
+
+    /// <summary>Arrows and bullets.</summary>
+    Ammunition
 }
 
 /// <summary>What the client's data says about a pet that can be ridden.</summary>
@@ -109,7 +112,12 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
     // Of the weapons.
     public int WeaponType { get; init; }
     public int WeaponLevel { get; init; }
+
+    /// <summary>The type that it shoots, or 0 when it does not need any. Also of the arrows themselves.</summary>
     public int Ammunition { get; init; }
+
+    /// <summary>Of the weapons that can shoot these arrows.</summary>
+    public int MaxWeaponLevel { get; init; }
     public float AttackInterval { get; init; }
     public float AttackRange { get; init; }
 
@@ -193,7 +201,7 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
             case ItemKind.Fashion:
                 return CreateFashion();
         }
-        if (Kind is not (ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament))
+        if (Kind is not (ItemKind.Weapon or ItemKind.Armor or ItemKind.Ornament or ItemKind.Ammunition))
             return [];
 
         PacketWriter writer = new();
@@ -201,7 +209,7 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
             writer.WriteUInt16LittleEndian((ushort)value);
         writer.WriteInt32LittleEndian(Durability * 100);
         writer.WriteInt32LittleEndian(Durability * 100);    // Maximum
-        writer.WriteUInt16LittleEndian((ushort)(Kind == ItemKind.Weapon ? 44 : 36)); // Size of the values
+        writer.WriteUInt16LittleEndian((ushort)(Kind switch { ItemKind.Weapon => 44, ItemKind.Ammunition => 20, _ => 36 })); // Size of the values
         writer.WriteUInt16LittleEndian(0);                  // Who made it
         switch (Kind)
         {
@@ -211,6 +219,11 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
                 writer.WriteInt32LittleEndian((int)MathF.Round(AttackInterval * 20));
                 writer.WriteSingleLittleEndian(AttackRange);
                 writer.WriteInt32LittleEndian(0);           // Minimum range
+                break;
+
+            case ItemKind.Ammunition:
+                foreach (int value in new[] { Ammunition, Damage, 0, WeaponLevel, MaxWeaponLevel })
+                    writer.WriteInt32LittleEndian(value);
                 break;
 
             case ItemKind.Armor:
@@ -223,7 +236,7 @@ public sealed record ItemInfo(int Id, ItemKind Kind, int StackLimit, int Price, 
                     writer.WriteInt32LittleEndian(value);
                 break;
         }
-        for (int i = 0; i < 5 && Kind != ItemKind.Weapon; i++)
+        for (int i = 0; i < 5 && Kind is (ItemKind.Armor or ItemKind.Ornament); i++)
             writer.WriteInt32LittleEndian(MagicDefense);    // One for each element
         writer.WriteUInt16LittleEndian((ushort)sockets);
         writer.WriteUInt16LittleEndian(0);                  // The client keeps it, but does not use it

@@ -63,7 +63,11 @@ internal sealed partial class ClientSession
                     cancellation.ThrowIfCancellationRequested();
                     byte ammunition;
                     lock (_stateLock)
-                        ammunition = GetSpentAmmunition();
+                    {
+                        if (_inventory!.NeedsAmmunition)
+                            break;
+                        ammunition = _inventory.HasAmmunition ? (byte)1 : (byte)0;
+                    }
                     if (world.Attack(character.Id, this, target, ammunition) is not World.Strike strike)
                         break;
                     WearWeapon(character, ammunition);

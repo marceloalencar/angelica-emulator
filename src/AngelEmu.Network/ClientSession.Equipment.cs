@@ -61,13 +61,6 @@ internal sealed partial class ClientSession
         characters.Update(_character);
     }
 
-    /// <returns>How many arrows and others the weapon spends each time, when there are.</returns>
-    private byte GetSpentAmmunition()
-    {
-        return _inventory!.Find(Bag.Equipment, Inventory.WeaponSlot) is BagItem weapon && catalog.FindItem(weapon.Template) is { Ammunition: not 0 }
-            && _inventory.Find(Bag.Equipment, Inventory.AmmunitionSlot) != null ? (byte)1 : (byte)0;
-    }
-
     private void Repair(RepairRequest request)
     {
         Inventory inventory = _inventory!;

@@ -291,6 +291,27 @@ public sealed class ClientDataTests : IDisposable
         Assert.True(catalog.FindItem(8617)!.Flags.HasFlag(ItemFlags.CannotTrade));
         Assert.False(catalog.FindItem(800)!.Flags.HasFlag(ItemFlags.CannotTrade));
         Assert.False(catalog.FindServices(2161)!.HasFactions);
+        Assert.Equal((0, 8546), (catalog.FindItem(36)!.Ammunition, catalog.FindItem(212)!.Ammunition)); // A bow, which needs arrows
+
+        // The client refuses the arrows without the levels of the bows, and shows them as broken without the durability.
+        Assert.Equal("0000" + "FFFF" + "0000000000000000" + "64000000" + "64000000" + "14000000" + "62210000" + "03000000" + "00000000" + "01000000" + "12000000" + "0000000000000000",
+            Convert.ToHexString(catalog.FindItem(410)!.CreateData()));
+        Assert.Equal((0, 1), (catalog.FindItem(410)!.Price, catalog.FindItem(410)!.ShopPrice));
+        // Kept from before the server knew that they have data. The other arrows need a better bow, and a sword does not use them.
+        Assert.Equal((true, false), Shoots(212, 410));
+        Assert.Equal((false, true), Shoots(212, 411));
+        Assert.Equal((false, true), Shoots(212, 0));
+        Assert.Equal((false, false), Shoots(36, 410));
+
+        (bool HasAmmunition, bool NeedsAmmunition) Shoots(int weapon, int arrows)
+        {
+            Inventory inventory = new(new AngelEmu.Persistence.Character
+            {
+                Items = $$"""[{"Bag":1,"Slot":0,"Template":{{weapon}},"Count":1},{"Bag":1,"Slot":11,"Template":{{arrows}},"Count":9,"Data":""}]"""
+            }, catalog);
+            Assert.Equal(catalog.FindItem(arrows)?.CreateData() ?? [], inventory.Find(Bag.Equipment, Inventory.AmmunitionSlot)!.Data);
+            return (inventory.HasAmmunition, inventory.NeedsAmmunition);
+        }
         Destination destination = catalog.FindServices(2171)!.Destinations[3]; // Vila dos Eremitas
         Assert.Equal((2103, 200, 1, 974f), (destination.Id, destination.Price, destination.Level, MathF.Round(destination.Position.X)));
         Assert.Null(catalog.FindServices(13641));

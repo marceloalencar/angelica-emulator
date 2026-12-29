@@ -45,13 +45,29 @@ public sealed class Inventory
         _character = character;
         _catalog = catalog;
         foreach (StoredItem item in JsonSerializer.Deserialize<StoredItem[]>(character.Items ?? "[]") ?? [])
-            _bags[(int)item.Bag][item.Slot] = new BagItem(item.Slot, item.Template, item.Count, item.Data ?? []);
+        {
+            byte[] data = item.Data ?? [];
+            // From before the server knew the attributes of the arrows.
+            if (data.Length == 0 && catalog.FindItem(item.Template) is { Kind: ItemKind.Ammunition } arrows)
+                data = arrows.CreateData();
+            _bags[(int)item.Bag][item.Slot] = new BagItem(item.Slot, item.Template, item.Count, data);
+        }
     }
 
     public IReadOnlyCollection<BagItem> this[Bag bag] => _bags[(int)bag].Values;
 
     /// <summary>What the equipment gives. The items that broke or that the client's data does not have are left out.</summary>
-    public IEnumerable<ItemInfo> Equipment => this[Bag.Equipment].Where(i => GetDurability(i) is not (0, > 0)).Select(Describe).OfType<ItemInfo>();
+    public IEnumerable<ItemInfo> Equipment => this[Bag.Equipment].Where(i => GetDurability(i) is not (0, > 0)).Select(Describe).OfType<ItemInfo>()
+        .Where(i => i.Kind != ItemKind.Ammunition || HasAmmunition);
+
+    /// <summary>Whether the weapon can use the arrows or others that the character has. The client has the same rule.</summary>
+    public bool HasAmmunition => FindInfo(WeaponSlot) is { Ammunition: not 0 } weapon && FindInfo(AmmunitionSlot) is ItemInfo ammunition
+        && ammunition.Ammunition == weapon.Ammunition && weapon.WeaponLevel >= ammunition.WeaponLevel && weapon.WeaponLevel <= ammunition.MaxWeaponLevel;
+
+    /// <summary>Some weapons do nothing without arrows or others.</summary>
+    public bool NeedsAmmunition => FindInfo(WeaponSlot) is { Ammunition: not 0 } && !HasAmmunition;
+
+    private ItemInfo? FindInfo(int equipmentSlot) => Find(Bag.Equipment, equipmentSlot) is BagItem item ? _catalog.FindItem(item.Template) : null;
 
     /// <summary>With what the stones in its sockets give.</summary>
     private ItemInfo? Describe(BagItem item)

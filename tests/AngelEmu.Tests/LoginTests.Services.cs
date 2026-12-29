@@ -31,7 +31,7 @@ public sealed partial class LoginTests
         [3] = new(3, ItemKind.Fashion, 1, 5, 10, 1 << 13) { Level = 1, Gender = 1 },
         [4] = new(4, ItemKind.Weapon, 1, 5, 10, 1) { Durability = 1, RepairPrice = 50, Ammunition = 7, Damage = 1, MaxDamage = 1, AttackInterval = 1, AttackRange = 3 },
         [5] = new(5, ItemKind.Armor, 1, 5, 10, 1 << 4) { Durability = 1, RepairPrice = 100, Defense = 5 },
-        [6] = new(6, ItemKind.Other, 100, 5, 10, 1 << 11),
+        [6] = new(6, ItemKind.Ammunition, 100, 5, 10, 1 << 11) { Ammunition = 7, MaxWeaponLevel = 2, Durability = 1 },
         [9] = new(9, ItemKind.TownScroll, 10, 5, 10) { UseTime = TimeSpan.FromMilliseconds(200) },
         [10] = new(10, ItemKind.EnergyStone, 100, 5, 10) { Energy = 1 },
         [11] = new(11, ItemKind.Wings, 1, 5, 10, 1 << 12) { FlySpeed = 1, FastFlySpeed = 2, FlyTime = 100, TimePerElement = 30 },
