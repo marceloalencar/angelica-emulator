@@ -223,7 +223,9 @@ public class ProtocolTests
         AssertMessage("6F01" + one + one + one + "0000003F", new ParallelWorldsData(1, 1, 1, 0.5f));
         AssertMessage("7101" + two + "00" + one + "66000000" + at + "05000000", new ReincarnationBookData(2, false, new Reincarnation(102, time, 5)));
         AssertMessage("8601" + one + two + "01001084", new ServiceNpcsData([(2, unchecked((int)0x84100001))]));
-        AssertMessage("F801" + "08000000" + "0000010000010000" + "04000000" + zeros, new QuestStorageData());
+        AssertMessage("F801" + "08000000" + "0000010000010000" + "04000000" + zeros, new SecondQuestsData([], []));
+        AssertMessage("F801" + "28000000" + "0101010000010100" + "3100" + "FFFFFFFF02" + at + new string('0', 42) + "0C000000" + "02000000" + "01000000" + "09000100",
+            new SecondQuestsData([new ActiveQuest(49, time, IsHidden: true)], [new FinishedQuest(9, Failed: true), new FinishedQuest(1)]));
         AssertMessage("FB01" + one + new string('0', 96) + zeros + two + new string('0', 80), new SetItemsData(1, new Dictionary<int, int> { [1] = 2, [30] = 9 }));
         AssertMessage("1202" + new string('0', 42) + "F4010000" + new string('0', 16) + "F4010000" + new string('0', 16), new RedBookData());
         AssertMessage("1A02" + one + two + "00", new QuestRankingsData([2]));

@@ -263,6 +263,12 @@ public sealed class ClientDataTests : IDisposable
             Assert.True(quests.Find(43934) is { IsAutomatic: true, HasUnknownConditions: true, CanStartByItself: false });
             Assert.True(quests.Find(44494) is { IsAutomatic: true, CanRepeat: true, CanStartByItself: false });
             Assert.True(quests.Find(53541)!.CanStartByItself);  // Recorded
+
+            // The recorded ones that only the client knows when to end, and one of the second list with a number of the first.
+            foreach (int id in new[] { 30826, 32394, 40605, 51173, 53540, 53542, 53543, 53566, 53612, 53635, QuestNumber.Create(1, 1), QuestNumber.Create(1, 17) })
+                Assert.True(quests.Find(id) is { CanStartByItself: true, IsSupported: true });
+            Assert.Equal((200, true), (quests.Find(QuestNumber.Create(1, 17))!.Reward.Reputation, quests.Find(QuestNumber.Create(1, 17))!.IsHidden));
+            Assert.NotEqual(quests.Find(17)!.Name, quests.Find(QuestNumber.Create(1, 17))!.Name);
             Assert.InRange(all.Count(q => q.Reward.Reputation > 0), 100, 20_000);
             Assert.All(all, q => Assert.InRange(q.Reward.Reputation, -1_000_000, 1_000_000));
         }
@@ -459,7 +465,10 @@ public sealed class ClientDataTests : IDisposable
     {
         byte[] quest = Quest(0x1234, [Quest(0x1235, [], (0x591, 1), (0x59D, 1), (0x595, 0))],
             (0x1B4, 20), (0x1B8, 40), (0x1D8, 0), (0x5A1, 1), (0x591, 0), (0x595, 1));
-        byte[] file = [1, 2, 3, 4, 237, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, .. quest];
+        byte[] second = Quest(0x1234, [], (0, 1), (2, 0x1234), (0x591, 29), (0x7EA, 0x10), (0x7EB, 0x10));
+        byte[] repeated = Quest(0x1236, [Quest(0x1237, [], (0x591, 29))], (0x7EA, 0x12));
+        byte[] file = [1, 2, 3, 4, 237, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, .. BitConverter.GetBytes(28 + quest.Length),
+            .. BitConverter.GetBytes(28 + quest.Length + repeated.Length), .. quest, .. repeated, .. second];
         File.WriteAllBytes(_folder.File("tasks.data"), file);
         File.WriteAllBytes(_folder.File("elements.data"), []);
         using (ClientQuests quests = ClientQuests.Load(_folder.File(""))!)
@@ -471,12 +480,19 @@ public sealed class ClientDataTests : IDisposable
             QuestInfo part = Assert.Single(read.Parts);
             Assert.Equal((0x1235, QuestGoal.Kill, false), (part.Id, part.Goal, part.EndsAtNpc));
             Assert.Equal(new QuestKill(7, 3), Assert.Single(part.Kills) with { Drop = null });
+
+            // The same number in the other list.
+            Assert.Equal([0x1234, 0x1236, 0x11234], quests.Ids.Order());
+            Assert.True(quests.Find(0x11234) is { Id: 0x11234, Name: "Name", IsDecidedByClient: true, CanStartByItself: true, IsSupported: true });
+
+            // The client decides a part of it, and it can be repeated.
+            Assert.True(quests.Find(0x1236) is { IsSupported: false, Parts: [{ IsDecidedByClient: true, IsSupported: true }] });
         }
 
         // It ends too early, or is of another version.
         File.WriteAllBytes(_folder.File("tasks.data"), file[..^4]);
         using (ClientQuests damaged = ClientQuests.Load(_folder.File(""))!)
-            Assert.Null(damaged.Find(0x1234));
+            Assert.Null(damaged.Find(0x11234));
         file[4] = 1;
         File.WriteAllBytes(_folder.File("tasks.data"), file);
         Assert.Throws<InvalidDataException>(() => ClientQuests.Load(_folder.File("")));

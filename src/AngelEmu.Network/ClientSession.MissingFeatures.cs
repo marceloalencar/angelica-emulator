@@ -81,7 +81,7 @@ internal sealed partial class ClientSession
             .. DescribePortals(),
             new PurchaseLimitsData(),
             new SavedFightsData(),
-            new QuestStorageData(),
+            _quests!.DescribeSecond(),
             new HomeQuestsData(),
             new BossRushRewardsData(),
             new StoragePasswordTriesData(),

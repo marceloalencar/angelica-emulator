@@ -14,6 +14,17 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace AngelEmu.Protocol.Packets;
 
+/// <summary>
+/// The client has two lists of quests, and the same number may be in both. The second one is small and
+/// presents the game. Here the number of a quest also has its list, after the 16 bits that the client uses.
+/// </summary>
+public static class QuestNumber
+{
+    public static int Create(byte list, int number) => list << 16 | number;
+
+    public static byte ListOf(int quest) => (byte)(quest >> 16);
+}
+
 /// <summary>A quest that the character is doing, with the parts of it that are also being done.</summary>
 /// <param name="Weight">How much of the character's quest capacity it takes. Only counts for a quest that is not a part of another.</param>
 /// <param name="IsHidden">Counted apart from the quests that the player sees. Only counts for a quest that is not a part of another.</param>
@@ -42,25 +53,55 @@ public readonly record struct QuestTime(ushort Id, DateTimeOffset Time);
 public sealed record QuestsData(IReadOnlyList<ActiveQuest> Active, IReadOnlyCollection<FinishedQuest> Finished,
     IReadOnlyCollection<QuestTime> Times) : GameData(0x69)
 {
+    private const int MaxTimes = 3000;
+
+    protected override void WriteBody(PacketWriter writer)
+    {
+        QuestLists.WriteList(writer, list => QuestLists.WriteActive(list, Active, 0));
+        // The client converts an older format when it is 0.
+        QuestLists.WriteList(writer, list => QuestLists.WriteFinished(list, Finished, 1));
+        QuestLists.WriteList(writer, WriteTimes);
+        QuestLists.WriteList(writer, list => list.WriteUInt16LittleEndian(0));
+        QuestLists.WriteList(writer, _ => { });
+    }
+
+    private void WriteTimes(PacketWriter writer)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Times.Count, MaxTimes);
+        writer.WriteUInt16LittleEndian((ushort)Times.Count);
+        foreach (QuestTime time in Times)
+        {
+            writer.WriteUInt16LittleEndian(time.Id);
+            writer.WriteInt32LittleEndian((int)time.Time.ToUnixTimeSeconds());
+        }
+    }
+}
+
+/// <summary>Like <see cref="QuestsData"/>, for the second list of quests. See <see cref="QuestNumber"/>.</summary>
+public sealed record SecondQuestsData(IReadOnlyList<ActiveQuest> Active, IReadOnlyCollection<FinishedQuest> Finished) : GameData(0x1F8)
+{
+    protected override void WriteBody(PacketWriter writer)
+    {
+        // The last values are not known, but the recorded ones are always these.
+        QuestLists.WriteList(writer, list => QuestLists.WriteActive(list, Active, 1));
+        QuestLists.WriteList(writer, list => QuestLists.WriteFinished(list, Finished, 0));
+    }
+}
+
+/// <summary>What the messages with quests of a character have in common.</summary>
+internal static class QuestLists
+{
     /// <summary>The client clears the list and ignores later quest messages when it is another one.</summary>
     private const ushort Version = 1;
 
     /// <summary>What the client has room for. It clears all the quests when there are more.</summary>
-    private const int MaxActive = 175, MaxFinished = 8192, MaxTimes = 3000;
+    private const int MaxActive = 175, MaxFinished = 8192;
 
     private const int MaxProgress = 5;
     private const byte None = 0xFF;
 
-    protected override void WriteBody(PacketWriter writer)
-    {
-        WriteList(writer, WriteActive);
-        WriteList(writer, WriteFinished);
-        WriteList(writer, WriteTimes);
-        WriteList(writer, list => list.WriteUInt16LittleEndian(0));
-        WriteList(writer, _ => { });
-    }
-
-    private static void WriteList(PacketWriter writer, Action<PacketWriter> write)
+    /// <summary>After its size.</summary>
+    public static void WriteList(PacketWriter writer, Action<PacketWriter> write)
     {
         PacketWriter list = new();
         write(list);
@@ -68,18 +109,19 @@ public sealed record QuestsData(IReadOnlyList<ActiveQuest> Active, IReadOnlyColl
         writer.WriteBytes(list.Written);
     }
 
-    private void WriteActive(PacketWriter writer)
+    /// <param name="extra">Probably extra room for quests.</param>
+    public static void WriteActive(PacketWriter writer, IReadOnlyList<ActiveQuest> quests, byte extra)
     {
         List<Entry> entries = [];
-        AddEntries(entries, Active, None);
+        AddEntries(entries, quests, None);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(entries.Count, MaxActive);
 
         writer.WriteByte((byte)entries.Count);
-        writer.WriteByte(checked((byte)Active.Sum(q => q.Weight)));
+        writer.WriteByte(checked((byte)quests.Sum(q => q.Weight)));
         writer.WriteUInt16LittleEndian(Version);
-        writer.WriteByte((byte)Active.Count(q => !q.IsHidden));
-        writer.WriteByte(0);                    // Probably extra room for quests
-        writer.WriteByte((byte)Active.Count(q => q.IsHidden));
+        writer.WriteByte((byte)quests.Count(q => !q.IsHidden));
+        writer.WriteByte(extra);
+        writer.WriteByte((byte)quests.Count(q => q.IsHidden));
         writer.WriteByte(0);                    // Quests of a special kind
         foreach (Entry entry in entries)
         {
@@ -121,28 +163,17 @@ public sealed record QuestsData(IReadOnlyList<ActiveQuest> Active, IReadOnlyColl
         }
     }
 
-    private void WriteFinished(PacketWriter writer)
+    public static void WriteFinished(PacketWriter writer, IReadOnlyCollection<FinishedQuest> quests, byte format)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(Finished.Count, MaxFinished);
-        writer.WriteUInt16LittleEndian((ushort)Finished.Count);
-        writer.WriteByte(1);                    // This format. The client converts an older one when it is 0
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(quests.Count, MaxFinished);
+        writer.WriteUInt16LittleEndian((ushort)quests.Count);
+        writer.WriteByte(format);
         writer.WriteByte(0);
         // The official server sends them in order.
-        foreach (FinishedQuest quest in Finished.OrderBy(q => q.Id))
+        foreach (FinishedQuest quest in quests.OrderBy(q => q.Id))
         {
             writer.WriteUInt16LittleEndian(quest.Id);
             writer.WriteUInt16LittleEndian((ushort)(quest.Failed ? 1 : 0));
-        }
-    }
-
-    private void WriteTimes(PacketWriter writer)
-    {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(Times.Count, MaxTimes);
-        writer.WriteUInt16LittleEndian((ushort)Times.Count);
-        foreach (QuestTime time in Times)
-        {
-            writer.WriteUInt16LittleEndian(time.Id);
-            writer.WriteInt32LittleEndian((int)time.Time.ToUnixTimeSeconds());
         }
     }
 
@@ -160,7 +191,8 @@ public sealed record QuestsData(IReadOnlyList<ActiveQuest> Active, IReadOnlyColl
 /// Something changed in one quest. The client then changes its own list, including
 /// the other parts of the same quest. Found in the client's code.
 /// </summary>
-public abstract record QuestChangedData(ushort QuestId) : GameData(0x6A)
+/// <param name="QuestId">See <see cref="QuestNumber"/>.</param>
+public abstract record QuestChangedData(int QuestId) : GameData(0x6A)
 {
     private protected abstract byte Kind { get; }
 
@@ -168,8 +200,8 @@ public abstract record QuestChangedData(ushort QuestId) : GameData(0x6A)
     {
         PacketWriter content = new();
         content.WriteByte(Kind);
-        content.WriteByte(0);                           // The list of quests. The others are not known
-        content.WriteUInt16LittleEndian(QuestId);
+        content.WriteByte(QuestNumber.ListOf(QuestId));
+        content.WriteUInt16LittleEndian((ushort)QuestId);
         WriteChange(content);
         writer.WriteInt32LittleEndian(content.Written.Length);
         writer.WriteBytes(content.Written);
@@ -180,7 +212,7 @@ public abstract record QuestChangedData(ushort QuestId) : GameData(0x6A)
     }
 }
 
-public sealed record QuestStartedData(ushort QuestId, DateTimeOffset Time) : QuestChangedData(QuestId)
+public sealed record QuestStartedData(int QuestId, DateTimeOffset Time) : QuestChangedData(QuestId)
 {
     private protected override byte Kind => 1;
 
@@ -193,7 +225,7 @@ public sealed record QuestStartedData(ushort QuestId, DateTimeOffset Time) : Que
 }
 
 /// <summary>The quest was handed in, or one of its parts.</summary>
-public sealed record QuestCompletedData(ushort QuestId, DateTimeOffset Time) : QuestChangedData(QuestId)
+public sealed record QuestCompletedData(int QuestId, DateTimeOffset Time) : QuestChangedData(QuestId)
 {
     private protected override byte Kind => 2;
 
@@ -204,13 +236,13 @@ public sealed record QuestCompletedData(ushort QuestId, DateTimeOffset Time) : Q
     }
 }
 
-public sealed record QuestAbandonedData(ushort QuestId) : QuestChangedData(QuestId)
+public sealed record QuestAbandonedData(int QuestId) : QuestChangedData(QuestId)
 {
     private protected override byte Kind => 3;
 }
 
 /// <param name="Count">How many of them until now.</param>
-public sealed record QuestMonsterKilledData(ushort QuestId, int Monster, ushort Count) : QuestChangedData(QuestId)
+public sealed record QuestMonsterKilledData(int QuestId, int Monster, ushort Count) : QuestChangedData(QuestId)
 {
     private protected override byte Kind => 4;
 
@@ -223,7 +255,7 @@ public sealed record QuestMonsterKilledData(ushort QuestId, int Monster, ushort 
 }
 
 /// <summary>Everything is done, so it can be handed in.</summary>
-public sealed record QuestReadyData(ushort QuestId) : QuestChangedData(QuestId)
+public sealed record QuestReadyData(int QuestId) : QuestChangedData(QuestId)
 {
     private protected override byte Kind => 5;
 }
@@ -268,7 +300,7 @@ public sealed record QuestPoolsData(IReadOnlyCollection<DrawnQuests> Pools) : Qu
 /// are <see cref="QuestExperienceData"/> and <see cref="QuestItemReceivedData"/>.
 /// </summary>
 /// <param name="Template">The item, or 0.</param>
-public sealed record QuestRewardData(ushort QuestId, QuestRewardData.Type Reward, int Amount, int Template = 0) : QuestChangedData(QuestId)
+public sealed record QuestRewardData(int QuestId, QuestRewardData.Type Reward, int Amount, int Template = 0) : QuestChangedData(QuestId)
 {
     public enum Type
     {
@@ -344,8 +376,9 @@ public sealed record QuestItemReceivedData(int Template, int Count, int SlotCoun
 }
 
 /// <summary>What the client asks about a quest, outside of the conversations with NPCs.</summary>
+/// <param name="QuestId">See <see cref="QuestNumber"/>.</param>
 /// <param name="Choice">Which reward, for <see cref="ChooseReward"/>.</param>
-public sealed record QuestRequest(byte Kind, ushort QuestId, byte Choice = 0)
+public sealed record QuestRequest(byte Kind, int QuestId, byte Choice = 0)
 {
     /// <summary>It thinks that everything is done, in a quest that no NPC has to receive.</summary>
     public const byte Finish = 1;
@@ -356,6 +389,9 @@ public sealed record QuestRequest(byte Kind, ushort QuestId, byte Choice = 0)
 
     /// <summary>To start one that no NPC gives.</summary>
     public const byte Start = 4;
+
+    /// <summary>Which quests the server adds to the ones in the client's files.</summary>
+    public const byte AddedQuests = 7;
 
     /// <summary>For <see cref="QuestPoolsData"/>.</summary>
     public const byte Pools = 12;
@@ -371,28 +407,13 @@ public sealed record QuestRequest(byte Kind, ushort QuestId, byte Choice = 0)
         byte kind = reader.ReadByte();
         if (size != (kind == ChooseReward ? 5 : 4))
             return null;
-        reader.ReadByte();                              // The list of quests, always 0
-        return new QuestRequest(kind, reader.ReadUInt16LittleEndian(), kind == ChooseReward ? reader.ReadByte() : (byte)0);
+        byte list = reader.ReadByte();
+        return new QuestRequest(kind, QuestNumber.Create(list, reader.ReadUInt16LittleEndian()), kind == ChooseReward ? reader.ReadByte() : (byte)0);
     }
 }
 
 /// <summary>A quest gave another cultivation to the character.</summary>
 public sealed record QuestCultivationData(int CharacterId, int Cultivation) : NumbersData(0xA0, CharacterId, Cultivation);
-
-/// <summary>
-/// What the character stored and what is limited in its quests, besides
-/// <see cref="QuestsData"/>. Only the empty one is understood.
-/// </summary>
-public sealed record QuestStorageData() : GameData(0x1F8)
-{
-    protected override void WriteBody(PacketWriter writer)
-    {
-        writer.WriteInt32LittleEndian(8);
-        writer.WriteBytes([0, 0, 1, 0, 0, 1, 0, 0]);
-        writer.WriteInt32LittleEndian(4);
-        writer.WriteInt32LittleEndian(0);
-    }
-}
 
 /// <summary>Quests of the character's home. The first number is probably the size of the rest, without the last part.</summary>
 public sealed record HomeQuestsData() : GameData(0x1AB)

@@ -25,7 +25,14 @@ public enum QuestGoal
     Collect,
     Talk,
     Reach,
-    Wait
+    Wait,
+
+    // See QuestInfo.IsDecidedByClient. The names are guesses, from the quests that have them.
+    ClanLoyalty = 26,
+    FirstUse = 29,
+    OpenWindow = 30,
+    ClientCondition = 34,
+    ItemOperation = 40
 }
 
 /// <summary>How long until a quest can be done again. The numbers are the ones of the client's data.</summary>
@@ -96,6 +103,7 @@ public sealed record QuestReward
 }
 
 /// <summary>What the client's data says about a quest, or a part of one.</summary>
+/// <param name="Id">See <see cref="QuestNumber"/>.</param>
 public sealed record QuestInfo(int Id, string Name, QuestGoal Goal)
 {
     /// <summary>What the client has room for in the progress of a quest.</summary>
@@ -170,12 +178,15 @@ public sealed record QuestInfo(int Id, string Name, QuestGoal Goal)
     /// The client can start it just by asking, as in the recorded sessions. Many of these are prizes,
     /// such as the one of level 25, so nobody can have the same one again and again.
     /// </summary>
-    public bool CanStartByItself => IsAutomatic && !IsHidden
+    public bool CanStartByItself => IsAutomatic
         && (!IsFree || !HasUnknownConditions && (Period != QuestPeriod.None || IsRecorded && !CanRepeat));
 
-    /// <summary>Asks for nothing after it starts.</summary>
+    /// <summary>Asks for nothing after it starts, or for something that the server can't check.</summary>
     public bool IsFree => Price == 0 && RequiredItems.Count == 0
-        && (Goal == QuestGoal.None && Parts.All(p => p.IsFree) || Goal == QuestGoal.Wait && Wait <= TimeSpan.Zero);
+        && (Goal == QuestGoal.None && Parts.All(p => p.IsFree) || Goal == QuestGoal.Wait && Wait <= TimeSpan.Zero || IsDecidedByClient);
+
+    /// <summary>Only the client knows when it is done, and then it says so. Most of these present something of the game.</summary>
+    public bool IsDecidedByClient => Goal > QuestGoal.Wait;
 
     /// <summary>The client counts it apart from the ones that the player sees.</summary>
     public bool IsHidden { get; init; }

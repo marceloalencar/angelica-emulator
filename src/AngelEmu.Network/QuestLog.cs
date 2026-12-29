@@ -83,16 +83,16 @@ internal sealed class QuestLog
 
     public QuestEntry? Find(int id) => Entries.FirstOrDefault(e => e.Info.Id == id);
 
-    public QuestsData Describe() => new(
-        [.. _active.Select(e => e.Describe())],
-        [.. _finished.Select(f => new FinishedQuest((ushort)f.Key, f.Value))],
-        [.. _times.Select(t => new QuestTime((ushort)t.Key, t.Value))]);
+    public QuestsData Describe() => new(DescribeActive(0), DescribeFinished(0),
+        [.. _times.Where(t => QuestNumber.ListOf(t.Key) == 0).Select(t => new QuestTime((ushort)t.Key, t.Value))]);
+
+    public SecondQuestsData DescribeSecond() => new(DescribeActive(1), DescribeFinished(1));
 
     /// <summary>Does not check the items and the money.</summary>
     public bool CanStart(QuestInfo quest, byte characterClass, byte gender, DateTimeOffset now)
     {
         return quest.IsSupported && Find(quest.Id) == null
-            && _active.Sum(e => e.Info.Weight) + quest.Weight <= Capacity
+            && _active.Where(e => QuestNumber.ListOf(e.Info.Id) == QuestNumber.ListOf(quest.Id)).Sum(e => e.Info.Weight) + quest.Weight <= Capacity
             && _character.Level >= quest.MinLevel && (quest.MaxLevel == 0 || _character.Level <= quest.MaxLevel)
             && HasCultivation(quest.Cultivation) && _character.Reputation >= quest.Reputation
             && (quest.Gender == null || quest.Gender == gender)
@@ -162,6 +162,16 @@ internal sealed class QuestLog
         }
         Store();
         return finished;
+    }
+
+    private List<ActiveQuest> DescribeActive(byte list)
+    {
+        return [.. _active.Where(e => QuestNumber.ListOf(e.Info.Id) == list).Select(e => e.Describe())];
+    }
+
+    private List<FinishedQuest> DescribeFinished(byte list)
+    {
+        return [.. _finished.Where(f => QuestNumber.ListOf(f.Key) == list).Select(f => new FinishedQuest((ushort)f.Key, f.Value))];
     }
 
     /// <returns>The parent, when it also ends now.</returns>

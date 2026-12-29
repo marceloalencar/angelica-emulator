@@ -1064,8 +1064,9 @@ public sealed partial class LoginTests : IAsyncLifetime
             new(603, "Endless prize", QuestGoal.Wait) { IsAutomatic = true, CanRepeat = true, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
             new(604, "Prize for something", QuestGoal.Wait) { IsAutomatic = true, HasUnknownConditions = true, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
             new(605, "Prize of level 2", QuestGoal.Wait) { IsAutomatic = true, MinLevel = 2, EndsAtNpc = false, Reward = new QuestReward { Money = 1000 } },
-            new(601, "Hidden", QuestGoal.Talk) { IsAutomatic = true, IsHidden = true },
-            new(602, "Asked by the client", QuestGoal.Talk) { IsAutomatic = true }];
+            new(601, "Given by nobody", QuestGoal.Talk),
+            new(602, "Asked by the client", QuestGoal.Talk) { IsAutomatic = true, IsHidden = true },
+            new(QuestNumber.Create(1, 600), "Of the second list", QuestGoal.FirstUse) { IsAutomatic = true, IsHidden = true, EndsAtNpc = false, Reward = new QuestReward { Reputation = 200 } }];
         GameCatalog catalog = new(CharacterRules.Default,
             new Dictionary<int, ItemInfo> { [1] = new(1, ItemKind.Other, 10, 1, 1), [2] = new(2, ItemKind.Other, 1, 0, 0), [3] = new(3, ItemKind.Other, 1, 0, 0) },
             new Dictionary<int, MonsterInfo>(),
@@ -1146,7 +1147,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "02" + "00" + "9001")));
         Assert.Equal("6A00" + "04000000" + "03" + "00" + "9001", await WaitForAsync(again, "6A00"));
 
-        // Of the ones that the client asks for, not what is hidden, or a prize that it can't have.
+        // Of the ones that the client asks for, not what an NPC should give, or a prize that it can't have.
         foreach (string id in new[] { "5902", "5B02", "5C02", "5D02", "5A02" })
             await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "04" + "00" + id)));
         Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "5A02", await WaitForAsync(again, "6A00"));
@@ -1158,6 +1159,13 @@ public sealed partial class LoginTests : IAsyncLifetime
         Assert.Equal("9F00" + "E8030000" + "1A04000000000000", await WaitForAsync(again, "9F00", "6A00"));
         Assert.StartsWith("6A00" + "0B000000" + "02" + "00" + "5802", await WaitForAsync(again, "6A00"));
         await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "04" + "00" + "5802")));
+
+        // The second list has another one with the same number, and only the client knows when it is done.
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "04" + "01" + "5802")));
+        Assert.StartsWith("6A00" + "0F000000" + "01" + "01" + "5802", await WaitForAsync(again, "6A00"));
+        await again.SendAsync(again.Encrypt(GameMessage("6A02" + "04000000" + "01" + "01" + "5802")));
+        Assert.Equal("9D00" + "C8000000" + "C8000000", await WaitForAsync(again, "9D00", "6A00"));
+        Assert.StartsWith("6A00" + "0B000000" + "02" + "01" + "5802", await WaitForAsync(again, "6A00"));
 
         // Done once, so not again.
         await again.SendAsync(again.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "2C010000" + new string('0', 24))));
@@ -1413,7 +1421,9 @@ public sealed partial class LoginTests : IAsyncLifetime
 
         Assert.Equal("9D00" + "C8000000" + "C8000000", await WaitForAsync(client, "9D00"));
         long before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24))));
+        // The client may ask twice before the answer. The second time does nothing.
+        for (int i = 0; i < 2; i++)
+            await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24))));
         string given = await WaitForAsync(client, "9C00", "6A00" + "0F");
         if (given.StartsWith("9C00", StringComparison.Ordinal))
             Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BD02", await WaitForAsync(client, "6A00" + "0F"));

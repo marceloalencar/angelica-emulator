@@ -17,6 +17,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using AngelEmu.Network;
 using AngelEmu.Protocol;
+using AngelEmu.Protocol.Packets;
 using Microsoft.Win32.SafeHandles;
 
 namespace AngelEmu.Server;
@@ -60,7 +61,7 @@ public sealed class ClientQuests : IDisposable
 
     // Only some quests have something here, such as what depends on the character's home, title or
     // achievements. The prizes that the official server gave in the recorded sessions have nothing.
-    private static readonly Range[] UnknownConditions = [0x111..0x115, 0x1C4..0x1C8, 0x250..0x278, 0x3AB..0x447, 0x44B..0x45F, 0x463..0x58D];
+    private static readonly Range[] UnknownConditions = [0x111..0x115, 0x250..0x278, 0x3AB..0x447, 0x44B..0x45F, 0x463..0x58D];
 
     private const int RequiredItems = 0x1D8;
     private const int GivenItems = 0x1DC;
@@ -91,7 +92,8 @@ public sealed class ClientQuests : IDisposable
                 long end = i + 1 < count ? BinaryPrimitives.ReadUInt32LittleEndian(positions.AsSpan(4 * i + 4)) : length;
                 if (end - position < FixedSize || end > length || end - position > int.MaxValue)
                     throw new InvalidDataException("tasks.data is damaged.");
-                _places[ReadInt32(Read(position + 2, 4), 0)] = (position, (int)(end - position));
+                byte[] start = Read(position, 6);
+                _places[QuestNumber.Create(start[0], ReadInt32(start, 2))] = (position, (int)(end - position));
             }
         }
         catch
@@ -109,6 +111,7 @@ public sealed class ClientQuests : IDisposable
         return path == null ? null : new ClientQuests(path);
     }
 
+    /// <summary>See <see cref="QuestNumber"/>.</summary>
     public IReadOnlyCollection<int> Ids => _places.Keys;
 
     /// <returns>Null when it does not exist, is a part of another or can't be understood.</returns>
@@ -122,13 +125,18 @@ public sealed class ClientQuests : IDisposable
             {
                 Cursor cursor = new(Read(place.Position, place.Size));
                 QuestInfo quest = ReadQuest(cursor);
-                return cursor.Position == place.Size ? quest : null;
+                if (cursor.Position != place.Size)
+                    return null;
+                // The server can't check these, so nobody can have the reward again and again.
+                return DependsOnClient(quest) && (quest.CanRepeat || !quest.IsRecorded) ? quest with { IsSupported = false } : quest;
             }
             catch (Exception e) when (e is InvalidDataException or ArgumentException or OverflowException)
             {
                 return null;
             }
         });
+
+        static bool DependsOnClient(QuestInfo quest) => quest.IsDecidedByClient || quest.Parts.Any(DependsOnClient);
     }
 
     public void Dispose() => _file.Dispose();
@@ -189,12 +197,12 @@ public sealed class ClientQuests : IDisposable
         QuestGoal goal = (QuestGoal)Number(0x591);
         List<QuestKill> kills = ReadKills(data, lists[Kills], Number(Kills));
         List<QuestArea> areas = ReadAreas(data, lists[Areas], Number(Areas));
-        return new QuestInfo(id, ReadName(data.AsSpan(start + 6, 60), (ushort)id), goal)
+        return new QuestInfo(QuestNumber.Create(data[start], id), ReadName(data.AsSpan(start + 6, 60), (ushort)id), goal)
         {
             IsSupported = Enum.IsDefined(goal) && (goal == QuestGoal.None || children.Count == 0) && children.All(c => c.IsSupported)
                 && !hasOtherRewards && AsksForSomething()
                 && id is > 0 and <= ushort.MaxValue
-                && data[start] == 0 && data[start + 1] == 0         // Of another list
+                && data[start] <= 1 && data[start + 1] == 0         // Of another list
                 && kills.Count <= QuestInfo.MaxKills
                 && Number(0x7C) == 0                                // Only at certain times
                 && Number(0x9C) <= 1                                // Several times in each period

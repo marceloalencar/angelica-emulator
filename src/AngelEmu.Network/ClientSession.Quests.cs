@@ -28,12 +28,28 @@ internal sealed partial class ClientSession
 
     private QuestLog? _quests;
 
+    // The client keeps asking for the ones that it can start by itself, and the log only needs to say it once.
+    private readonly HashSet<int> _refusedQuests = [];
+
     private void HandleQuest(QuestRequest request)
     {
         switch (request.Kind)
         {
+            // The client may ask twice, before it knows about the first answer.
+            case QuestRequest.Start when _quests!.Find(request.QuestId) != null:
+                break;
+
             case QuestRequest.Start when catalog.FindQuest(request.QuestId) is { CanStartByItself: true } quest:
                 StartQuest(quest);
+                break;
+
+            case QuestRequest.Start:
+                if (_refusedQuests.Add(request.QuestId))
+                    logger.LogInformation("Quest {Quest} cannot start by itself", request.QuestId);
+                break;
+
+            // There are none, and the client does not need to know.
+            case QuestRequest.AddedQuests:
                 break;
 
             case QuestRequest.Abandon:
@@ -137,13 +153,16 @@ internal sealed partial class ClientSession
         if (!_quests!.CanStart(quest, info.Class, info.Gender, now)
             || !quest.RequiredItems.All(Has) || !_inventory!.HasRoomFor(quest.GivenItems) || !TryPay(quest.Price))
         {
-            logger.LogInformation("Character {Name} cannot start quest {Quest}, {Title}{Reason}", character.Name, quest.Id, quest.Name,
-                quest.IsSupported ? "" : ", which needs something that is not supported yet");
+            if (!quest.CanStartByItself || _refusedQuests.Add(quest.Id))
+            {
+                logger.LogInformation("Character {Name} cannot start quest {Quest}, {Title}{Reason}", character.Name, quest.Id, quest.Name,
+                    quest.IsSupported ? "" : ", which needs something that is not supported yet");
+            }
             return false;
         }
         _quests.Start(quest, now);
         logger.LogInformation("Character {Name} started quest {Quest}, {Title}", character.Name, quest.Id, quest.Name);
-        Post(new GameDataPacket(new QuestStartedData((ushort)quest.Id, now)));
+        Post(new GameDataPacket(new QuestStartedData(quest.Id, now)));
         Give(quest.GivenItems.Where(i => Random.Shared.NextDouble() < i.Chance));
         return true;
     }
@@ -154,7 +173,7 @@ internal sealed partial class ClientSession
             return;
         IEnumerable<QuestItem> items = _quests.Entries.Where(e => IsPartOf(e, entry)).SelectMany(e => e.Info.ItemsInTheEnd.Concat(e.Info.GivenItems)).ToList();
         _quests.Abandon(entry);
-        Post(new GameDataPacket(new QuestAbandonedData((ushort)id)));
+        Post(new GameDataPacket(new QuestAbandonedData(id)));
 
         // The common ones may have come from somewhere else.
         Take(items.Where(i => !i.IsCommon).Select(i => i with { Count = int.MaxValue }));
@@ -204,7 +223,7 @@ internal sealed partial class ClientSession
         List<QuestInfo> finished = _quests!.Finish(entry, now);
         // In this order in a recorded server.
         Reward(quest, items);
-        Post(new GameDataPacket(new QuestCompletedData((ushort)quest.Id, now)));
+        Post(new GameDataPacket(new QuestCompletedData(quest.Id, now)));
         foreach (QuestInfo done in finished)
         {
             logger.LogInformation("Character {Name} finished quest {Quest}, {Title}", character.Name, done.Id, done.Name);
@@ -228,7 +247,7 @@ internal sealed partial class ClientSession
     {
         Character character = _character!;
         QuestReward reward = quest.Reward;
-        ushort id = (ushort)quest.Id;
+        int id = quest.Id;
         if (reward.Money > 0)
         {
             AddMoney(character, reward.Money);
@@ -280,7 +299,7 @@ internal sealed partial class ClientSession
                 {
                     entry.Kills[i]++;
                     _quests.Store();
-                    Post(new GameDataPacket(new QuestMonsterKilledData((ushort)entry.Info.Id, monster, entry.Kills[i])));
+                    Post(new GameDataPacket(new QuestMonsterKilledData(entry.Info.Id, monster, entry.Kills[i])));
                 }
                 if (kill.Drop is QuestItem drop && !Has(drop) && Random.Shared.NextDouble() < drop.Chance)
                     Give([drop with { Count = 1 }]);
@@ -311,7 +330,7 @@ internal sealed partial class ClientSession
     {
         entry.IsReady = true;
         _quests!.Store();
-        Post(new GameDataPacket(new QuestReadyData((ushort)entry.Info.Id)));
+        Post(new GameDataPacket(new QuestReadyData(entry.Info.Id)));
         if (!entry.Info.EndsAtNpc && !entry.Info.EndsWithChoice && IsDone(entry))
             FinishQuest(entry, 0);
     }
