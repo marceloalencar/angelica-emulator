@@ -73,7 +73,7 @@ internal sealed partial class World
         if (_evenTick)
         {
             AdvanceBuffs(now);
-            Recover();
+            Recover(now);
             UpdateTeams(now);
         }
     }
@@ -325,7 +325,7 @@ internal sealed partial class World
         return Math.Max(1, (int)(damage * (1 - defense / (defense + Math.Max(1f, 40f * attackerLevel - 25)))));
     }
 
-    private void Recover()
+    private void Recover(long now)
     {
         foreach (Presence player in _characters.Values)
         {
@@ -334,6 +334,7 @@ internal sealed partial class World
             if (player.Fighter.RecoverGenie() is GenieEnergyData energy)
                 player.Session.Post(new GameDataPacket(energy));
             ShowFighting(player);
+            Forgive(player, now);
         }
     }
 

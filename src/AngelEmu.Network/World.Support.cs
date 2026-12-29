@@ -180,6 +180,8 @@ internal sealed partial class World
             to.Session.Post(new GameDataPacket(DescribeTeamState(player)));
         if (player.IsInPvp)
             to.Session.Post(new GameDataPacket(new PvpEnabledData(player.Id)));
+        if (DescribeGuilt(player) is GameData guilt)
+            to.Session.Post(new GameDataPacket(guilt));
         if (player.Pose is ushort pose)
             to.Session.Post(new GameDataPacket(new PoseData(player.Id, pose)));
         // Whoever of the two appears last completes it.

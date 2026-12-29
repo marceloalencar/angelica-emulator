@@ -70,6 +70,16 @@ internal sealed class Fighter(CharacterStats stats, int level, int? health, int?
     /// <summary>When it last hit or was hit, as in <see cref="Environment.TickCount64"/>.</summary>
     public long LastFight { get; set; } = long.MinValue / 2;
 
+    /// <summary>It attacked a player who had done nothing. As in <see cref="Environment.TickCount64"/>, or null.</summary>
+    public long? InvaderUntil { get; set; }
+
+    /// <summary>How many of them it killed, until <see cref="MurdererUntil"/>.</summary>
+    public int Murders { get; set; }
+    public DateTime MurdererUntil { get; set; }
+
+    /// <summary>Anyone who accepts to fight can attack it freely.</summary>
+    public bool IsGuilty => InvaderUntil != null || Murders > 0;
+
     /// <summary>A game master that nothing hurts.</summary>
     public bool IsInvincible { get; set; }
 

@@ -73,6 +73,8 @@ internal sealed partial class ClientSession
             catalog.Rules.GetStats(_character, _inventory.Equipment), _character.Level, _character.Health, _character.Mana)
         {
             Cultivation = (byte)_character.Cultivation,
+            Murders = _character.Murders,
+            MurdererUntil = _character.MurdererUntil ?? default,
             EquipmentChecksum = _inventory.EquipmentChecksum,
             Genie = DescribeGenie()
         };
@@ -121,6 +123,8 @@ internal sealed partial class ClientSession
             _character.Health = _fighter!.Health;
             _character.Mana = _fighter.Mana;
             _character.Buffs = Buff.Store(_fighter.Buffs, Environment.TickCount64);
+            _character.Murders = _fighter.Murders;
+            _character.MurdererUntil = _fighter.Murders > 0 ? _fighter.MurdererUntil : null;
             _character.LastSeenAt = DateTime.UtcNow;
             characters.Update(_character);
             logger.LogInformation("Character {Name} left the world", _character.Name);

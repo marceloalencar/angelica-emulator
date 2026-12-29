@@ -88,6 +88,10 @@ public sealed class Character
     /// <summary>When it last left the world.</summary>
     public DateTime? LastSeenAt { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
 
+    /// <summary>How many players who had done nothing it killed, and until when that counts.</summary>
+    public int Murders { get; set; }
+    public DateTime? MurdererUntil { get => field is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null; set; }
+
     // Points that the player added to the attributes.
     public int AddedVitality { get; set; }
     public int AddedMagic { get; set; }

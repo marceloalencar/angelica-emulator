@@ -23,6 +23,8 @@ internal sealed partial class World
     private static readonly TimeSpan DuelDelay = TimeSpan.FromSeconds(3);
     private const long MaxDuelTime = 600_000;
     private const float MaxDuelDistance = 60;
+    private static readonly TimeSpan InvaderTime = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan MurdererTime = TimeSpan.FromHours(1);
 
     private readonly List<Duel> _duels = [];
 
@@ -114,12 +116,12 @@ internal sealed partial class World
     }
 
     /// <summary>If the player can attack others, who can then attack it too.</summary>
-    /// <returns>False while it fights, since it can't leave then.</returns>
+    /// <returns>False while it fights or is guilty, since it can't leave then.</returns>
     public bool SetPvp(int characterId, ClientSession session, bool isEnabled)
     {
         lock (_lock)
         {
-            if (Find(characterId, session) is not Presence player || !isEnabled && player.Fighter.IsFighting)
+            if (Find(characterId, session) is not Presence player || !isEnabled && (player.Fighter.IsFighting || player.Fighter.IsGuilty))
                 return false;
             player.IsInPvp = isEnabled;
             ShowToAll(player, isEnabled ? new PvpEnabledData(characterId) : new PvpDisabledData(characterId));
@@ -134,9 +136,11 @@ internal sealed partial class World
             && player.Visible.FirstOrDefault(c => c.Id == targetId) is { Fighter.IsDead: false } rival
             && (player.IsInPvp && rival.IsInPvp && (player.Team == null || player.Team != rival.Team)
                     && !_catalog.IsSafe(player.Position) && !_catalog.IsSafe(rival.Position)
-                || _duels.Any(d => d.HasStarted && d.Has(player) && d.Other(player) == rival))
+                || IsDuel(player, rival))
             && MeasureCombat(player, rival.Position) <= distance ? rival : null;
     }
+
+    private bool IsDuel(Presence player, Presence rival) => _duels.Any(d => d.HasStarted && d.Has(player) && d.Other(player) == rival);
 
     /// <summary>When the client says that it is there. The official server also waits for it.</summary>
     public void EnterSafeZone(int characterId, ClientSession session)
@@ -164,6 +168,57 @@ internal sealed partial class World
         player.Session.Post(new GameDataPacket(new SafeZoneLeftData(player.Id)));
     }
 
+    /// <summary>The color of the name comes from it: red for who killed, even if it also attacked. Null for nothing.</summary>
+    private static GameData? DescribeGuilt(Presence player)
+    {
+        // The client has three tones of red.
+        return player.Fighter.Murders > 0 ? new MurdererData(player.Id, (byte)Math.Min(player.Fighter.Murders - 1, 2))
+            : player.Fighter.InvaderUntil != null ? new InvaderData(player.Id) : null;
+    }
+
+    /// <summary>For who comes back before it was forgiven.</summary>
+    private static void ShowOwnGuilt(Presence player)
+    {
+        if (DescribeGuilt(player) is GameData guilt)
+            player.Session.Post(new GameDataPacket(new PvpEnabledData(player.Id), guilt, DescribeMurdererTime(player.Fighter)));
+    }
+
+    private static MurdererTimeData DescribeMurdererTime(Fighter fighter)
+    {
+        return new MurdererTimeData((int)Math.Clamp((fighter.MurdererUntil - DateTime.UtcNow).TotalSeconds, 0, int.MaxValue));
+    }
+
+    /// <summary>After it attacked a player who is not guilty.</summary>
+    private static void Accuse(Presence attacker, bool killed)
+    {
+        Fighter fighter = attacker.Fighter;
+        if (killed)
+        {
+            fighter.Murders++;
+            fighter.MurdererUntil = (fighter.MurdererUntil > DateTime.UtcNow ? fighter.MurdererUntil : DateTime.UtcNow) + MurdererTime;
+            ShowToAll(attacker, DescribeGuilt(attacker)!);
+            attacker.Session.Post(new GameDataPacket(DescribeMurdererTime(fighter)));
+            return;
+        }
+        bool wasGuilty = fighter.IsGuilty;
+        fighter.InvaderUntil = Environment.TickCount64 + (long)InvaderTime.TotalMilliseconds;
+        if (!wasGuilty)
+            ShowToAll(attacker, DescribeGuilt(attacker)!);
+    }
+
+    private static void Forgive(Presence player, long now)
+    {
+        Fighter fighter = player.Fighter;
+        if (!fighter.IsGuilty)
+            return;
+        if (now >= fighter.InvaderUntil)
+            fighter.InvaderUntil = null;
+        if (DateTime.UtcNow >= fighter.MurdererUntil)
+            fighter.Murders = 0;
+        if (!fighter.IsGuilty)
+            ShowToAll(player, new InvaderEndedData(player.Id));
+    }
+
     /// <param name="describe">Tells the attacker about the hit, from what remained of the damage.</param>
     private void HitRival(Presence attacker, Presence rival, int damage, bool isMagic, Func<int, GameDataPacket> describe,
         Func<int, GameData> describeToRival, Func<int, GameData> describeToOthers)
@@ -171,7 +226,12 @@ internal sealed partial class World
         attacker.Fighter.StartFight();
         damage = Reduce(damage, isMagic ? rival.Fighter.Stats.MagicDefense : rival.Fighter.Stats.Defense, attacker.Fighter.Level);
         attacker.Session.Post(describe(damage));
+        bool isInnocent = !rival.Fighter.IsGuilty && !IsDuel(attacker, rival);
+        if (isInnocent)
+            Accuse(attacker, false);
         Hurt(attacker.Id, rival, damage, Environment.TickCount64, describeToRival, describeToOthers, attacker);
+        if (isInnocent && rival.Fighter.IsDead)
+            Accuse(attacker, true);
         if (attacker.TargetId == rival.Id)
             attacker.Session.Post(new GameDataPacket(DescribeStatus(rival, rival.TargetId ?? -1)));
     }

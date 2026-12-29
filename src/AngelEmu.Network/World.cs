@@ -74,9 +74,13 @@ internal sealed partial class World
             if (_characters.TryGetValue(characterId, out Presence? old))
                 Remove(old);
 
-            Presence entering = new(characterId, session, fighter) { Position = position, Direction = direction, WearsFashion = wearsFashion };
+            Presence entering = new(characterId, session, fighter)
+            {
+                Position = position, Direction = direction, WearsFashion = wearsFashion, IsInPvp = fighter.Murders > 0
+            };
             _characters.Add(characterId, entering);
             EnterSafeZone(entering);
+            ShowOwnGuilt(entering);
             Appear(entering, true);
             TellFriends(entering, true);
         }
