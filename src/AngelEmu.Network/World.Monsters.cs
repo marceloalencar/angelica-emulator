@@ -44,7 +44,11 @@ internal sealed partial class World
     private const int MinAnimationPause = 2000;
     private const int MaxAnimationPause = 6000;
 
+    // Between the times that it looks for items that must disappear.
+    private const long ItemCheckTime = 5000;
+
     private bool _evenTick;
+    private long _nextItemCheck;
 
     private void Tick(long now)
     {
@@ -75,6 +79,12 @@ internal sealed partial class World
             AdvanceBuffs(now);
             Recover(now);
             UpdateTeams(now);
+            if (now >= _nextItemCheck)
+            {
+                _nextItemCheck = now + ItemCheckTime;
+                foreach (Presence player in _characters.Values)
+                    player.Session.RemoveExpired(player.Id);
+            }
         }
     }
 

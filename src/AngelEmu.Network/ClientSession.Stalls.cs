@@ -85,7 +85,7 @@ internal sealed partial class ClientSession
                 return;
             }
             cost += item.IsWanted ? (long)item.Price * item.Count : 0;
-            items.Add(item with { Data = owned?.Data ?? [] });
+            items.Add(item with { Data = owned?.Data ?? [], Expires = owned?.Expires ?? 0 });
         }
         if (cost > character.Money)
             Refuse(RefusalReason.NotEnoughMoney);
@@ -116,7 +116,8 @@ internal sealed partial class ClientSession
                     if (FindPlace(deal) is not (ushort position, ushort slot) || done.Exists(d => d.Position == position))
                         return false;
                     done.Add(deal with { Position = position });
-                    given.Add(new TradedItem(slot, deal.Template, deal.Count, seller._inventory!.Find(Bag.Inventory, slot)?.Data ?? []));
+                    BagItem? sold = seller._inventory!.Find(Bag.Inventory, slot);
+                    given.Add(new TradedItem(slot, deal.Template, deal.Count, sold?.Data ?? []) { Expires = sold?.Expires ?? 0 });
                     price += (long)stall.Items[position].Price * deal.Count;
                 }
                 if (price > buyer._character!.Money || price + seller._character!.Money > MoneyData.Limit
@@ -135,7 +136,7 @@ internal sealed partial class ClientSession
                         : new ItemLostData(Bag.Inventory, (byte)i.Slot, i.Count, i.Template, ItemLostReason.Dropped)),
                     new MoneyData(seller._character.Money)]));
                 buyer.Post(new GameDataPacket(new ItemsPurchasedData((int)price, [.. ofBuyer.Received.Select(
-                    r => new PurchasedItem(r.Template, r.Count, r.Slot, (byte)done.Find(d => d.Template == r.Template).Position))], true),
+                    r => new PurchasedItem(r.Template, r.Count, r.Slot, (byte)done.Find(d => d.Template == r.Template).Position, r.Expires))], true),
                     new MoneyData(buyer._character.Money)));
                 return true;
             }

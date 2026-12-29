@@ -40,7 +40,8 @@ public enum QuestPeriod
 
 /// <param name="IsCommon">It goes with the other items. The others have their own bag.</param>
 /// <param name="Chance">From 0 to 1.</param>
-public readonly record struct QuestItem(int Template, int Count, bool IsCommon = true, float Chance = 1);
+/// <param name="Lasts">In seconds, from when the character receives it. 0 for ever.</param>
+public readonly record struct QuestItem(int Template, int Count, bool IsCommon = true, float Chance = 1, int Lasts = 0);
 
 /// <param name="Count">How many to kill, or 0 when only what it leaves matters.</param>
 /// <param name="Drop">What the monster only leaves for who has the quest, and how many are needed.</param>

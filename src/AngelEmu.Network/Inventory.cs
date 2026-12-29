@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 using System.Buffers.Binary;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AngelEmu.Persistence;
 using AngelEmu.Protocol.Packets;
 
@@ -50,7 +51,7 @@ public sealed class Inventory
             // From before the server knew the attributes of the arrows.
             if (data.Length == 0 && catalog.FindItem(item.Template) is { Kind: ItemKind.Ammunition } arrows)
                 data = arrows.CreateData();
-            _bags[(int)item.Bag][item.Slot] = new BagItem(item.Slot, item.Template, item.Count, data);
+            _bags[(int)item.Bag][item.Slot] = new BagItem(item.Slot, item.Template, item.Count, data) { Expires = item.Expires };
         }
     }
 
@@ -139,11 +140,12 @@ public sealed class Inventory
     /// <returns>The slots that changed and how many each one received, or null when they don't fit.</returns>
     /// <param name="made">By a player, which may give it sockets.</param>
     /// <param name="data">Its attributes, or null for a new one.</param>
-    public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory, bool made = false, byte[]? data = null)
+    /// <param name="expires">See <see cref="BagItem.Expires"/>.</param>
+    public List<ItemReceivedData>? TryAdd(int template, int count, Bag bag = Bag.Inventory, bool made = false, byte[]? data = null, int expires = 0)
     {
         data ??= made && _catalog.FindItem(template) is { Sockets.Count: > 0 } info
             ? info.CreateData(Math.Max(0, Drop.Pick(info.Sockets, Random.Shared))) : null;
-        List<ItemReceivedData>? received = TryPut(_bags[(int)bag], bag, template, count, data);
+        List<ItemReceivedData>? received = TryPut(_bags[(int)bag], bag, template, count, data, expires);
         if (received != null)
             Store();
         return received;
@@ -166,7 +168,7 @@ public sealed class Inventory
         List<ItemReceivedData> received = [];
         foreach (TradedItem item in taken)
         {
-            if (TryPut(items, Bag.Inventory, item.Template, item.Count, item.Data) is not List<ItemReceivedData> changes)
+            if (TryPut(items, Bag.Inventory, item.Template, item.Count, item.Data, item.Expires) is not List<ItemReceivedData> changes)
                 return null;
             received.AddRange(changes);
         }
@@ -183,8 +185,9 @@ public sealed class Inventory
     /// <param name="Received">The slots that received something.</param>
     public sealed record Exchanged(SortedDictionary<int, BagItem> Items, List<ItemReceivedData> Received);
 
+    /// <summary>The items that disappear at different times stay in different slots.</summary>
     /// <param name="data">Its attributes, or null for a new one.</param>
-    private List<ItemReceivedData>? TryPut(SortedDictionary<int, BagItem> items, Bag bag, int template, int count, byte[]? data)
+    private List<ItemReceivedData>? TryPut(SortedDictionary<int, BagItem> items, Bag bag, int template, int count, byte[]? data, int expires)
     {
         if (count <= 0 || _catalog.FindItem(template) is not ItemInfo info)
             return null;
@@ -196,12 +199,12 @@ public sealed class Inventory
             for (byte slot = 0; slot < SlotsOf(bag) && missing > 0; slot++)
             {
                 BagItem? item = items.GetValueOrDefault(slot);
-                if (pass == 0 ? item?.Template != template : item != null)
+                if (pass == 0 ? item?.Template != template || item.Expires != expires : item != null)
                     continue;
                 int added = Math.Min(missing, info.StackLimit - (item?.Count ?? 0));
                 if (added <= 0)
                     continue;
-                received.Add(new ItemReceivedData(template, added, (item?.Count ?? 0) + added, bag, slot));
+                received.Add(new ItemReceivedData(template, added, (item?.Count ?? 0) + added, bag, slot) { Expires = expires });
                 missing -= added;
             }
         }
@@ -211,7 +214,7 @@ public sealed class Inventory
         foreach (ItemReceivedData change in received)
         {
             items[change.Slot] = new BagItem(change.Slot, template, change.SlotCount,
-                items.GetValueOrDefault(change.Slot)?.Data ?? data ?? info.CreateData());
+                items.GetValueOrDefault(change.Slot)?.Data ?? data ?? info.CreateData()) { Expires = expires };
         }
         return received;
     }
@@ -343,6 +346,18 @@ public sealed class Inventory
         return removed;
     }
 
+    /// <summary>Takes from all the bags what does not exist anymore.</summary>
+    /// <param name="now">In seconds since 1970.</param>
+    public List<(Bag Bag, BagItem Item)> RemoveExpired(long now)
+    {
+        List<(Bag Bag, BagItem Item)> expired = [.. Enum.GetValues<Bag>().SelectMany(b => this[b].Where(i => i.Expires != 0 && i.Expires <= now).Select(i => (b, i)))];
+        foreach ((Bag bag, BagItem item) in expired)
+            Set(bag, item.Slot, null);
+        if (expired.Count > 0)
+            Store();
+        return expired;
+    }
+
     /// <summary>The slots change places. Any of them may be empty.</summary>
     public bool TryExchange(int slot, int other) => TryExchange(Bag.Inventory, slot, Bag.Inventory, other);
 
@@ -366,7 +381,7 @@ public sealed class Inventory
             || Find(bag, from) is not BagItem item || item.Count < count || !CanBeIn(toBag, item))
             return false;
         BagItem? target = Find(toBag, to);
-        if (target != null && (target.Template != item.Template
+        if (target != null && (target.Template != item.Template || target.Expires != item.Expires
             || target.Count + (long)count > (_catalog.FindItem(item.Template)?.StackLimit ?? 1)))
             return false;
         Set(bag, from, item with { Count = item.Count - count });
@@ -398,7 +413,8 @@ public sealed class Inventory
     /// <returns>How many went there.</returns>
     public int AddToEquipment(int slot, int equipmentSlot)
     {
-        if (Find(Bag.Inventory, slot) is not BagItem item || Find(Bag.Equipment, equipmentSlot) is not BagItem worn || worn.Template != item.Template)
+        if (Find(Bag.Inventory, slot) is not BagItem item || Find(Bag.Equipment, equipmentSlot) is not BagItem worn || worn.Template != item.Template
+            || worn.Expires != item.Expires)
             return 0;
         int added = Math.Min(item.Count, (_catalog.FindItem(item.Template)?.StackLimit ?? 1) - worn.Count);
         if (added <= 0)
@@ -445,9 +461,11 @@ public sealed class Inventory
     private void Store()
     {
         _character.Items = JsonSerializer.Serialize(Enum.GetValues<Bag>().SelectMany(
-            bag => this[bag].Select(i => new StoredItem(bag, i.Slot, i.Template, i.Count, i.Data))));
+            bag => this[bag].Select(i => new StoredItem(bag, i.Slot, i.Template, i.Count, i.Data, i.Expires))));
     }
 
     /// <param name="Data">Null when it was added by hand without it.</param>
-    private sealed record StoredItem(Bag Bag, int Slot, int Template, int Count, byte[]? Data);
+    /// <param name="Expires">Not there when the item never does.</param>
+    private sealed record StoredItem(Bag Bag, int Slot, int Template, int Count, byte[]? Data,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Expires = 0);
 }

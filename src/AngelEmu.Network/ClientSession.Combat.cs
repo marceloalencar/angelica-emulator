@@ -111,7 +111,7 @@ internal sealed partial class ClientSession
     }
 
     /// <summary>An item that someone of the team picked up for this character. Does not wait for anything.</summary>
-    public void Receive(int characterId, int template, int count, byte[]? data = null)
+    public void Receive(int characterId, int template, int count, byte[]? data = null, int expires = 0)
     {
         _ = Task.Run(() =>
         {
@@ -119,7 +119,7 @@ internal sealed partial class ClientSession
             {
                 if (!_inWorld || _character is not Character character || character.Id != characterId)
                     return;
-                if (Keep(template, count, data) is GameDataPacket received)
+                if (Keep(template, count, data, expires) is GameDataPacket received)
                 {
                     Post(received);
                     characters.Update(character);
@@ -127,7 +127,7 @@ internal sealed partial class ClientSession
                 else
                 {
                     Refuse(RefusalReason.BagIsFull);
-                    world.Drop(characterId, this, template, count, data);
+                    world.Drop(characterId, this, template, count, data, expires);
                 }
             }
         });

@@ -34,18 +34,19 @@ internal sealed partial class World
 
     /// <summary>Leaves an item near the character, for anyone to take.</summary>
     /// <param name="data">Its attributes, or null for a new one.</param>
-    public void Drop(int characterId, ClientSession session, int template, int count, byte[]? data = null)
+    /// <param name="expires">See <see cref="BagItem.Expires"/>.</param>
+    public void Drop(int characterId, ClientSession session, int template, int count, byte[]? data = null, int expires = 0)
     {
         lock (_lock)
         {
             if (Find(characterId, session) is Presence player)
-                AddItems(player.Position, [(template, count, data)]);
+                AddItems(player.Position, [(template, count, data, expires)]);
         }
     }
 
     /// <summary>Takes an item from the ground, for the character or for someone else of its team.</summary>
-    /// <param name="keep">Puts the item in the bag, from its template, count and attributes. Null when it does not fit.</param>
-    public void PickUp(int characterId, ClientSession session, int itemId, Func<int, int, byte[]?, GameDataPacket?> keep)
+    /// <param name="keep">Puts the item in the bag, from its template, count, attributes and end. Null when it does not fit.</param>
+    public void PickUp(int characterId, ClientSession session, int itemId, Func<int, int, byte[]?, int, GameDataPacket?> keep)
     {
         lock (_lock)
         {
@@ -56,7 +57,7 @@ internal sealed partial class World
 
             Presence[] team = player.Team?.Mode == PickUpMode.Random ? FindTeamNear(player) : [player];
             Presence receiver = team[Random.Shared.Next(team.Length)];
-            GameDataPacket? received = receiver == player ? keep(ground.Item.Template, ground.Count, ground.Data) : null;
+            GameDataPacket? received = receiver == player ? keep(ground.Item.Template, ground.Count, ground.Data, ground.ItemExpires) : null;
             if (receiver == player && received == null)
             {
                 Refuse(player, RefusalReason.BagIsFull);
@@ -72,7 +73,7 @@ internal sealed partial class World
             if (received != null)
                 session.Post(received);     // After it left the ground, as recorded
             else
-                receiver.Session.Receive(receiver.Id, ground.Item.Template, ground.Count, ground.Data);
+                receiver.Session.Receive(receiver.Id, ground.Item.Template, ground.Count, ground.Data, ground.ItemExpires);
             foreach (Presence member in player.Team?.Members.Where(m => m != receiver) ?? [])
                 member.Session.Post(new GameDataPacket(new TeamItemPickedUpData(receiver.Id, ground.Item.Template, ground.Count)));
         }
@@ -86,19 +87,19 @@ internal sealed partial class World
     private void DropItems(Npc npc)
     {
         if (npc.Info is MonsterInfo info)
-            AddItems(npc.Position, info.RollDrops(Random.Shared).Where(t => _catalog.FindItem(t) != null).Select(t => (t, 1, (byte[]?)null)));
+            AddItems(npc.Position, info.RollDrops(Random.Shared).Where(t => _catalog.FindItem(t) != null).Select(t => (t, 1, (byte[]?)null, 0)));
     }
 
-    private void AddItems(Position center, IEnumerable<(int Template, int Count, byte[]? Data)> items)
+    private void AddItems(Position center, IEnumerable<(int Template, int Count, byte[]? Data, int Expires)> items)
     {
-        long expires = Environment.TickCount64 + GroundTime;
-        foreach ((int template, int count, byte[]? data) in items)
+        long gone = Environment.TickCount64 + GroundTime;
+        foreach ((int template, int count, byte[]? data, int expires) in items)
         {
             float x = center.X + (Random.Shared.NextSingle() * 2 - 1) * DropDistance;
             float z = center.Z + (Random.Shared.NextSingle() * 2 - 1) * DropDistance;
             GroundItem item = new(_nextItemId, template, new Position(x, center.Height, z), (byte)Random.Shared.Next(256));
             _nextItemId = _nextItemId == MaxItemId ? FirstItemId : _nextItemId + 1;
-            _items.Add(new Ground(item, count, data, expires));
+            _items.Add(new Ground(item, count, data, expires, gone));
         }
         foreach (Presence player in _characters.Values)
             UpdateVisibleItems(player);
@@ -106,7 +107,7 @@ internal sealed partial class World
 
     private void RemoveOldItems(long now)
     {
-        if (_items.RemoveAll(i => i.Expires <= now) == 0)
+        if (_items.RemoveAll(i => i.Gone <= now) == 0)
             return;
         foreach (Presence player in _characters.Values)
             UpdateVisibleItems(player);
@@ -142,5 +143,7 @@ internal sealed partial class World
         }
     }
 
-    private sealed record Ground(GroundItem Item, int Count, byte[]? Data, long Expires);
+    /// <param name="ItemExpires">See <see cref="BagItem.Expires"/>. An item that nobody took leaves the ground much before.</param>
+    /// <param name="Gone">When it leaves the ground, as in <see cref="Environment.TickCount64"/>.</param>
+    private sealed record Ground(GroundItem Item, int Count, byte[]? Data, int ItemExpires, long Gone);
 }

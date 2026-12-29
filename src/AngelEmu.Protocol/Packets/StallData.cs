@@ -32,6 +32,9 @@ public sealed record StallItem(int Template, ushort Slot, int Count, int Price)
 
     /// <summary>Its attributes.</summary>
     public byte[] Data { get; init; } = [];
+
+    /// <summary>See <see cref="BagItem.Expires"/>.</summary>
+    public int Expires { get; init; }
 }
 
 public sealed record OpenStallRequest(string Name, IReadOnlyList<StallItem> Items)
@@ -109,7 +112,7 @@ public sealed record StallContentData(int CharacterId, int StallId, IReadOnlyLis
             writer.WriteInt32LittleEndian(item.Price);
             if (item.IsWanted)
                 continue;
-            writer.WriteInt32LittleEndian(0);       // Expires: never
+            writer.WriteInt32LittleEndian(item.Expires);
             writer.WriteInt32LittleEndian(0);       // What can be done with it
             writer.WriteUInt16LittleEndian((ushort)item.Data.Length);
             writer.WriteBytes(item.Data);

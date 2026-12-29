@@ -91,7 +91,7 @@ internal sealed partial class ClientSession
         TradedItem item = request.Item;
         BagItem? owned = item.Template == 0 ? null : _inventory!.Find(Bag.Inventory, item.Slot);
         bool isAllowed = owned?.Template == item.Template && catalog.FindItem(item.Template)?.Flags.HasFlag(ItemFlags.CannotTrade) == false;
-        world.AddToTrade(_character!.Id, this, request.TradeId, item with { Data = owned?.Data ?? [] }, isAllowed ? owned!.Count : 0,
+        world.AddToTrade(_character!.Id, this, request.TradeId, item with { Data = owned?.Data ?? [], Expires = owned?.Expires ?? 0 }, isAllowed ? owned!.Count : 0,
             request.Money, _character.Money);
     }
 

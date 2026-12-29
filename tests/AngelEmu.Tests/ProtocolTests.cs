@@ -204,6 +204,8 @@ public class ProtocolTests
         AssertMessage("1900" + "10000000", new RefusedData(RefusalReason.NotEnoughMoney));
         AssertMessage("2A00" + "02" + "03" + "14000000" + "FFFFFFFF" + two + zeros + "05000000" + "FFFFFFFF",
             new BagContentData(Bag.Quest, 3, [new BagItem(1, 2, 5, [])]));
+        AssertMessage("2A00" + "02" + "03" + "14000000" + "FFFFFFFF" + two + at + "05000000" + "FFFFFFFF",
+            new BagContentData(Bag.Quest, 3, [new BagItem(1, 2, 5, []) { Expires = 0x01020304 }]));
         AssertMessage("4300" + "3412" + one + "1000000000000000" + "2000000000000000" + two + "0000",
             new EquipmentChangedData(1, 0x1234, new Dictionary<int, WornItem> { [4] = new(2) }, [5]));
         AssertMessage("A000" + one + two, new QuestCultivationData(1, 2));

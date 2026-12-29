@@ -61,6 +61,36 @@ internal sealed partial class ClientSession
         characters.Update(_character);
     }
 
+    /// <summary>Takes the items whose time ended. Does not wait for anything.</summary>
+    public void RemoveExpired(int characterId)
+    {
+        _ = Task.Run(() =>
+        {
+            lock (_stateLock)
+            {
+                if (_inWorld && _character?.Id == characterId)
+                    RemoveExpired();
+            }
+        });
+    }
+
+    private void RemoveExpired()
+    {
+        List<(Bag Bag, BagItem Item)> expired = _inventory!.RemoveExpired(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        if (expired.Count == 0)
+            return;
+        foreach ((Bag bag, BagItem item) in expired)
+            logger.LogInformation("The time of item {Template} of {Name} ended", item.Template, _character!.Name);
+        // The client does not have the others before opening them.
+        GameData[] lost = [.. expired.Where(e => _isStorageOpen || !Inventory.Storages.Contains(e.Bag))
+            .Select(e => new ItemLostData(e.Bag, (byte)e.Item.Slot, e.Item.Count, e.Item.Template, ItemLostReason.Expired))];
+        if (lost.Length > 0)
+            Post(new GameDataPacket(lost));
+        if (expired.Exists(e => e.Bag == Bag.Equipment))
+            ShowEquipment();
+        characters.Update(_character!);
+    }
+
     private void Repair(RepairRequest request)
     {
         Inventory inventory = _inventory!;

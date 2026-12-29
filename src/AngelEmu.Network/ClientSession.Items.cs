@@ -305,7 +305,7 @@ internal sealed partial class ClientSession
             Post(new GameDataPacket([.. slots.Select(s => new SlotUnlockedData(bag, s))]));
     }
 
-    private GameDataPacket? Keep(int template, int count, byte[]? data = null)
+    private GameDataPacket? Keep(int template, int count, byte[]? data = null, int expires = 0)
     {
         if (template == Money)
         {
@@ -313,7 +313,7 @@ internal sealed partial class ClientSession
                 _character!.Money = (int)Math.Min((long)_character.Money + count, MoneyData.Limit);
             return new GameDataPacket(new MoneyPickedUpData(count), new MoneyData(_character.Money));
         }
-        return _inventory!.TryAdd(template, count, data: data) is List<ItemReceivedData> received ? new GameDataPacket([.. received]) : null;
+        return _inventory!.TryAdd(template, count, data: data, expires: expires) is List<ItemReceivedData> received ? new GameDataPacket([.. received]) : null;
     }
 
     private void Drop(Bag bag, byte slot, int count)
@@ -326,7 +326,7 @@ internal sealed partial class ClientSession
         if (_inventory!.TryRemove(bag, slot, count) is not BagItem item)
             return;
         Post(new GameDataPacket(new ItemLostData(bag, slot, count, item.Template, ItemLostReason.Dropped)));
-        world.Drop(_character!.Id, this, item.Template, count, item.Data);
+        world.Drop(_character!.Id, this, item.Template, count, item.Data, item.Expires);
         if (bag == Bag.Equipment)
             ShowEquipment();
     }

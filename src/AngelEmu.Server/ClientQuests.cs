@@ -318,7 +318,8 @@ public sealed class ClientQuests : IDisposable
     {
         CheckList(data, position, count, ItemSize);
         return [.. Enumerable.Range(0, count).Select(i => position + i * ItemSize).Select(p =>
-            new QuestItem(ReadInt32(data, p), ReadInt32(data, p + 5), data[p + 4] != 0, ReadSingle(data, p + 9)))];
+            new QuestItem(ReadInt32(data, p), ReadInt32(data, p + 5), data[p + 4] != 0, ReadSingle(data, p + 9),
+                Math.Max(0, ReadInt32(data, p + 13))))];
     }
 
     private static List<QuestKill> ReadKills(byte[] data, int position, int count)

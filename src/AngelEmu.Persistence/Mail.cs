@@ -49,5 +49,8 @@ public sealed class Mail
     public int ItemTemplate { get; set; }
     public int ItemCount { get; set; }
     public byte[]? ItemData { get; set; }
+
+    /// <summary>When the item disappears, in seconds since 1970, or 0 for never.</summary>
+    public int ItemExpires { get; set; }
     public int Money { get; set; }
 }

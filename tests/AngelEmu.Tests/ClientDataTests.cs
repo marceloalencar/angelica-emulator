@@ -119,6 +119,25 @@ public sealed class ClientDataTests : IDisposable
     }
 
     [Fact]
+    public void ItemsThatEndAreKeptApart()
+    {
+        Character character = CreateCharacter(5);
+        Inventory inventory = new(character, Items);
+        inventory.TryAdd(1, 5, expires: 2000);
+        inventory.TryAdd(1, 3);
+        Assert.Equal((0, 6, 2000), Assert.Single(inventory.TryAdd(1, 1, expires: 2000)!.Select(r => ((int)r.Slot, r.SlotCount, r.Expires))));
+        inventory.TryAdd(1, 1, expires: 3000);
+        Assert.False(inventory.TryMove(0, 1, 1));
+        Assert.True(inventory.TryMove(0, 5, 2)); // Half of them, which still end
+
+        inventory = new(character, Items);
+        Assert.Equal([(0, 4, 2000), (1, 3, 0), (2, 1, 3000), (5, 2, 2000)], inventory[Bag.Inventory].Select(i => (i.Slot, i.Count, i.Expires)));
+        Assert.Empty(inventory.RemoveExpired(1999));
+        Assert.Equal([0, 5], inventory.RemoveExpired(2000).Select(e => e.Item.Slot));
+        Assert.Equal([1, 2], new Inventory(character, Items)[Bag.Inventory].Select(i => i.Slot));
+    }
+
+    [Fact]
     public void EquipmentNeedsTheRightSlotAndAttributes()
     {
         Character character = CreateCharacter(5);

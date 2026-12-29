@@ -55,9 +55,9 @@ public sealed partial class LoginTests
             Assert.Contains("0000004A" + "00000001" + FirstId, await FindAsync(first, "=8FA5"));
         }
 
-        // The other one gives a weapon, which keeps its attributes.
+        // The other one gives a weapon, which keeps its attributes and its end.
         await SendPacketAsync(second, "8FA4", TradeIds + Traded(3, 4, 1) + NoNumber);
-        await FindAsync(first, "=8FA5");
+        Assert.EndsWith("020102" + NoNumber + End.ToString("X8") + new string('0', 24) + NoNumber, await FindAsync(first, "=8FA5"));
         await SendPacketAsync(first, "8FAA", TradeIds);
         Assert.EndsWith("0000004C" + "00000001" + FirstId + NoNumber + NoNumber, await FindAsync(second, "=8FAB"));
         await SendPacketAsync(second, "8FAA", TradeIds);
@@ -68,13 +68,13 @@ public sealed partial class LoginTests
         Assert.EndsWith("00000050" + "00000001" + FirstId + NoNumber + NoNumber, await FindAsync(first, "=8FAD"));
         Assert.Equal("=8FB00D" + "00000001" + "01" + FirstId + NoNumber, await FindAsync(first, "=8FB0"));
         // Not message 0x51, which makes the client crash.
-        Assert.Equal("1F00" + "03000000" + "00000000" + NoNumber + "01000000" + "01000000" + "00" + "02", await FindAsync(first, "1F00"));
+        Assert.Equal("1F00" + "03000000" + EndNumber + NoNumber + "01000000" + "01000000" + "00" + "02", await FindAsync(first, "1F00"));
         Assert.Equal("5000" + "64000000", await FindAsync(second, "5000"));
 
         await FindAsync(second, "=8FB0");
         Assert.Equal(400, _characters.Find(1)!.Money);
         Assert.Equal(600, _characters.Find(2)!.Money);
-        Assert.Contains("\"Slot\":2,\"Template\":3,\"Count\":1,\"Data\":\"AQI=\"", _characters.Find(1)!.Items);
+        Assert.Contains($"\"Slot\":2,\"Template\":3,\"Count\":1,\"Data\":\"AQI=\",\"Expires\":{End}", _characters.Find(1)!.Items);
         Assert.Contains("\"Slot\":0,\"Template\":1,\"Count\":3", _characters.Find(1)!.Items);
         Assert.Contains("\"Slot\":0,\"Template\":1,\"Count\":2", _characters.Find(2)!.Items);
         Assert.DoesNotContain("\"Template\":3", _characters.Find(2)!.Items);
@@ -143,7 +143,7 @@ public sealed partial class LoginTests
             character.Money = 500;
             character.Items = character.Id == 1
                 ? """[{"Bag":0,"Slot":0,"Template":1,"Count":5},{"Bag":0,"Slot":1,"Template":2,"Count":1}]"""
-                : """[{"Bag":0,"Slot":4,"Template":3,"Count":1,"Data":"AQI="}]""";
+                : $$"""[{"Bag":0,"Slot":4,"Template":3,"Count":1,"Data":"AQI=","Expires":{{End}}}]""";
             prepare?.Invoke(character);
         });
         await SendPacketAsync(first, "8FA1", FirstId + NoNumber + SecondId);

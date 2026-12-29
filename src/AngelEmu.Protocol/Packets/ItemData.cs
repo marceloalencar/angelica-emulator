@@ -18,7 +18,11 @@ namespace AngelEmu.Protocol.Packets;
 // older versions, checked with the sizes that the client expects.
 
 /// <param name="Data">Attributes of this one, in the client's own format. Empty for most items.</param>
-public sealed record BagItem(int Slot, int Template, int Count, byte[] Data);
+public sealed record BagItem(int Slot, int Template, int Count, byte[] Data)
+{
+    /// <summary>When it disappears, in seconds since 1970, or 0 for never.</summary>
+    public int Expires { get; init; }
+}
 
 /// <summary>Everything in a bag.</summary>
 public sealed record BagData(Bag Bag, byte Slots, IReadOnlyList<BagItem> Items) : GameData(0x2B)
@@ -39,7 +43,7 @@ public sealed record BagData(Bag Bag, byte Slots, IReadOnlyList<BagItem> Items) 
         {
             content.WriteInt32LittleEndian(item.Slot);
             content.WriteInt32LittleEndian(item.Template);
-            content.WriteInt32LittleEndian(0);          // Expires: never
+            content.WriteInt32LittleEndian(item.Expires);
             content.WriteInt32LittleEndian(0);          // Flags, such as not being tradable
             content.WriteInt32LittleEndian(item.Count);
             content.WriteUInt16LittleEndian(0);         // Checksum of the data
@@ -106,10 +110,13 @@ public sealed record ItemTakenData(int ItemId, int CharacterId) : GameData(0x98)
 /// <param name="SlotCount">How many are in that slot now.</param>
 public sealed record ItemReceivedData(int Template, int Count, int SlotCount, Bag Bag, byte Slot) : GameData(0x1F)
 {
+    /// <summary>See <see cref="BagItem.Expires"/>.</summary>
+    public int Expires { get; init; }
+
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Template);
-        writer.WriteInt32LittleEndian(0);               // Expires: never
+        writer.WriteInt32LittleEndian(Expires);
         writer.WriteInt32LittleEndian(0);               // Unknown
         writer.WriteInt32LittleEndian(Count);
         writer.WriteInt32LittleEndian(SlotCount);
@@ -128,7 +135,7 @@ public sealed record ItemDetailsData(Bag Bag, BagItem Item) : GameData(0x28)
     {
         writer.WriteBytes([(byte)Bag, (byte)Item.Slot]);
         writer.WriteInt32LittleEndian(Item.Template);
-        writer.WriteInt32LittleEndian(0);               // Expires: never
+        writer.WriteInt32LittleEndian(Item.Expires);
         writer.WriteInt32LittleEndian(0);               // Flags
         writer.WriteInt32LittleEndian(Item.Count);
         writer.WriteInt32LittleEndian(0);               // Only used with one of the flags
@@ -190,7 +197,8 @@ public enum ItemLostReason : byte
 {
     /// <summary>The client only removes it. With 0 it says that a GM destroyed the item.</summary>
     Dropped = 1,
-    Used = 12 // The one in the recorded sessions
+    Used = 12, // The one in the recorded sessions
+    Expired = 13
 }
 
 /// <summary>Some items left a bag.</summary>
@@ -269,7 +277,8 @@ public sealed record EquipmentBrokenData(byte Slot) : GameData(0x44)
     protected override void WriteBody(PacketWriter writer) => writer.WriteBytes([Slot, 0]);     // 1 would destroy it
 }
 
-public readonly record struct PurchasedItem(int Template, int Count, ushort Slot, byte StallPosition = 0);
+/// <param name="Expires">See <see cref="BagItem.Expires"/>.</param>
+public readonly record struct PurchasedItem(int Template, int Count, ushort Slot, byte StallPosition = 0, int Expires = 0);
 
 /// <summary>An NPC sold these to the player, or another player from a stall.</summary>
 public sealed record ItemsPurchasedData(int Cost, IReadOnlyList<PurchasedItem> Items, bool IsFromStall = false) : GameData(0x48)
@@ -283,7 +292,7 @@ public sealed record ItemsPurchasedData(int Cost, IReadOnlyList<PurchasedItem> I
         foreach (PurchasedItem item in Items)
         {
             writer.WriteInt32LittleEndian(item.Template);
-            writer.WriteInt32LittleEndian(0);           // Expires: never
+            writer.WriteInt32LittleEndian(item.Expires);
             writer.WriteInt32LittleEndian(item.Count);
             writer.WriteUInt16LittleEndian(item.Slot);
             writer.WriteByte(item.StallPosition);
@@ -533,7 +542,7 @@ public sealed record BagContentData(Bag Bag, byte Slots, IReadOnlyList<BagItem> 
             content.WriteInt32LittleEndian(item?.Template ?? -1);
             if (item == null)
                 continue;
-            content.WriteInt32LittleEndian(0);      // Expires: never
+            content.WriteInt32LittleEndian(item.Expires);
             content.WriteInt32LittleEndian(item.Count);
         }
         writer.WriteByte((byte)Bag);

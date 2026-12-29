@@ -33,7 +33,7 @@ public sealed partial class LoginTests
         {
             character.Money = character.Id == 1 ? 1000 : 0;
             if (character.Id == 1)
-                character.Items = """[{"Bag":0,"Slot":0,"Template":3,"Count":1,"Data":"AQI="},{"Bag":0,"Slot":1,"Template":2,"Count":1}]""";
+                character.Items = $$"""[{"Bag":0,"Slot":0,"Template":3,"Count":1,"Data":"AQI=","Expires":{{End}}},{"Bag":0,"Slot":1,"Template":2,"Count":1}]""";
         });
         using TestClient _ = first, __ = second;
         await AskAsync(first, GameDataRequest.Greet, ServiceNpc);
@@ -54,12 +54,12 @@ public sealed partial class LoginTests
         Assert.EndsWith("07" + Octets("First"), list);
         await SendMailPacketAsync(second, "906C", SecondId + NoNumber + "00");
         string mail = await FindAsync(second, "=906D");
-        Assert.EndsWith(Octets("First") + Octets("Hello") + "00000003" + NoNumber + "00000001" + "00000001" + "020102" + new string('0', 40) + "00000064", mail);
+        Assert.EndsWith(Octets("First") + Octets("Hello") + "00000003" + NoNumber + "00000001" + "00000001" + "020102" + NoNumber + End.ToString("X8") + new string('0', 24) + "00000064", mail);
 
-        // It keeps its attributes, and the money comes later.
+        // It keeps its attributes and its end, and the money comes later.
         await SendMailPacketAsync(second, "906E", SecondId + NoNumber + "00" + "02" + "00");
         Assert.Equal("=906F11" + NoNumber + "00" + "00000064" + NoNumber + NoNumber, await FindAsync(second, "=906F"));
-        Assert.Contains("\"Template\":3,\"Count\":1,\"Data\":\"AQI=\"", _characters.Find(2)!.Items);
+        Assert.Contains($"\"Template\":3,\"Count\":1,\"Data\":\"AQI=\",\"Expires\":{End}", _characters.Find(2)!.Items);
         await SendMailPacketAsync(second, "906E", SecondId + NoNumber + "00" + "06" + "00");
         Assert.Equal("=906F11" + NoNumber + "00" + NoNumber + NoNumber + NoNumber, await FindAsync(second, "=906F"));
         Assert.Equal(100, _characters.Find(2)!.Money);

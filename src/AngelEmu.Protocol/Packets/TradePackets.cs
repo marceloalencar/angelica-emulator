@@ -39,6 +39,9 @@ public enum TradeResult
 /// <param name="Slot">In the bag of its owner.</param>
 public sealed record TradedItem(int Slot, int Template, int Count, byte[] Data)
 {
+    /// <summary>See <see cref="BagItem.Expires"/>.</summary>
+    public int Expires { get; init; }
+
     /// <summary>Nothing, for when only the money changes.</summary>
     public static TradedItem None { get; } = new(0, 0, 0, []);
 
@@ -61,7 +64,7 @@ public sealed record TradedItem(int Slot, int Template, int Count, byte[] Data)
         writer.WriteInt32(Count);
         writer.WriteOctets(Data);
         writer.WriteInt32(0);   // Flags
-        writer.WriteInt32(0);   // Expires: never
+        writer.WriteInt32(Expires);
         writer.WriteInt32(0);
         writer.WriteInt32(0);
         writer.WriteInt32(0);

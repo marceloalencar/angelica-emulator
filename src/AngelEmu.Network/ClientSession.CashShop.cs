@@ -33,9 +33,9 @@ internal sealed partial class ClientSession
             CashShopOffer? offer = shop.ElementAtOrDefault(purchase.Index) is CashShopOffer at && at.Template == purchase.Template
                 ? at : shop.FirstOrDefault(o => o.Id == purchase.Index && o.Template == purchase.Template);
             CashShopOption? option = offer?.Options.ElementAtOrDefault(purchase.Option);
-            if (purchase.Count is <= 0 or > 99 || option is not { Price: > 0 } || option.Lasts != TimeSpan.Zero
+            if (purchase.Count is <= 0 or > 99 || option is not { Price: > 0 }
                 || (long)option.Price * purchase.Count > (fromEvents ? accounts.GetEventCash(account) : accounts.GetCash(account))
-                || _inventory!.TryAdd(offer!.Template, offer.Count * purchase.Count) is not List<ItemReceivedData> received)
+                || _inventory!.TryAdd(offer!.Template, offer.Count * purchase.Count, expires: GetEnd(option.Lasts)) is not List<ItemReceivedData> received)
             {
                 logger.LogInformation("Character {Name} could not buy {Purchase} with {Currency}", character.Name, purchase, fromEvents ? "event cash" : "cash");
                 Post(new GameDataPacket(fromEvents ? new DividendPurchaseFailedData((ushort)purchase.Index, 1) : new CashPurchaseFailedData((ushort)purchase.Index)));
@@ -48,6 +48,11 @@ internal sealed partial class ClientSession
                 accounts.TryPayWithCash(account, price);
             characters.Update(character);
             Post(new GameDataPacket([.. received, fromEvents ? new DividendData(accounts.GetEventCash(account)) : new CashData(accounts.GetCash(account))]));
+        }
+
+        static int GetEnd(TimeSpan lasts)
+        {
+            return lasts == TimeSpan.Zero ? 0 : (int)Math.Min(int.MaxValue, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + (long)lasts.TotalSeconds);
         }
     }
 }

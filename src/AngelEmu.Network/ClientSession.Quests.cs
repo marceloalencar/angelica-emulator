@@ -326,13 +326,14 @@ internal sealed partial class ClientSession
 
     private bool TryGive(QuestItem item)
     {
-        if (_inventory!.TryAdd(item.Template, item.Count, BagOf(item)) is not List<ItemReceivedData> received)
+        int expires = item.Lasts == 0 ? 0 : (int)Math.Min(int.MaxValue, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + item.Lasts);
+        if (_inventory!.TryAdd(item.Template, item.Count, BagOf(item), expires: expires) is not List<ItemReceivedData> received)
         {
             logger.LogWarning("Character {Name} did not receive item {Item} of a quest, which has no room or is of a kind that is not supported yet",
                 _character!.Name, item.Template);
             return false;
         }
-        Post(new GameDataPacket([.. received.Select(r => new QuestItemReceivedData(r.Template, r.Count, r.SlotCount, r.Bag, r.Slot))]));
+        Post(new GameDataPacket([.. received.Select(r => new QuestItemReceivedData(r.Template, r.Count, r.SlotCount, r.Bag, r.Slot, r.Expires))]));
         return true;
     }
 

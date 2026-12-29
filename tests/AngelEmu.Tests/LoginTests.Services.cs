@@ -290,14 +290,14 @@ public sealed partial class LoginTests
         await using RunningListener server = new(ListenWithServices());
         using TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port);
         using (SQLite.SQLiteConnection database = new(_folder.File("test.db")))
-            database.Execute("UPDATE User SET Cash = 1000");
+            database.Execute("UPDATE User SET Cash = 1100");
 
         await AskAsync(client, GameDataRequest.Cash, "");
-        Assert.Equal("FD00" + "E8030000", await FindAsync(client, "FD00"));
-        // An option without a price, and one that would disappear.
+        Assert.Equal("FD00" + "4C040000", await FindAsync(client, "FD00"));
+        // An option without a price, and one that disappears after a day.
         await AskAsync(client, GameDataRequest.BuyWithCash, "02000000" + "01000000" + "01000000" + "00000000" + "00000000" + "01000000" + "06000000" + "01000000" + "00000000");
         Assert.Equal("0F01" + "0000" + "01", await FindAsync(client, "0F01"));
-        Assert.Equal("0F01" + "0100" + "01", await FindAsync(client, "0F01"));
+        Assert.Equal("FD00" + "E8030000", await FindAsync(client, "FD00"));
         await AskAsync(client, GameDataRequest.BuyWithCash, "01000000" + "03000000" + "01000000" + "00000000" + "01000000");
         Assert.Equal("FD00" + "64000000", await FindAsync(client, "FD00"));
         await AskAsync(client, GameDataRequest.BuyWithCash, "01000000" + "01000000" + "01000000" + "4D000000" + "01000000");
@@ -312,7 +312,8 @@ public sealed partial class LoginTests
             database.Execute("UPDATE User SET EventCash = 600");
         await AskAsync(client, GameDataRequest.BuyWithDividend, "01000000" + "02000000" + "06000000" + "25000000" + "00000000");
         Assert.Equal("1801" + "64000000", await FindAsync(client, "1801"));
-        Assert.Equal(4, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 6));
+        Assert.Equal(5, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 6));
+        Assert.Contains("\"Expires\":", _characters.Find(1)!.Items);
         Assert.Equal((100, 100), (_accounts.GetCash(1), _accounts.GetEventCash(1)));
     }
 
@@ -488,7 +489,7 @@ public sealed partial class LoginTests
         (TestClient first, TestClient second) = await EnterTogetherAsync(port: server.Port, prepare: character =>
         {
             character.Money = 100;
-            character.Items = character.Id == 1 ? """[{"Bag":0,"Slot":4,"Template":4,"Count":1,"Data":"AQI="}]"""
+            character.Items = character.Id == 1 ? $$"""[{"Bag":0,"Slot":4,"Template":4,"Count":1,"Data":"AQI=","Expires":{{End}}}]"""
                 : """[{"Bag":0,"Slot":6,"Template":1,"Count":5}]""";
         });
         using TestClient _ = first, __ = second;
@@ -509,13 +510,13 @@ public sealed partial class LoginTests
         await AskAsync(second, GameDataRequest.Greet, "01000000");
         Assert.Equal("4600" + "01000000", await FindAsync(second, "4600"));
         await AskAsync(second, GameDataRequest.NpcServiceContent, "13000000");
-        Assert.Equal("A900" + "01000000" + "01000000" + "02000000" + sold + "01000000" + "50000000" + "00000000" + "00000000" + "0200" + "0102"
+        Assert.Equal("A900" + "01000000" + "01000000" + "02000000" + sold + "01000000" + "50000000" + EndNumber + "00000000" + "0200" + "0102"
             + wanted + "FDFFFFFF" + "0A000000", await FindAsync(second, "A900"));
 
         // Buys the weapon, which only exists once, and sells two of the others.
         string buy = "13000000" + "1C000000" + "01000000" + "00000000" + "00000000" + "01000000" + sold + "0000" + "0000" + "01000000";
         await AskAsync(second, GameDataRequest.NpcService, buy);
-        Assert.Equal("4800" + "50000000" + "00000000" + "01" + "0100" + sold + "00000000" + "01000000" + "0000" + "00", await FindAsync(second, "4800"));
+        Assert.Equal("4800" + "50000000" + "00000000" + "01" + "0100" + sold + EndNumber + "01000000" + "0000" + "00", await FindAsync(second, "4800"));
         Assert.Equal("BF00" + "0400" + "02000000" + "01000000" + sold, await FindAsync(first, "BF00"));
         Assert.Equal("AA00" + "01000000", await FindAsync(second, "AA00"));
         await AskAsync(second, GameDataRequest.NpcService, buy);
@@ -530,7 +531,7 @@ public sealed partial class LoginTests
         await AskAsync(first, GameDataRequest.CloseStall, "");
         Assert.Equal("A800" + "01000000", await FindAsync(second, "A800"));
         Assert.Equal((160, 40), (_characters.Find(1)!.Money, _characters.Find(2)!.Money));
-        Assert.Contains("\"Template\":4,\"Count\":1,\"Data\":\"AQI=\"", _characters.Find(2)!.Items);
+        Assert.Contains($"\"Template\":4,\"Count\":1,\"Data\":\"AQI=\",\"Expires\":{End}", _characters.Find(2)!.Items);
     }
 
     [Fact]

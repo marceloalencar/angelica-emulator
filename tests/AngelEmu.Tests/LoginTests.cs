@@ -1360,12 +1360,13 @@ public sealed partial class LoginTests : IAsyncLifetime
     public async Task ItemsStartQuestsAndQuestsGiveReputation()
     {
         QuestInfo[] quests = [new(700, "From an item", QuestGoal.Talk) { Reward = new QuestReward { Reputation = 200, Experience = 100 } },
-            new(701, "For the known", QuestGoal.Talk) { Reputation = 200 }];
+            new(701, "For the known", QuestGoal.Talk) { Reputation = 200, GivenItems = [new QuestItem(5, 1, Lasts: 3600)] }];
         GameCatalog catalog = new(new CharacterRules(new Dictionary<byte, CharacterClass>(), [1000, 1000]),
             new Dictionary<int, ItemInfo>
             {
                 [3] = new(3, ItemKind.Genie, 1, 0, 0, 1 << 23) { GrowthFactor = 0.004f, Skills = [1015], GenieVitality = 8, GenieEnergy = 43 },
-                [4] = new(4, ItemKind.QuestStarter, 1, 0, 0) { Quests = [new Drop(700, 1)] }
+                [4] = new(4, ItemKind.QuestStarter, 1, 0, 0) { Quests = [new Drop(700, 1)] },
+                [5] = new(5, ItemKind.Other, 1, 0, 0)
             },
             new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>
             {
@@ -1411,12 +1412,22 @@ public sealed partial class LoginTests : IAsyncLifetime
             await WaitForAsync(client, "2800" + "01" + "17"));
 
         Assert.Equal("9D00" + "C8000000" + "C8000000", await WaitForAsync(client, "9D00"));
+        long before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24))));
-        Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BD02", await WaitForAsync(client, "6A00" + "0F"));
+        string given = await WaitForAsync(client, "9C00", "6A00" + "0F");
+        if (given.StartsWith("9C00", StringComparison.Ordinal))
+            Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BD02", await WaitForAsync(client, "6A00" + "0F"));
+        else
+        {
+            Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BD02", given);
+            given = await WaitForAsync(client, "9C00");
+        }
+        int end = BitConverter.ToInt32(Convert.FromHexString(given[12..20]));
+        Assert.InRange(end, before + 3600, before + 3700);
         await LeaveWorldAsync(client);
         Character stored = _characters.Find(1)!;
         Assert.Equal(200, stored.Reputation);
-        Assert.Empty(new Inventory(stored, catalog)[Bag.Inventory]);
+        Assert.Equal((5, 1, end), Assert.Single(new Inventory(stored, catalog)[Bag.Inventory].Select(i => (i.Template, i.Count, i.Expires))));
     }
 
     [Fact]

@@ -329,12 +329,13 @@ public sealed record QuestExperienceData(int Experience, int Spirit) : GameData(
 
 /// <summary>Like <see cref="ItemReceivedData"/>, for what comes from a quest.</summary>
 /// <param name="SlotCount">How many are in that slot now.</param>
-public sealed record QuestItemReceivedData(int Template, int Count, int SlotCount, Bag Bag, byte Slot) : GameData(0x9C)
+/// <param name="Expires">See <see cref="BagItem.Expires"/>.</param>
+public sealed record QuestItemReceivedData(int Template, int Count, int SlotCount, Bag Bag, byte Slot, int Expires = 0) : GameData(0x9C)
 {
     protected override void WriteBody(PacketWriter writer)
     {
         writer.WriteInt32LittleEndian(Template);
-        writer.WriteInt32LittleEndian(0);               // Expires: never
+        writer.WriteInt32LittleEndian(Expires);
         writer.WriteInt32LittleEndian(Count);
         writer.WriteInt32LittleEndian(SlotCount);
         writer.WriteByte((byte)Bag);

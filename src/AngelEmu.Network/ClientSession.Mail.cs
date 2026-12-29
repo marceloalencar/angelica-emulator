@@ -102,9 +102,11 @@ internal sealed partial class ClientSession
             mail.IsRead = true;
             characters.Update(mail);
         }
-        TradedItem item = mail.ItemTemplate == 0 ? TradedItem.None : new TradedItem(0, mail.ItemTemplate, mail.ItemCount, mail.ItemData ?? []);
+        TradedItem item = mail.ItemTemplate == 0 ? TradedItem.None : DescribeItem(mail);
         Post(new MailReply(id, header, mail.Text, item, mail.Money));
     }
+
+    private static TradedItem DescribeItem(Mail mail) => new(0, mail.ItemTemplate, mail.ItemCount, mail.ItemData ?? []) { Expires = mail.ItemExpires };
 
     private void TakeFromMail(byte number, MailContent wanted)
     {
@@ -117,11 +119,11 @@ internal sealed partial class ClientSession
         List<GameData> changes = [];
         if (wanted.HasFlag(MailContent.Item) && mail.ItemTemplate != 0)
         {
-            if (_inventory!.PrepareExchange([], [new TradedItem(0, mail.ItemTemplate, mail.ItemCount, mail.ItemData ?? [])]) is Inventory.Exchanged taken)
+            if (_inventory!.PrepareExchange([], [DescribeItem(mail)]) is Inventory.Exchanged taken)
             {
                 _inventory.Apply(taken);
                 changes.AddRange(taken.Received);
-                (mail.ItemTemplate, mail.ItemCount, mail.ItemData) = (0, 0, null);
+                (mail.ItemTemplate, mail.ItemCount, mail.ItemData, mail.ItemExpires) = (0, 0, null, 0);
             }
             else
             {
@@ -176,6 +178,7 @@ internal sealed partial class ClientSession
             ItemTemplate = item?.Template ?? 0,
             ItemCount = item == null ? 0 : letter.Count,
             ItemData = item?.Data,
+            ItemExpires = item?.Expires ?? 0,
             Money = letter.Money
         });
         if (item != null)
