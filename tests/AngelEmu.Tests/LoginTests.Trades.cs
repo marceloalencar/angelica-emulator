@@ -30,7 +30,10 @@ public sealed partial class LoginTests
         [1] = new(1, ItemKind.Other, 10, 5, 10),
         [2] = new(2, ItemKind.Other, 1, 5, 10) { Flags = ItemFlags.CannotTrade },
         [3] = new(3, ItemKind.Weapon, 1, 5, 10)
-    }, new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>(), []);
+    }, new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>
+    {
+        [20] = new(new Dictionary<int, int>(), [], new HashSet<int>(), false) { HasMailbox = true }
+    }, []);
 
     [Fact]
     public async Task PlayersTrade()

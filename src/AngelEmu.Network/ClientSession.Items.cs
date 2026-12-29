@@ -500,6 +500,10 @@ internal sealed partial class ClientSession
                 RemoveStones(stoneSlot, stoneItem);
                 break;
 
+            // The same packets that also come alone.
+            case NpcServiceRequest.Mail when services.HasMailbox && TryHandleMail(request.ParsePacket()):
+                break;
+
             case NpcServiceRequest.OpenStorage when services.HasStorage:
                 OpenStorage();
                 break;

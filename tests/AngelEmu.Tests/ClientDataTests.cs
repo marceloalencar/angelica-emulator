@@ -272,7 +272,7 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal(new Drop(53579, 1), Assert.Single(items[84422].Quests));
         Assert.Equal([2392, 2387], elements.ReadMonsters(new HashSet<int> { 44591 })[44591].Skills);
 
-        GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2171, 3479, 13641, 44674, 2974, 9305, 29029 });
+        GameCatalog catalog = elements.ReadCatalog(client, new HashSet<int> { 2161, 2168, 2171, 3479, 8542, 13641, 44674, 2974, 9305, 29029 });
         // The first NPC gives this quest, and the other one receives it, as seen in the client.
         NpcServices giver = catalog.FindServices(2974)!, taker = catalog.FindServices(9305)!;
         Assert.True(giver.QuestsGiven.Contains(31883) && !giver.QuestsTaken.Contains(31883));
@@ -287,10 +287,10 @@ public sealed class ClientDataTests : IDisposable
         Assert.Contains(22631, pool.Quests);
         Assert.Equal(36, catalog.FindServices(2161)!.Shop[0]);
         Assert.NotNull(catalog.FindItem(36));
-        Assert.True(catalog.FindServices(3479)!.HasFactions);
+        Assert.True(catalog.FindServices(3479)!.HasFactions && catalog.FindServices(2168)!.HasStorage && catalog.FindServices(8542)!.HasMailbox);
         Assert.True(catalog.FindItem(8617)!.Flags.HasFlag(ItemFlags.CannotTrade));
         Assert.False(catalog.FindItem(800)!.Flags.HasFlag(ItemFlags.CannotTrade));
-        Assert.False(catalog.FindServices(2161)!.HasFactions);
+        Assert.False(catalog.FindServices(2161)!.HasFactions || catalog.FindServices(2161)!.HasMailbox);
         Assert.Equal((0, 8546), (catalog.FindItem(36)!.Ammunition, catalog.FindItem(212)!.Ammunition)); // A bow, which needs arrows
 
         // The client refuses the arrows without the levels of the bows, and shows them as broken without the durability.

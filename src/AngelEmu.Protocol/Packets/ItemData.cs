@@ -342,6 +342,7 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     public const int Faction = 0x12;
     public const int BuyFromStall = 0x13;
     public const int SellToStall = 0x15;
+    public const int Mail = 0x19;
     public const int HatchPet = 0x1C;
     public const int RestoreEgg = 0x1D;
 
@@ -355,6 +356,13 @@ public sealed record NpcServiceRequest(int Service, byte[] Content)
     }
 
     public int ParseNumber() => new PacketReader(Content).ReadInt32LittleEndian();
+
+    /// <returns>The packet inside the request, for the services that have their own.</returns>
+    public RawPacket ParsePacket()
+    {
+        PacketReader reader = new(Content);
+        return new RawPacket((PacketId)reader.ReadInt32LittleEndian(), reader.ReadBytes((uint)reader.Remaining).ToArray());
+    }
 
     public RepairRequest ParseRepair()
     {

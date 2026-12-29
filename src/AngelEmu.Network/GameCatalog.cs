@@ -473,6 +473,8 @@ public sealed record NpcServices(
     /// <summary>Creates factions.</summary>
     public bool HasFactions { get; init; }
 
+    public bool HasMailbox { get; init; }
+
     public IReadOnlySet<int> QuestsGiven { get; init; } = new HashSet<int>();
 
     /// <summary>The ones that are handed in to it, and also the parts of quests.</summary>
