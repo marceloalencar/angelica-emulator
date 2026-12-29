@@ -27,13 +27,13 @@ characters, and starts entering the world.
 | Bag, equipment, potions | Works |
 | Loot | Works |
 | Monsters fighting back, dying, reviving in a town | Works |
-| Monsters going around walls and other obstacles | Not confirmed. They still go straight to who stands on a floor that the map of obstacles does not have |
+| Monsters going around walls and other obstacles | Works. They still go straight to who stands on a floor that the map of obstacles does not have |
 | Monsters using their attack skills | Works, but their damage is an approximation |
 | NPCs: teleporting, teaching skills, buying, selling | Works |
 | NPCs: healing | Not confirmed. In the game, the NPCs that heal only serve the faction that owns the territory, and there are no territories yet |
-| NPCs: storage, repairing | Not confirmed. The storage has no password, and the one of the whole account does not exist yet |
-| Making and taking apart items, stones in equipment | Not confirmed |
-| Gathering plants and ores, and opening chests | Not confirmed. The ones that are part of quests only give their items |
+| NPCs: storage, repairing | Works. The storage has no password, and the one of the whole account does not exist yet |
+| Making and taking apart items, stones in equipment | Works |
+| Gathering plants and ores, and opening chests | Works. The ones that are part of quests only give their items |
 | Attack skills | Works, but only some of them were tried. The damage follows the client's data for the main ones up to level 59, and is an approximation for the others |
 | Wings and flying | Works, but the faster flight is not confirmed. How the monsters react to who flies is an approximation |
 | Pets: hatching, riding, turning into an egg | Works, but only the ones to ride |
@@ -44,14 +44,16 @@ characters, and starts entering the world.
 | Healing and strengthening skills | Works, but only the main ones up to level 59 |
 | Keeping the effects of skills after leaving the world | Works |
 | Inspecting other players | Works |
-| Reviving other players, scrolls that revive or go back to a town | Not confirmed |
-| Teams, duels, fights between players, carrying others | Not confirmed |
-| Trading, shops of the players | Not confirmed |
-| Friends, mail, chat rooms | Not confirmed |
-| Factions | Not confirmed. Without alliances, wars and bases |
-| Clothes, wear of the equipment, arrows and bullets | Not confirmed |
-| Cash shop, and the services for who has VIP points | Not confirmed. Without the items that only last for some time |
-| Commands of the game masters | Not confirmed |
+| Reviving other players, scrolls that revive or go back to a town | Works |
+| Teams, duels, carrying others | Works, but changing the leader, removing members and the ways to share the loot are not confirmed |
+| Fights between players, except in the safe zones of the main map | Works. How long the name stays pink or red is a guess |
+| Trading, shops of the players | Works |
+| Friends, rivals, mail, chat rooms | Works, but the groups and notes of friends, and deleting or keeping mail, are not confirmed |
+| Factions | Creating, inviting and leaving work. The rest is not confirmed. Without alliances, wars and bases |
+| Clothes, wear of the equipment, arrows and bullets | Works, but bullets were not tried |
+| Cash shop, and the services for who has VIP points | Works |
+| Items that only last for some time, and charms | Works, but losing the items when their time ends is not confirmed |
+| Commands of the game masters | Works, but only the ones about items, monsters, players and punishments. The items that call monsters do nothing when used |
 | Refusing moves that are too fast | Normal moves are not refused. The rest is not confirmed |
 | Quests: accepting, killing, collecting, handing in, giving up, and drawing the ones of the day | Works, but only part of the quests, see below |
 | Quests: reaching places | Not confirmed |
@@ -117,15 +119,15 @@ prefix `ANGELEMU_` followed by the setting's name, such as `ANGELEMU_PORT`.
 | `LogPackets` | `false` | Logs every packet received, for debugging |
 | `ClientPath` | empty | Game client folder, see below |
 | `ClientSignature` | a sample value | Signature in hex, used when `ClientPath` is empty |
-| `IsPvP` | `false` | Shown to the client only |
+| `IsPvP` | `false` | Shown to the client only. With `true`, the client does not let the players choose to fight each other |
 | `MoneyBonus`, `DropBonus`, `SpiritBonus` | `true` | Shown to the client only |
 | `ExpMultiplier` | `1.5` | Shown to the client only, from 0 to 25.5 |
 
 Setting `ClientPath` is recommended. The server reads from there the signature,
 which must match the data files of the client that connects, and the numbers of
 the classes, levels, items, monsters, shops and quests. It also reads the
-terrain and its obstacles, for the monsters to follow, and the dates of the cash
-shop, which only opens when they match. Without it, every class has the same
+terrain and its obstacles, for the monsters to follow, the safe zones, and the
+dates of the cash shop, which only opens when they match. Without it, every class has the same
 health, nobody levels up, and there are no items or quests.
 
 The numbers of the skills are only in the client's `elementskill_64.dll`, so the
@@ -165,6 +167,7 @@ A database of an older version gets them when the server starts:
 | Column | Description |
 |---|---|
 | `Cash` | For the cash shop, in hundredths: `1000` shows as 10 |
+| `EventCash` | The same for its page of the events, which has its own currency |
 | `VipPoints` | The client's data says how many each level needs. The first one needs 24000. Some are lost every day |
 | `IsGameMaster` | `1` to let the account use the client's console: going to players and calling them, being invisible or invincible, creating items and monsters, and silencing or banning |
 
@@ -180,6 +183,9 @@ An NPC offers the quests that the client lists for it. The server refuses, with 
 message in the log, the ones that need something it does not have yet, such as
 a faction, a time of the day, or one of several parts chosen at random. Rewards
 of an unknown kind are skipped, also with a message in the log.
+
+In some quests, such as most of the ones that present the game, only the client
+knows when they are done. The server trusts it when the quest can only be done once.
 
 Some NPCs, such as the ones of the "Contrato Divino", offer a few quests that the
 server draws for each character every day, among the ones that it can start. Drawing
