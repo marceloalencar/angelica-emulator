@@ -61,11 +61,15 @@ public sealed class AccountStore : IDisposable
     public int GetCash(uint accountId) => _connection.Find<Account>(accountId)?.Cash ?? 0;
 
     /// <returns>False when there is not enough.</returns>
-    public bool TryPayWithCash(uint accountId, int price)
-    {
-        return _connection.Execute($"UPDATE {Account.TableName} SET {nameof(Account.Cash)} = {nameof(Account.Cash)} - ? WHERE ID = ? AND {nameof(Account.Cash)} >= ?",
-            price, accountId, price) > 0;
-    }
+    public bool TryPayWithCash(uint accountId, int price) => TryPay(nameof(Account.Cash), accountId, price);
+
+    public int GetEventCash(uint accountId) => _connection.Find<Account>(accountId)?.EventCash ?? 0;
+
+    /// <returns>False when there is not enough.</returns>
+    public bool TryPayWithEventCash(uint accountId, int price) => TryPay(nameof(Account.EventCash), accountId, price);
+
+    private bool TryPay(string column, uint accountId, int price) =>
+        _connection.Execute($"UPDATE {Account.TableName} SET {column} = {column} - ? WHERE ID = ? AND {column} >= ?", price, accountId, price) > 0;
 
     /// <summary>Takes the points of the days since the last time.</summary>
     /// <param name="lose">What remains of some points after some days.</param>

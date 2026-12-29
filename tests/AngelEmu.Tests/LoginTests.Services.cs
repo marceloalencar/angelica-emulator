@@ -61,7 +61,8 @@ public sealed partial class LoginTests
             [501] = new(2, [new Drop(1, 1)], [(1, 1)])
         },
         Vip = new VipRules { Needed = [10, 20, 30, 40, 50, 60], LostEachDay = [1, 2, 3, 4, 5, 6], RevivalPrice = 200 },
-        CashShop = [new(77, 1, 5, [new(0, default), new(300, default)]), new(78, 6, 1, [new(100, TimeSpan.FromDays(1))])]
+        CashShop = [new(77, 1, 5, [new(0, default), new(300, default)]), new(78, 6, 1, [new(100, TimeSpan.FromDays(1))])],
+        EventShop = [new(37, 6, 2, [new(250, default)])]
     };
 
     private ClientListener ListenWithServices(params NpcSpawn[] others)
@@ -303,6 +304,16 @@ public sealed partial class LoginTests
         Assert.Equal("0F01" + "4D00" + "01", await FindAsync(client, "0F01"));
         Assert.Equal(15, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 1));
         Assert.Equal(100, _accounts.GetCash(1));
+
+        // The page of the events, with its own offers and currency.
+        await AskAsync(client, GameDataRequest.BuyWithDividend, "01000000" + "01000000" + "06000000" + "00000000" + "00000000");
+        Assert.Equal("1A01" + "0000" + "01", await FindAsync(client, "1A01"));
+        using (SQLite.SQLiteConnection database = new(_folder.File("test.db")))
+            database.Execute("UPDATE User SET EventCash = 600");
+        await AskAsync(client, GameDataRequest.BuyWithDividend, "01000000" + "02000000" + "06000000" + "25000000" + "00000000");
+        Assert.Equal("1801" + "64000000", await FindAsync(client, "1801"));
+        Assert.Equal(4, new Inventory(_characters.Find(1)!, ServiceCatalog).Count(Bag.Inventory, 6));
+        Assert.Equal((100, 100), (_accounts.GetCash(1), _accounts.GetEventCash(1)));
     }
 
     [Fact]

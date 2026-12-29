@@ -534,6 +534,9 @@ public sealed class GameCatalog(
     /// <summary>In the order of the client.</summary>
     public IReadOnlyList<CashShopOffer> CashShop { get; init; } = [];
 
+    /// <summary>The page of the events of the cash shop, also in the order of the client.</summary>
+    public IReadOnlyList<CashShopOffer> EventShop { get; init; } = [];
+
     public VipRules Vip { get; init; } = new();
 
     /// <summary>Null when it is not known.</summary>

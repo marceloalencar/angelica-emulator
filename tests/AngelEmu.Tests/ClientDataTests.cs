@@ -204,7 +204,8 @@ public sealed class ClientDataTests : IDisposable
         Assert.Contains(zones, z => z.Contains(new(1285, 219.6f, 1130)));
         Assert.DoesNotContain(zones, z => z.Contains(new(1529, 224, 659)));
 
-        GameCatalog crafting = elements.ReadCatalog(client, new HashSet<int>(), cashShop: ClientCashShop.Load(client));
+        GameCatalog crafting = elements.ReadCatalog(client, new HashSet<int>(), cashShop: ClientCashShop.Load(client),
+            eventShop: ClientCashShop.Load(client, ClientCashShop.EventFile));
         Recipe blade = crafting.FindRecipe(4)!;
         Assert.Equal([new Material(826, 5), new Material(772, 3), new Material(6754, 1)], blade.Materials);
         Assert.Equal((158, 2, 50, 15, 12), (blade.Skill, blade.SkillLevel, blade.Experience, blade.Spirit, blade.Duration.TotalSeconds));
@@ -213,6 +214,7 @@ public sealed class ClientDataTests : IDisposable
         Assert.Equal(1, weapon.Sockets.Sum(), 2);
         Assert.Equal(16, crafting.FindItem(1996)!.Stone!.Weapon!.Damage);
         Assert.Contains(crafting.CashShop, o => o.Options.Any(p => p.Price > 0) && crafting.FindItem(o.Template) != null);
+        Assert.Contains(crafting.EventShop, o => o.Options.Any(p => p.Price > 0 && p.Lasts == TimeSpan.Zero) && crafting.FindItem(o.Template) != null);
 
         // The start, then a bridge that has a street under it.
         ClientTerrain terrain = ClientTerrain.Load(client);

@@ -18,11 +18,15 @@ using AngelEmu.Network;
 namespace AngelEmu.Server;
 
 /// <summary>
-/// The client's gshop.data, with what the cash shop sells. It has the time when it was
-/// made, the number of items and one record for each. Numbers are little endian.
+/// The client's gshop.data, with what the cash shop sells, or gshop1.data, for the page of
+/// the events. They have the time when they were made, the number of items and one record
+/// for each. Numbers are little endian.
 /// </summary>
 public static class ClientCashShop
 {
+    public const string MainFile = "gshop.data";
+    public const string EventFile = "gshop1.data";
+
     private const int HeaderSize = 8;
     private const int RecordSize = 1477;
     private const int FirstOption = 148;
@@ -31,9 +35,9 @@ public static class ClientCashShop
 
     /// <returns>In the order of the client, or nothing when the client does not have it.</returns>
     /// <exception cref="InvalidDataException">The file has another format.</exception>
-    public static CashShopOffer[] Load(string clientPath)
+    public static CashShopOffer[] Load(string clientPath, string file = MainFile)
     {
-        string? path = ClientSignatureReader.FindEntry(ClientSignatureReader.FindDataFolder(clientPath), "gshop.data");
+        string? path = ClientSignatureReader.FindEntry(ClientSignatureReader.FindDataFolder(clientPath), file);
         return path == null ? [] : Read(File.ReadAllBytes(path));
     }
 
@@ -41,7 +45,7 @@ public static class ClientCashShop
     {
         int count = file.Length < HeaderSize ? -1 : BinaryPrimitives.ReadInt32LittleEndian(file[4..]);
         if (count < 0 || HeaderSize + (long)count * RecordSize > file.Length)
-            throw new InvalidDataException("gshop.data has another format");
+            throw new InvalidDataException("The cash shop has another format");
 
         CashShopOffer[] offers = new CashShopOffer[count];
         for (int i = 0; i < count; i++)

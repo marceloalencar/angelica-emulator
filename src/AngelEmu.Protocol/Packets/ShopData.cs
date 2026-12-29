@@ -51,7 +51,8 @@ public sealed record CashPurchaseFailedData(ushort Index) : GameData(0x10F)
     }
 }
 
-/// <summary>Another currency of the cash shop, which comes from spending in it.</summary>
+/// <summary>Another currency of the cash shop, for the page of the events.</summary>
+/// <param name="Amount">In hundredths, as the prices there.</param>
 public sealed record DividendData(int Amount) : NumbersData(0x118, Amount);
 
 /// <summary>What an item costs in the cash shop.</summary>

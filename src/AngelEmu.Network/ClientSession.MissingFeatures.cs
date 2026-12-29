@@ -56,7 +56,7 @@ internal sealed partial class ClientSession
             new FlexibleCooldownsData(),
             new PvpCooldownData(TimeSpan.Zero, TimeSpan.FromHours(PvpCooldownHours)),
             new CashData(accounts.GetCash(_account!.Id)),
-            new DividendData(0),
+            new DividendData(accounts.GetEventCash(_account.Id)),
             new MapEndData(),
             new DoubleExperienceLeftData(TimeSpan.FromHours(12)),
             new DoubleExperienceData(),

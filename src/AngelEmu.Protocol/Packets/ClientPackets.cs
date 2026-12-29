@@ -318,6 +318,9 @@ public sealed record GameDataRequest(ushort Id, byte[] Data)
 
     public const ushort BuyWithCash = 0x6A;
 
+    /// <summary>In the page of the events of the cash shop. It is a <see cref="BuyWithDividendRequest"/>.</summary>
+    public const ushort BuyWithDividend = 0x7A;
+
     /// <summary>Asks for <see cref="CashShopPricesData"/>.</summary>
     public const ushort CashShopPrices = 0x76;
 

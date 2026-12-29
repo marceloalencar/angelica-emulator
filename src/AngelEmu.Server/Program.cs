@@ -124,12 +124,13 @@ else
         }
         Console.WriteLine(safeZones.Count == 0 ? "Safe zones: not available" : "Safe zones: from the client");
         MapFilesData? mapFiles = null;
-        CashShopOffer[] cashShop = [];
+        CashShopOffer[] cashShop = [], eventShop = [];
         VipRules vip = new();
         try
         {
             mapFiles = ClientMapFiles.Read(options.ClientPath);
             cashShop = ClientCashShop.Load(options.ClientPath);
+            eventShop = ClientCashShop.Load(options.ClientPath, ClientCashShop.EventFile);
             vip = ClientVip.Load(options.ClientPath);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -138,7 +139,7 @@ else
         }
         Console.WriteLine(mapFiles == null ? "Cash shop: not available" : "Cash shop: from the client");
         catalog = elements.ReadCatalog(options.ClientPath, npcs.Select(n => n.Template).ToHashSet(), skills == null ? null : skills.Find,
-            quests == null ? null : quests.Find, terrain, mapFiles, cashShop, vip, safeZones);
+            quests == null ? null : quests.Find, terrain, mapFiles, cashShop, vip, eventShop, safeZones);
         npcs = NpcFile.Complete(npcs, catalog);
         Console.WriteLine("Classes, items and monsters: from the client");
     }

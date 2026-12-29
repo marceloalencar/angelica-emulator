@@ -238,6 +238,10 @@ internal sealed partial class ClientSession
                 BuyWithCash(CashPurchase.ParseList(request.Data));
                 break;
 
+            case GameDataRequest.BuyWithDividend when DeclaredRequest.Parse(request) is BuyWithDividendRequest events:
+                BuyWithCash(events.Purchases, true);
+                break;
+
             case GameDataRequest.SwitchFashionMode:
                 SwitchFashionMode();
                 break;
