@@ -158,6 +158,9 @@ public sealed record QuestInfo(int Id, string Name, QuestGoal Goal)
 
     // Doing it again.
     public QuestPeriod Period { get; init; }
+
+    /// <summary>How many times it can be finished in each period, or ever when it has none. 0 when the client does not count them.</summary>
+    public byte MaxTimes { get; init; }
     public bool CanAbandon { get; init; } = true;
     public bool CanRepeat { get; init; }
     public bool CanRetry { get; init; } = true;

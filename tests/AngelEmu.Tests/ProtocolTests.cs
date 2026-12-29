@@ -175,7 +175,7 @@ public class ProtocolTests
                 },
                 new ActiveQuest(0x200, time, IsHidden: true),
             ],
-            [new FinishedQuest(0x301, Failed: true), new FinishedQuest(0x300)],
+            [new FinishedQuest(0x301, Failed: true), new FinishedQuest(0x300, Times: 2)],
             [new QuestTime(0x400, time)]);
 
         string end = "02" + "04030201" + "0000" + "0000000000000000";
@@ -186,7 +186,7 @@ public class ProtocolTests
                 "0101" + "00FF02FF" + end + "07000800000000000000" + "00" +
                 "0201" + "0001FFFF" + end + noProgress +
                 "0002" + "FFFFFFFF" + end + noProgress +
-            "0C000000" + "0200" + "0100" + "00030000" + "01030100" +
+            "0C000000" + "0200" + "0100" + "00030002" + "01030100" +
             "08000000" + "0100" + "0004" + "04030201" +
             "02000000" + "0000" +
             "00000000";

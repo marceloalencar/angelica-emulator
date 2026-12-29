@@ -40,7 +40,8 @@ public sealed record ActiveQuest(ushort Id, DateTimeOffset StartedAt, byte Weigh
 }
 
 /// <summary>A quest that the character is done with.</summary>
-public readonly record struct FinishedQuest(ushort Id, bool Failed = false);
+/// <param name="Times">How many times in this period, for the quests that count it. The client lets the others be 0.</param>
+public readonly record struct FinishedQuest(ushort Id, bool Failed = false, byte Times = 0);
 
 /// <summary>When the character last did a quest, for the ones that have to wait before being repeated.</summary>
 public readonly record struct QuestTime(ushort Id, DateTimeOffset Time);
@@ -173,7 +174,8 @@ internal static class QuestLists
         foreach (FinishedQuest quest in quests.OrderBy(q => q.Id))
         {
             writer.WriteUInt16LittleEndian(quest.Id);
-            writer.WriteUInt16LittleEndian((ushort)(quest.Failed ? 1 : 0));
+            writer.WriteByte(quest.Failed ? (byte)1 : (byte)0);
+            writer.WriteByte(quest.Times);
         }
     }
 

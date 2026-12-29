@@ -58,6 +58,9 @@ internal sealed class QuestLog
     private readonly List<StoredQuest> _unknown = [];
     private readonly Dictionary<int, bool> _finished = [];
     private readonly Dictionary<int, DateTimeOffset> _times = [];
+
+    // Of the quests that count them, since the time above.
+    private readonly Dictionary<int, byte> _counts = [];
     private readonly Dictionary<int, DrawnQuests> _pools = [];
 
     public QuestLog(Character character, GameCatalog catalog)
@@ -75,6 +78,7 @@ internal sealed class QuestLog
         }
         _finished = stored.Finished;
         _times = stored.Times;
+        _counts = stored.Counts ?? [];
         _pools = stored.Pools ?? [];
     }
 
@@ -98,7 +102,7 @@ internal sealed class QuestLog
             && (quest.Gender == null || quest.Gender == gender)
             && (quest.Classes.Count == 0 || quest.Classes.Contains(characterClass))
             && !IsDoneFor(quest)
-            && (!_times.TryGetValue(quest.Id, out DateTimeOffset last) || !IsSamePeriod(quest.Period, last, now))
+            && !IsDoneForNow(quest, now)
             && quest.RequiredQuests.Count(IsCompleted) >= (quest.RequiredQuestCount == 0 ? quest.RequiredQuests.Count : quest.RequiredQuestCount)
             && !quest.ExcludedQuests.Any(id => Find(id) != null || _catalog.FindQuest(id) is QuestInfo other && IsDoneFor(other));
     }
@@ -145,8 +149,12 @@ internal sealed class QuestLog
     {
         QuestEntry entry = Create(quest, null, now);
         _active.Add(entry);
-        if (quest.Period != QuestPeriod.None)
+        if (quest.Period != QuestPeriod.None || quest.MaxTimes > 0)
+        {
+            if (!IsSamePeriodAsLast(quest, now))
+                _counts.Remove(quest.Id);
             _times[quest.Id] = now;
+        }
         Store();
         return entry;
     }
@@ -171,7 +179,9 @@ internal sealed class QuestLog
 
     private List<FinishedQuest> DescribeFinished(byte list)
     {
-        return [.. _finished.Where(f => QuestNumber.ListOf(f.Key) == list).Select(f => new FinishedQuest((ushort)f.Key, f.Value))];
+        // The ones that count how many times are also there when they are not recorded.
+        return [.. _finished.Keys.Union(_counts.Keys).Where(id => QuestNumber.ListOf(id) == list)
+            .Select(id => new FinishedQuest((ushort)id, _finished.GetValueOrDefault(id), _counts.GetValueOrDefault(id)))];
     }
 
     /// <returns>The parent, when it also ends now.</returns>
@@ -182,6 +192,8 @@ internal sealed class QuestLog
             _active.Remove(entry);
             if (entry.Info.IsRecorded)
                 _finished[entry.Info.Id] = false;
+            if (entry.Info.MaxTimes > 0)
+                _counts[entry.Info.Id] = (byte)Math.Min(_counts.GetValueOrDefault(entry.Info.Id) + 1, byte.MaxValue);
             return null;
         }
 
@@ -211,7 +223,7 @@ internal sealed class QuestLog
     /// <summary>Also has to be called after changing an entry.</summary>
     public void Store()
     {
-        _character.Quests = JsonSerializer.Serialize(new StoredQuests([.. _active.Select(ToStored), .. _unknown], _finished, _times, _pools));
+        _character.Quests = JsonSerializer.Serialize(new StoredQuests([.. _active.Select(ToStored), .. _unknown], _finished, _times, _pools, _counts));
 
         static StoredQuest ToStored(QuestEntry entry) =>
             new(entry.Info.Id, entry.StartedAt, entry.Kills, entry.IsReady, [.. entry.Parts.Select(ToStored)]);
@@ -260,6 +272,19 @@ internal sealed class QuestLog
         return current >= required && (required is < 20 or >= 40 || required / 10 == current / 10);
     }
 
+    /// <summary>True when it has to wait for the next period, or was done as many times as possible.</summary>
+    private bool IsDoneForNow(QuestInfo quest, DateTimeOffset now)
+    {
+        return IsSamePeriodAsLast(quest, now) && (quest.MaxTimes == 0 || _counts.GetValueOrDefault(quest.Id) >= quest.MaxTimes);
+    }
+
+    /// <summary>Since it was last started. The ones that count without having a period always are in the same one.</summary>
+    private bool IsSamePeriodAsLast(QuestInfo quest, DateTimeOffset now)
+    {
+        return _times.TryGetValue(quest.Id, out DateTimeOffset last)
+            && (quest.Period == QuestPeriod.None ? quest.MaxTimes > 0 : IsSamePeriod(quest.Period, last, now));
+    }
+
     private static bool IsSamePeriod(QuestPeriod period, DateTimeOffset last, DateTimeOffset now)
     {
         DateTime one = last.LocalDateTime.Date, other = now.LocalDateTime.Date;
@@ -276,7 +301,7 @@ internal sealed class QuestLog
     }
 
     private sealed record StoredQuests(List<StoredQuest> Active, Dictionary<int, bool> Finished, Dictionary<int, DateTimeOffset> Times,
-        Dictionary<int, DrawnQuests>? Pools = null);
+        Dictionary<int, DrawnQuests>? Pools = null, Dictionary<int, byte>? Counts = null);
 
     private sealed record StoredQuest(int Id, DateTimeOffset StartedAt, ushort[] Kills, bool IsReady, List<StoredQuest> Parts);
 }

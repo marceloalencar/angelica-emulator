@@ -269,6 +269,9 @@ public sealed class ClientDataTests : IDisposable
                 Assert.True(quests.Find(id) is { CanStartByItself: true, IsSupported: true });
             Assert.Equal((200, true), (quests.Find(QuestNumber.Create(1, 17))!.Reward.Reputation, quests.Find(QuestNumber.Create(1, 17))!.IsHidden));
             Assert.NotEqual(quests.Find(17)!.Name, quests.Find(QuestNumber.Create(1, 17))!.Name);
+            Assert.Equal((QuestPeriod.Day, 1, false), (quests.Find(26830)!.Period, quests.Find(26830)!.MaxTimes, quests.Find(26830)!.IsRecorded));
+            Assert.Equal((QuestPeriod.Day, 0), (quests.Find(51173)!.Period, quests.Find(51173)!.MaxTimes));
+            Assert.Equal([(35370, 86400), (35376, 86400)], Assert.Single(quests.Find(26830)!.Reward.Choices).Items.Select(i => (i.Template, i.Lasts)));
             Assert.InRange(all.Count(q => q.Reward.Reputation > 0), 100, 20_000);
             Assert.All(all, q => Assert.InRange(q.Reward.Reputation, -1_000_000, 1_000_000));
         }

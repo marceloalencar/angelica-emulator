@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
+using System.Text.Json.Nodes;
 using AngelEmu.Network;
 using AngelEmu.Persistence;
 using AngelEmu.Protocol.Packets;
@@ -91,5 +92,67 @@ public sealed partial class LoginTests
         Assert.Equal([(20, "AC0300000000003F")], new Inventory(_characters.Find(1)!, catalog)[Bag.Equipment].Select(i => (i.Slot, Convert.ToHexString(i.Data))));
         await LeaveWorldAsync(client);
         Assert.Equal(100, _characters.Find(1)!.Health);
+    }
+
+    [Fact]
+    public async Task QuestsCanBeLimitedInEachPeriod()
+    {
+        QuestInfo[] quests =
+        [
+            new(700, "Twice a day", QuestGoal.Wait) { Period = QuestPeriod.Day, MaxTimes = 2, IsAutomatic = true, IsRecorded = false, CanRepeat = true, EndsAtNpc = false, Reward = new QuestReward { Money = 10 } },
+            new(701, "Only once", QuestGoal.Wait) { Price = 1, MaxTimes = 1, IsAutomatic = true, IsRecorded = false, CanRepeat = true, EndsAtNpc = false, Reward = new QuestReward { Money = 10 } }
+        ];
+        GameCatalog catalog = new(CharacterRules.Default, new Dictionary<int, ItemInfo>(), new Dictionary<int, MonsterInfo>(), new Dictionary<int, NpcServices>(), [],
+            quests: id => Array.Find(quests, q => q.Id == id));
+        await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, [], catalog, NullLoggerFactory.Instance));
+        using (TestClient client = await EnterWorldAsync("test", "First", 1, port: server.Port, prepare: character => character.Money = 100))
+        {
+            for (int i = 0; i < 3; i++)
+                await DoQuestsAsync(client);
+            await LeaveWorldAsync(client);
+        }
+        Assert.Equal(100 + 10 + 10 - 1 + 10, _characters.Find(1)!.Money);
+
+        // The client only knows it from the list of the finished ones, even if it does not keep them there.
+        using (TestClient client = await ConnectAsync(port: server.Port))
+        {
+            Assert.Contains("0C000000" + "0200" + "0100" + "BC02" + "00" + "02" + "BD02" + "00" + "01", await EnterAloneAsync(client));
+            await LeaveWorldAsync(client);
+        }
+
+        Character character = _characters.Find(1)!;
+        JsonNode stored = JsonNode.Parse(character.Quests!)!;
+        foreach (string id in new[] { "700", "701" })
+            stored["Times"]![id] = DateTimeOffset.Now.AddDays(-1);
+        character.Quests = stored.ToJsonString();
+        _characters.Update(character);
+        using (TestClient client = await ConnectAsync(port: server.Port))
+        {
+            await EnterAloneAsync(client);
+            await DoQuestsAsync(client);
+            await LeaveWorldAsync(client);
+        }
+        Assert.Equal(129 + 10, _characters.Find(1)!.Money);
+        Assert.Equal((1, 1), ((int)JsonNode.Parse(_characters.Find(1)!.Quests!)!["Counts"]!["700"]!, (int)JsonNode.Parse(_characters.Find(1)!.Quests!)!["Counts"]!["701"]!));
+
+        async Task<string> EnterAloneAsync(TestClient client)
+        {
+            await client.SendAsync(await client.LoginAsync("test", "secret"));
+            await client.ReceiveAsync();
+            await client.SendAsync(client.Encrypt(Convert.FromHexString("46050000000100")));
+            await client.ReceiveAsync();
+            await client.SendAsync(client.Encrypt(EnterWorld(1)));
+            await client.SendAsync(client.Encrypt(GameMessage("7C02")));
+            return await FindAsync(client, "6900");
+        }
+
+        static async Task DoQuestsAsync(TestClient client)
+        {
+            foreach (string id in new[] { "BC02", "BD02" })
+            {
+                await client.SendAsync(client.Encrypt(GameMessage("6A02" + "04000000" + "04" + "00" + id)));
+                await client.SendAsync(client.Encrypt(GameMessage("6A02" + "04000000" + "01" + "00" + id)));
+            }
+        }
     }
 }

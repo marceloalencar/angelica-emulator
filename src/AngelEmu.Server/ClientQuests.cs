@@ -205,13 +205,13 @@ public sealed class ClientQuests : IDisposable
                 && data[start] <= 1 && data[start + 1] == 0         // Of another list
                 && kills.Count <= QuestInfo.MaxKills
                 && Number(0x7C) == 0                                // Only at certain times
-                && Number(0x9C) <= 1                                // Several times in each period
+                && Number(0x9C) <= 1                                // Once every several periods
                 && Number(0x280) == 0                               // Faction
                 && Number(0x3E3) == 0 && Number(0x3EB) == 0         // Only when a number of the server has some value
                 && !(HasFlag(0x7DF, 2) && Number(0x1C0) > 0)        // Having started again from the first level
                 && !(HasFlag(0x7DF, 4) && Number(0x1C8) > 0)
                 && !HasFlag(0x7E9, 3) && !HasFlag(0x7E9, 4)         // Only one of the parts
-                && !HasFlag(0x7EE, 7) && !HasFlag(0x7EF, 0)         // Counted by the client
+                && !HasFlag(0x7EE, 7)                               // Counted by the client
                 && !HasFlag(0x7EF, 4),                              // Listed apart
             MinLevel = Number(0x1B4),
             MaxLevel = Number(0x1B8),
@@ -235,6 +235,8 @@ public sealed class ClientQuests : IDisposable
             TakesItems = HasFlag(0x7EC, 1),
             Reward = reward,
             Period = (QuestPeriod)Math.Clamp(Number(0x98), 0, (int)QuestPeriod.Year),
+            // Some count them, but the client still does not let them be done again in the same period.
+            MaxTimes = (byte)(HasFlag(0x7EF, 0) && !HasFlag(0x7F1, 7) ? Math.Clamp(Number(0xA0), 1, byte.MaxValue) : 0),
             CanAbandon = HasFlag(0x7EA, 0),
             CanRepeat = HasFlag(0x7EA, 1),
             CanRetry = HasFlag(0x7EA, 2),
