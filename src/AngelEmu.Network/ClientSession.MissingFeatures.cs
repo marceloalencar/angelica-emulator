@@ -205,8 +205,10 @@ internal sealed partial class ClientSession
                     character.Name, CastGenieSkillRequest.Parse(request.Data).SkillId);
                 return [];
 
-            // TODO: SafeZoneEnteredData, when the server knows the safe zones. Without them it could not tell when the character leaves.
+            // Asked every second until the answer.
             case GameDataRequest.EnterSafeZone:
+                world.EnterSafeZone(character.Id, this);
+                return [];
 
             // The official server did not answer these in the recorded sessions.
             case GameDataRequest.RandomShop:

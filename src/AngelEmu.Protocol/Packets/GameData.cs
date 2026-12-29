@@ -271,7 +271,7 @@ public sealed record PingData(byte[] Stamp) : GameData(0x123)
 /// <summary>The character is now in a safe zone, such as a city.</summary>
 public sealed record SafeZoneEnteredData(int CharacterId) : NumbersData(0xA4, CharacterId);
 
-/// <summary>Undoes <see cref="SafeZoneEnteredData"/>. The official server also sends it when the character leaves the world.</summary>
+/// <summary>Undoes <see cref="SafeZoneEnteredData"/>. The official server also sends it when a character in a safe zone leaves the world.</summary>
 public sealed record SafeZoneLeftData(int CharacterId) : NumbersData(0xA5, CharacterId);
 
 /// <summary>Something that the player asked for was refused. The client shows the reason.</summary>

@@ -524,6 +524,10 @@ public sealed class GameCatalog(
     /// <summary>Null when it is not known.</summary>
     public ITerrain? Terrain { get; init; }
 
+    public IReadOnlyList<SafeZone> SafeZones { get; init; } = [];
+
+    public bool IsSafe(Position position) => SafeZones.Any(z => z.Contains(position));
+
     /// <summary>Null when it is not known.</summary>
     public MapFilesData? MapFiles { get; init; }
 

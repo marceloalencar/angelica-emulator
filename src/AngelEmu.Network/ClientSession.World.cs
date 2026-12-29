@@ -99,7 +99,6 @@ internal sealed partial class ClientSession
     {
         int id = _character!.Id;
         LeaveWorld();
-        await SendAsync(new GameDataPacket(new SafeZoneLeftData(id)), cancellation);
         await SendAsync(new PlayerLogout(reason, id), cancellation);
     }
 

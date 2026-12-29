@@ -198,6 +198,12 @@ public sealed class ClientDataTests : IDisposable
         // Recorded
         Assert.Equal(new MapFilesData(1, 1740624854, 1740624854, 1797300126, 1795598628, 1789023158).ToString(), ClientMapFiles.Read(client).ToString());
 
+        // Where the characters start, and a place far from the cities.
+        IReadOnlyList<SafeZone> zones = ClientMapFiles.ReadSafeZones(client);
+        Assert.Equal(84, zones.Count);
+        Assert.Contains(zones, z => z.Contains(new(1285, 219.6f, 1130)));
+        Assert.DoesNotContain(zones, z => z.Contains(new(1529, 224, 659)));
+
         GameCatalog crafting = elements.ReadCatalog(client, new HashSet<int>(), cashShop: ClientCashShop.Load(client));
         Recipe blade = crafting.FindRecipe(4)!;
         Assert.Equal([new Material(826, 5), new Material(772, 3), new Material(6754, 1)], blade.Materials);

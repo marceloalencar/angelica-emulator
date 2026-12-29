@@ -57,6 +57,13 @@ public sealed class ClientSignatureTests : IDisposable
         File.WriteAllText(Path.Combine(map, "precinct.clt"), "//  Some text\n\nversion  7\n1740624855\n", Encoding.Unicode);
         Assert.Equal(new MapFilesData(1, 1740624854, 1740624855, 3, 4, 5).ToString(), ClientMapFiles.Read(_client.File("")).ToString());
 
+        // Only the first one is safe.
+        const string Corners = "0\n0 5 0\n10 5 0\n10 5 10\n0 5 10\n";
+        File.WriteAllText(Path.Combine(map, "region.clt"), $"version  7\n1\n\n[region]\n\"City\"\n1  4\n{Corners}\n[region]\n\"Other\"\n2  4\n{Corners}", Encoding.Unicode);
+        AngelEmu.Network.SafeZone zone = Assert.Single(ClientMapFiles.ReadSafeZones(_client.File("")));
+        Assert.True(zone.Contains(new(5, 0, 5)));
+        Assert.False(zone.Contains(new(15, 0, 5)));
+
         File.WriteAllText(Path.Combine(map, "region.clt"), "version  8\nother", Encoding.Unicode);
         Assert.Throws<InvalidDataException>(() => ClientMapFiles.Read(_client.File("")));
     }

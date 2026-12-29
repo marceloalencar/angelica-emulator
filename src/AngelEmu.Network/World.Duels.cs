@@ -133,8 +133,35 @@ internal sealed partial class World
         return player is { Fighter.IsDead: false }
             && player.Visible.FirstOrDefault(c => c.Id == targetId) is { Fighter.IsDead: false } rival
             && (player.IsInPvp && rival.IsInPvp && (player.Team == null || player.Team != rival.Team)
+                    && !_catalog.IsSafe(player.Position) && !_catalog.IsSafe(rival.Position)
                 || _duels.Any(d => d.HasStarted && d.Has(player) && d.Other(player) == rival))
             && MeasureCombat(player, rival.Position) <= distance ? rival : null;
+    }
+
+    /// <summary>When the client says that it is there. The official server also waits for it.</summary>
+    public void EnterSafeZone(int characterId, ClientSession session)
+    {
+        lock (_lock)
+        {
+            if (Find(characterId, session) is Presence player)
+                EnterSafeZone(player);
+        }
+    }
+
+    private void EnterSafeZone(Presence player)
+    {
+        if (player.IsInSafeZone || !_catalog.IsSafe(player.Position))
+            return;
+        player.IsInSafeZone = true;
+        player.Session.Post(new GameDataPacket(new SafeZoneEnteredData(player.Id)));
+    }
+
+    private void LeaveSafeZone(Presence player)
+    {
+        if (!player.IsInSafeZone || _catalog.IsSafe(player.Position))
+            return;
+        player.IsInSafeZone = false;
+        player.Session.Post(new GameDataPacket(new SafeZoneLeftData(player.Id)));
     }
 
     /// <param name="describe">Tells the attacker about the hit, from what remained of the damage.</param>

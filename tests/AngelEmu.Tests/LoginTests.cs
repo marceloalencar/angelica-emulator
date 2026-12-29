@@ -282,7 +282,6 @@ public sealed partial class LoginTests : IAsyncLifetime
         await first.SendAsync(first.Encrypt(GameMessage("5C02" + "ED76AB4418B296435CEB5344" + "6408B92805009001")));
         Assert.Equal([(0x0D, 4)], ParseGameData(await first.ReceiveAsync())); // Too far from the second one
         await first.SendAsync(first.Encrypt(GameMessage("5A02" + "01000000")));
-        Assert.Equal([(0xA5, 4)], ParseGameData(await first.ReceiveAsync()));
         Assert.Equal(new PlayerLogout(1, 1).ToBytes(), await first.ReceiveAsync());
 
         Character character = _characters.Find("FIRST")!;
@@ -553,9 +552,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         Assert.Equal(["1700" + "00000000", Status(2, 2, false, level: 2, health: 120, mana: 140)], await ReceiveGameMessagesAsync(client));
 
         // Everything is kept.
-        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
-        await client.ReceiveAsync();
-        await client.ReceiveAsync();
+        await LeaveWorldAsync(client);
         Character stored = _characters.Find(1)!;
         Assert.Equal((2, 2, 2, 1, 2), (stored.Level, stored.Experience, stored.Spirit, stored.AddedVitality, stored.AddedMagic));
 
@@ -678,8 +675,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         // Travels for 5 of the 105 that remain.
         await client.SendAsync(client.Encrypt(GameMessage("7E02" + "05000000" + "04000000" + "00000000")));
         Assert.StartsWith("0E00" + "0000FA44", await WaitForAsync(client, "0E00"));
-        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
-        await WaitForAsync(client, "A500");
+        await LeaveWorldAsync(client);
         Character stored = _characters.Find(1)!;
         Assert.Equal((100, 2000f, "{\"5\":1,\"7\":1}"), (stored.Money, stored.X, stored.Skills));
         Assert.Equal(2, Assert.Single(new Inventory(stored, catalog)[Bag.Equipment]).Template);
@@ -930,9 +926,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         Assert.Equal("7C00" + one + nothing, await WaitForAsync(patient, "7C00" + one));
 
         // The other effect is still there when the patient comes back.
-        await patient.SendAsync(patient.Encrypt(GameMessage("5A02" + "01000000")));
-        await WaitForAsync(patient, "A500");
-        await patient.ReceiveAsync();
+        await LeaveWorldAsync(patient);
         await patient.SendAsync(patient.Encrypt(Convert.FromHexString("46050000000200")));
         await patient.ReceiveAsync();
         await patient.SendAsync(patient.Encrypt(EnterWorld(2)));
@@ -948,6 +942,14 @@ public sealed partial class LoginTests : IAsyncLifetime
 
         static string Speeds(float walk, float run, float fly = 5) =>
             string.Concat(new[] { walk, run, 3, fly }.Select(s => Convert.ToHexString(BitConverter.GetBytes(s))));
+    }
+
+    /// <summary>Goes back to the character list, which also stores the character.</summary>
+    private static async Task LeaveWorldAsync(TestClient client)
+    {
+        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
+        while ((await client.ReceiveAsync())[0] != (byte)PacketId.PlayerLogout) { }
+        client.Pending.Clear();
     }
 
     /// <summary>Skips the messages until one that starts with any of these.</summary>
@@ -1099,8 +1101,7 @@ public sealed partial class LoginTests : IAsyncLifetime
 
             // It is not there yet.
             await client.SendAsync(client.Encrypt(GameMessage("6A02" + "04000000" + "03" + "00" + "2E01")));
-            await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
-            await WaitForAsync(client, "A500");
+            await LeaveWorldAsync(client);
         }
 
         // Continues later from the same point.
@@ -1200,8 +1201,7 @@ public sealed partial class LoginTests : IAsyncLifetime
             await client.SendAsync(client.Encrypt(GameMessage("5802" + "00")));
             Assert.StartsWith("9C00" + "03000000", await WaitForAsync(client, "9C00", "6A00"));
             Assert.Equal("6A00" + "04000000" + "05" + "00" + "2C01", await WaitForAsync(client, "6A00"));
-            await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
-            await WaitForAsync(client, "A500");
+            await LeaveWorldAsync(client);
         }
 
         // As it was stored before that.
@@ -1251,8 +1251,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         await using RunningListener server = new(new ClientListener(0, Server, _accounts, _characters, npcs, catalog, NullLoggerFactory.Instance));
         using (TestClient first = await EnterWorldAsync("test", "Fighter", 1, port: server.Port))
         {
-            await first.SendAsync(first.Encrypt(GameMessage("5A02" + "01000000")));
-            await WaitForAsync(first, "A500");
+            await LeaveWorldAsync(first);
         }
         Character character = _characters.Find(1)!;
         character.Items = """[{"Bag":0,"Slot":0,"Template":1,"Count":2},{"Bag":0,"Slot":1,"Template":3,"Count":2}]""";
@@ -1287,8 +1286,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         Assert.Equal(rest, ReadPool(await WaitForAsync(client, "6A00")).Quests);
 
         // The next day.
-        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
-        await WaitForAsync(client, "A500");
+        await LeaveWorldAsync(client);
         character = _characters.Find(1)!;
         string today = DateTime.Now.ToString("yyyy-MM-dd"), pools = character.Quests![character.Quests!.IndexOf("Pools")..];
         Assert.Contains(today, pools);
@@ -1415,8 +1413,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         Assert.Equal("9D00" + "C8000000" + "C8000000", await WaitForAsync(client, "9D00"));
         await client.SendAsync(client.Encrypt(GameMessage("7E02" + "07000000" + "10000000" + "BD020000" + new string('0', 24))));
         Assert.StartsWith("6A00" + "0F000000" + "01" + "00" + "BD02", await WaitForAsync(client, "6A00" + "0F"));
-        await client.SendAsync(client.Encrypt(GameMessage("5A02" + one)));
-        await WaitForAsync(client, "A500");
+        await LeaveWorldAsync(client);
         Character stored = _characters.Find(1)!;
         Assert.Equal(200, stored.Reputation);
         Assert.Empty(new Inventory(stored, catalog)[Bag.Inventory]);
@@ -1507,8 +1504,7 @@ public sealed partial class LoginTests : IAsyncLifetime
         // Lets the pet go. Everything is kept.
         await client.SendAsync(client.Encrypt(GameMessage("3D02" + "00000000")));
         Assert.Equal("E800" + "00000000" + "32000000", await WaitForAsync(client, "E800"));
-        await client.SendAsync(client.Encrypt(GameMessage("5A02" + "01000000")));
-        await WaitForAsync(client, "A500");
+        await LeaveWorldAsync(client);
         Character stored = _characters.Find(1)!;
         Assert.Equal(("{}", 45), (stored.Pets, stored.Money));
         Assert.Empty(new Inventory(stored, catalog)[Bag.Inventory]);

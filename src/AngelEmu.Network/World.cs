@@ -76,6 +76,7 @@ internal sealed partial class World
 
             Presence entering = new(characterId, session, fighter) { Position = position, Direction = direction, WearsFashion = wearsFashion };
             _characters.Add(characterId, entering);
+            EnterSafeZone(entering);
             Appear(entering, true);
             TellFriends(entering, true);
         }
@@ -111,6 +112,7 @@ internal sealed partial class World
             }
             moving.Visible.Clear();
             moving.Position = position;
+            LeaveSafeZone(moving);
             Appear(moving, false);
         }
     }
@@ -179,6 +181,7 @@ internal sealed partial class World
         }
         moving.Position = position;
         moving.Direction = direction ?? moving.Direction;
+        LeaveSafeZone(moving);
 
         foreach (Presence other in _characters.Values)
         {
@@ -395,6 +398,9 @@ internal sealed partial class World
 
         /// <summary>Accepts to be attacked by the others who do.</summary>
         public bool IsInPvp { get; set; }
+
+        /// <summary>What its client knows.</summary>
+        public bool IsInSafeZone { get; set; }
 
         public Trade? Trade { get; set; }
 
